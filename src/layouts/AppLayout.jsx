@@ -17,9 +17,8 @@ import {
   Settings,
   LogOut,
   Bell,
+  ChevronLeft,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
@@ -171,7 +170,11 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
 
   const showRailTip = (event, label) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    setRailTip({ label, top: rect.top + rect.height / 2 });
+    setRailTip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: Math.round(rect.right + 10),
+    });
   };
 
   const hideRailTip = () => setRailTip(null);
@@ -300,97 +303,102 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
       {/* Desktop collapsible sidebar / icon rail (>= 1024px) */}
       <aside
         aria-label="Navigasi utama"
-        className={`hidden lg:flex sticky top-0 left-0 z-40 h-dvh shrink-0 overflow-x-hidden flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)] transition-[width] duration-200 ease-[var(--ease-emphasized)] ${
+        className={`hidden lg:flex sticky top-0 left-0 z-40 h-dvh shrink-0 flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)] transition-[width] duration-200 ease-[var(--ease-emphasized)] ${
           railCollapsed ? 'w-20' : 'w-[272px]'
         }`}
       >
-        {railCollapsed ? (
-          <>
-            <div className="h-16 px-2 flex items-center justify-center border-b border-[var(--card-border)] shrink-0">
-              <button
-                type="button"
-                onClick={toggleRail}
-                onPointerEnter={(e) => showRailTip(e, 'Bentangkan menu')}
-                onPointerLeave={hideRailTip}
-                onFocus={(e) => showRailTip(e, 'Bentangkan menu')}
-                onBlur={hideRailTip}
-                aria-expanded="false"
-                aria-label="Bentangkan bilah navigasi"
-                className="icon-btn"
-              >
-                <PanelLeftOpen size={20} aria-hidden="true" />
-              </button>
-            </div>
-            {renderRailIcons()}
-          </>
-        ) : (
-          <>
-            <div className="h-16 pl-5 pr-3 flex items-center justify-between border-b border-[var(--card-border)] shrink-0">
-              <BrandLogo />
-              <button
-                type="button"
-                onClick={toggleRail}
-                aria-expanded="true"
-                aria-label="Lipat bilah navigasi menjadi ikon"
-                title="Lipat bilah navigasi"
-                className="icon-btn"
-              >
-                <PanelLeftClose size={20} aria-hidden="true" />
-              </button>
-            </div>
+        <div className="h-full w-full flex flex-col overflow-x-hidden">
+          {railCollapsed ? (
+            <>
+              <div className="h-16 px-2 flex items-center justify-center border-b border-[var(--card-border)] shrink-0">
+                <BrandLogo compact />
+              </div>
+              {renderRailIcons()}
+            </>
+          ) : (
+            <>
+              <div className="h-16 px-5 flex items-center border-b border-[var(--card-border)] shrink-0">
+                <BrandLogo />
+              </div>
 
-            <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-              {navGroups.map((section) => (
-                <div key={section.group}>
-                  <div className="px-4 mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                    {section.group}
+              <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+                {navGroups.map((section) => (
+                  <div key={section.group}>
+                    <div className="px-4 mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                      {section.group}
+                    </div>
+                    <div className="space-y-1">
+                      {section.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeRoute === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleSelect(item.id)}
+                            aria-current={active ? 'page' : undefined}
+                            className={`w-full min-h-[48px] flex items-center gap-3.5 px-4 py-2.5 rounded-full text-sm border-0 transition-colors text-left ${
+                              active
+                                ? 'bg-[var(--nav-indicator)] text-[var(--nav-on-indicator)] font-semibold'
+                                : 'bg-transparent text-[var(--nav-label)] font-medium hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <Icon size={20} strokeWidth={active ? 2.3 : 1.9} className="shrink-0" aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    {section.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = activeRoute === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleSelect(item.id)}
-                          aria-current={active ? 'page' : undefined}
-                          className={`w-full min-h-[48px] flex items-center gap-3.5 px-4 py-2.5 rounded-full text-sm border-0 transition-colors text-left ${
-                            active
-                              ? 'bg-[var(--nav-indicator)] text-[var(--nav-on-indicator)] font-semibold'
-                              : 'bg-transparent text-[var(--nav-label)] font-medium hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          <Icon size={20} strokeWidth={active ? 2.3 : 1.9} className="shrink-0" aria-hidden="true" />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </nav>
+                ))}
+              </nav>
 
-            <div className="p-3 border-t border-[var(--card-border)] shrink-0 space-y-1">
-              <ThemeToggle variant="row" />
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full min-h-[48px] flex items-center gap-3 px-4 rounded-full text-sm font-medium bg-transparent border-0 text-[var(--text-secondary)] hover:bg-[var(--md-error-container)] hover:text-[var(--md-on-error-container)] text-left transition-colors"
-              >
-                <LogOut size={20} className="shrink-0" aria-hidden="true" />
-                <span>Keluar</span>
-              </button>
-            </div>
-          </>
-        )}
+              <div className="p-3 border-t border-[var(--card-border)] shrink-0 space-y-1">
+                <ThemeToggle variant="row" />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full min-h-[48px] flex items-center gap-3 px-4 rounded-full text-sm font-medium bg-transparent border-0 text-[var(--text-secondary)] hover:bg-[var(--md-error-container)] hover:text-[var(--md-on-error-container)] text-left transition-colors"
+                >
+                  <LogOut size={20} className="shrink-0" aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleRail}
+          onPointerEnter={(e) =>
+            showRailTip(e, railCollapsed ? 'Perluas sidebar navigasi' : 'Lipat sidebar navigasi')
+          }
+          onPointerLeave={hideRailTip}
+          onFocus={(e) =>
+            showRailTip(e, railCollapsed ? 'Perluas sidebar navigasi' : 'Lipat sidebar navigasi')
+          }
+          onBlur={hideRailTip}
+          aria-expanded={!railCollapsed}
+          aria-label={railCollapsed ? 'Perluas sidebar navigasi' : 'Lipat sidebar navigasi'}
+          className="absolute -right-3.5 top-1/2 -translate-y-1/2 z-50 w-7 h-11 rounded-full bg-[var(--md-surface-container-high)] hover:bg-[var(--md-secondary-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-secondary-container)] border border-[var(--md-outline-variant)] shadow-[var(--card-shadow-elevated)] inline-flex items-center justify-center transition-colors after:content-[''] after:absolute after:-inset-x-2 after:inset-y-0"
+        >
+          <ChevronLeft
+            size={16}
+            strokeWidth={2.4}
+            aria-hidden="true"
+            className={`transition-transform duration-200 ease-[var(--ease-emphasized)] ${
+              railCollapsed ? 'rotate-180' : 'rotate-0'
+            }`}
+          />
+        </button>
       </aside>
 
       {railTip && (
         <div
           role="tooltip"
           className="rail-tooltip-floating hidden min-[600px]:block"
-          style={{ top: `${railTip.top}px` }}
+          style={{ top: `${railTip.top}px`, left: `${railTip.left}px` }}
         >
           {railTip.label}
         </div>
