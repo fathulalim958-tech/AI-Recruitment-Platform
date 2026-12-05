@@ -20,7 +20,7 @@ export default function ToastContainer() {
 
   return (
     <div
-      className="fixed left-4 right-4 sm:left-auto sm:right-6 bottom-[calc(96px+env(safe-area-inset-bottom))] sm:bottom-6 z-[80] flex flex-col gap-2.5 sm:w-full sm:max-w-sm"
+      className="fixed left-4 right-4 sm:left-auto sm:right-6 bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] min-[600px]:bottom-6 z-[80] flex flex-col gap-2.5 sm:w-full sm:max-w-sm"
       aria-live="polite"
     >
       {toasts.map((toast) => {

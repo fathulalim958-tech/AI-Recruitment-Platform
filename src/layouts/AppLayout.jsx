@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
   FileSearch,
@@ -91,6 +92,7 @@ function getInitialRailCollapsed() {
 export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = null, children }) {
   const { user, candidateProfile, companyProfile, logout } = useApp();
   const dynamicDetailTitle = useCurrentBreadcrumbTitle();
+  const shouldReduceMotion = useReducedMotion();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
   const [railTip, setRailTip] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -426,18 +428,20 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
 
         <main
           id="main-content"
-          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3 pb-6 sm:pb-8 pb-bottom-nav"
+          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3 pb-bottom-nav"
         >
           {children}
+          <div aria-hidden="true" className="min-[600px]:hidden h-4 shrink-0" />
         </main>
       </div>
 
-      {/* Mobile bottom navigation bar (< 600px) */}
+      {/* Mobile bottom navigation bar (< 600px) with floating active orb */}
       <nav
         aria-label="Navigasi bawah seluler"
-        className="min-[600px]:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--md-surface-container)] border-t border-[var(--card-border)] px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
+        className="min-[600px]:hidden fixed bottom-0 inset-x-0 z-40 overflow-visible bg-[var(--md-surface-container)] border-t border-[var(--card-border)] px-1.5 pt-1.5 pb-[calc(8px+env(safe-area-inset-bottom,0px))]"
       >
-        <div className="grid grid-cols-5 items-center gap-0.5">
+        <LayoutGroup id="mobile-bottom-nav">
+        <div className="grid grid-cols-5 items-end gap-0.5">
           {primaryMobileItems.map((item) => {
             const Icon = item.icon;
             const active = activeRoute === item.id && !mobileOpen;
@@ -447,20 +451,34 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className="min-h-[56px] py-1 flex flex-col items-center justify-center gap-1 bg-transparent border-0 rounded-xl"
+                className="relative min-h-[58px] pt-1.5 pb-1 flex flex-col items-center justify-end gap-1 bg-transparent border-0 rounded-xl overflow-visible"
               >
-                <span
-                  className={`w-14 h-8 rounded-full flex items-center justify-center transition-colors ${
-                    active
-                      ? 'bg-[var(--nav-indicator)] text-[var(--nav-on-indicator)]'
-                      : 'text-[var(--nav-label)]'
-                  }`}
-                >
-                  <Icon size={20} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" />
+                <span className="relative w-12 h-8 flex items-center justify-center overflow-visible">
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-bottom-active-orb"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 440, damping: 32, mass: 0.75 }
+                      }
+                      aria-hidden="true"
+                      className="absolute left-0 -top-5 w-12 h-12 rounded-full bg-[var(--md-primary)] ring-4 ring-[var(--md-surface-container)] shadow-[var(--card-shadow-elevated)]"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 flex items-center justify-center transition-transform duration-200 ease-[var(--ease-emphasized)] ${
+                      active
+                        ? '-translate-y-3 text-[var(--md-on-primary)]'
+                        : 'translate-y-0 text-[var(--nav-label)]'
+                    }`}
+                  >
+                    <Icon size={20} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" />
+                  </span>
                 </span>
                 <span
-                  className={`text-[11px] leading-tight max-w-full px-1 truncate ${
-                    active ? 'font-semibold text-[var(--text-primary)]' : 'font-medium text-[var(--nav-label)]'
+                  className={`text-[11px] leading-tight max-w-full px-1 truncate transition-colors ${
+                    active ? 'font-semibold text-[var(--md-primary)]' : 'font-medium text-[var(--nav-label)]'
                   }`}
                 >
                   {item.shortLabel}
@@ -469,37 +487,57 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
             );
           })}
 
-          <button
-            ref={moreTriggerRef}
-            type="button"
-            onClick={() => {
-              haptics.tap();
-              setMobileOpen((prev) => !prev);
-            }}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-more-drawer"
-            className="min-h-[56px] py-1 flex flex-col items-center justify-center gap-1 bg-transparent border-0 rounded-xl"
-          >
-            <span
-              className={`w-14 h-8 rounded-full flex items-center justify-center transition-colors ${
-                mobileOpen || isSecondaryRouteActive
-                  ? 'bg-[var(--nav-indicator)] text-[var(--nav-on-indicator)]'
-                  : 'text-[var(--nav-label)]'
-              }`}
-            >
-              <MoreHorizontal size={20} strokeWidth={mobileOpen || isSecondaryRouteActive ? 2.3 : 1.9} aria-hidden="true" />
-            </span>
-            <span
-              className={`text-[11px] leading-tight ${
-                mobileOpen || isSecondaryRouteActive
-                  ? 'font-semibold text-[var(--text-primary)]'
-                  : 'font-medium text-[var(--nav-label)]'
-              }`}
-            >
-              Lainnya
-            </span>
-          </button>
+          {(() => {
+            const moreActive = mobileOpen || isSecondaryRouteActive;
+            return (
+              <button
+                ref={moreTriggerRef}
+                type="button"
+                onClick={() => {
+                  haptics.tap();
+                  setMobileOpen((prev) => !prev);
+                }}
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-more-drawer"
+                className="relative min-h-[58px] pt-1.5 pb-1 flex flex-col items-center justify-end gap-1 bg-transparent border-0 rounded-xl overflow-visible"
+              >
+                <span className="relative w-12 h-8 flex items-center justify-center overflow-visible">
+                  {moreActive && (
+                    <motion.span
+                      layoutId="mobile-bottom-active-orb"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 440, damping: 32, mass: 0.75 }
+                      }
+                      aria-hidden="true"
+                      className="absolute left-0 -top-5 w-12 h-12 rounded-full bg-[var(--md-primary)] ring-4 ring-[var(--md-surface-container)] shadow-[var(--card-shadow-elevated)]"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 flex items-center justify-center transition-transform duration-200 ease-[var(--ease-emphasized)] ${
+                      moreActive
+                        ? '-translate-y-3 text-[var(--md-on-primary)]'
+                        : 'translate-y-0 text-[var(--nav-label)]'
+                    }`}
+                  >
+                    <MoreHorizontal size={20} strokeWidth={moreActive ? 2.3 : 1.9} aria-hidden="true" />
+                  </span>
+                </span>
+                <span
+                  className={`text-[11px] leading-tight transition-colors ${
+                    moreActive
+                      ? 'font-semibold text-[var(--md-primary)]'
+                      : 'font-medium text-[var(--nav-label)]'
+                  }`}
+                >
+                  Lainnya
+                </span>
+              </button>
+            );
+          })()}
         </div>
+        </LayoutGroup>
       </nav>
 
       {/* Mobile modal sheet drawer ("Lainnya") */}

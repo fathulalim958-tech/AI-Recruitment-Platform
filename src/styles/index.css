@@ -270,11 +270,18 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
     font-size: 16px;
     background-color: var(--bg-page);
     color: var(--text-primary);
     max-width: 100%;
     overflow-x: clip;
+  }
+
+  @media (min-width: 600px) {
+    html {
+      scroll-padding-bottom: 2rem;
+    }
   }
 
   body {
@@ -634,14 +641,17 @@
   .sheet-surface {
     animation: sheet-in var(--motion-medium) var(--ease-emphasized);
   }
+}
 
+/* Placed in utilities layer so mobile bottom clearance is never overridden by spacing utilities */
+@layer utilities {
   .pb-bottom-nav {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   @media (min-width: 600px) {
     .pb-bottom-nav {
-      padding-bottom: 2rem;
+      padding-bottom: 2.5rem;
     }
   }
 }
