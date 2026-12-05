@@ -1,0 +1,253 @@
+import { z } from 'zod';
+import { query } from '../db/pool.js';
+import { extractTextFromCv, analyzeCvText } from '../services/cv/cvParser.js';
+import { recordAuditLog } from '../middleware/auth.js';
+
+const analyzeRequestSchema = z.object({
+  documentId: z.number().int().positive(),
+  targetPosition: z.string().trim().min(2).max(160).optional(),
+  jobId: z.number().int().positive().optional().nullable(),
+});
+
+const confirmFactsSchema = z.object({
+  extractedFacts: z.record(z.any()),
+  syncToProfile: z.boolean().default(true),
+});
+
+export async function uploadCandidateCv(req, res, next) {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'NO_FILE_UPLOADED', message: 'Silakan pilih file CV berformat PDF atau DOCX.' },
+      });
+    }
+
+    const { text, fileType, pages } = await extractTextFromCv({
+      buffer: req.file.buffer,
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+    });
+
+    const { rows } = await query(
+      `INSERT INTO candidate_documents (candidate_id, file_name, file_type, file_size, extracted_text)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, file_name, file_type, file_size, created_at`,
+      [req.auth.candidateId, req.file.originalname.slice(0, 240), fileType, req.file.size, text]
+    );
+
+    await recordAuditLog({
+      actorUserId: req.auth.userId,
+      action: 'CV_UPLOADED',
+      entityType: 'candidate_document',
+      entityId: rows[0].id,
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        document: rows[0],
+        pages,
+        previewText: text.slice(0, 1200),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function analyzeCandidateCv(req, res, next) {
+  try {
+    const payload = analyzeRequestSchema.parse(req.body);
+    const candidateId = req.auth.candidateId;
+
+    const docRes = await query(
+      `SELECT * FROM candidate_documents WHERE id = $1 AND candidate_id = $2 LIMIT 1`,
+      [payload.documentId, candidateId]
+    );
+    if (docRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'DOCUMENT_NOT_FOUND', message: 'Dokumen CV tidak ditemukan.' },
+      });
+    }
+    const doc = docRes.rows[0];
+
+    let jobContext = null;
+    let effectiveTarget = payload.targetPosition || 'Profesional Umum';
+
+    if (payload.jobId) {
+      const jRes = await query(`SELECT * FROM jobs WHERE id = $1 LIMIT 1`, [payload.jobId]);
+      if (jRes.rows[0]) {
+        const j = jRes.rows[0];
+        effectiveTarget = j.title;
+        const [reqRes, skRes] = await Promise.all([
+          query(`SELECT requirement_text FROM job_requirements WHERE job_id = $1`, [j.id]),
+          query(`SELECT skill_name FROM job_skills WHERE job_id = $1`, [j.id]),
+        ]);
+        jobContext = {
+          title: j.title,
+          description: j.description,
+          minEducation: j.min_education,
+          minExperience: j.min_experience,
+          requirements: reqRes.rows.map((r) => r.requirement_text),
+          requiredSkills: skRes.rows.map((s) => s.skill_name),
+        };
+      }
+    }
+
+    const aiResult = await analyzeCvText({
+      cvText: doc.extracted_text,
+      targetPosition: effectiveTarget,
+      jobContext,
+    });
+
+    const { extractedFacts, aiInterpretation } = aiResult.analysis;
+
+    const skillsAnalysis = {
+      matchedSkills: aiInterpretation.matchedSkills || [],
+      skillsMatchExplanation: aiInterpretation.skillsMatchExplanation || '',
+      experienceMatchExplanation: aiInterpretation.experienceMatchExplanation || '',
+      educationMatchExplanation: aiInterpretation.educationMatchExplanation || '',
+    };
+
+    const insertRes = await query(
+      `INSERT INTO cv_analyses
+         (candidate_id, document_id, job_id, target_position, match_score, extracted_facts,
+          skills_analysis, strengths, missing_qualifications, recommendations, tailored_questions, ai_explanation)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12)
+       RETURNING *`,
+      [
+        candidateId,
+        doc.id,
+        payload.jobId || null,
+        effectiveTarget,
+        aiInterpretation.matchScore,
+        JSON.stringify(extractedFacts),
+        JSON.stringify(skillsAnalysis),
+        JSON.stringify(aiInterpretation.strengths || []),
+        JSON.stringify(aiInterpretation.missingQualifications || []),
+        JSON.stringify(aiInterpretation.recommendations || []),
+        JSON.stringify(aiInterpretation.tailoredQuestions || []),
+        aiInterpretation.matchSummary,
+      ]
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        analysis: insertRes.rows[0],
+        fileName: doc.file_name,
+        aiSource: aiResult.source,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function confirmCvExtractedFacts(req, res, next) {
+  try {
+    const payload = confirmFactsSchema.parse(req.body);
+    const analysisId = Number(req.params.analysisId);
+    const candidateId = req.auth.candidateId;
+
+    const { rows } = await query(
+      `UPDATE cv_analyses
+       SET extracted_facts = $1::jsonb
+       WHERE id = $2 AND candidate_id = $3
+       RETURNING *`,
+      [JSON.stringify(payload.extractedFacts), analysisId, candidateId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'ANALYSIS_NOT_FOUND', message: 'Data analisis CV tidak ditemukan.' },
+      });
+    }
+
+    if (payload.syncToProfile) {
+      const f = payload.extractedFacts;
+      await query(
+        `UPDATE candidate_profiles
+         SET full_name = COALESCE(NULLIF($1, ''), full_name),
+             phone = COALESCE(NULLIF($2, ''), phone),
+             education = COALESCE(NULLIF($3, ''), education),
+             skills = COALESCE(NULLIF($4, ''), skills),
+             work_experience = COALESCE(NULLIF($5, ''), work_experience),
+             certifications = COALESCE(NULLIF($6, ''), certifications),
+             portfolio_url = COALESCE(NULLIF($7, ''), portfolio_url),
+             linkedin_url = COALESCE(NULLIF($8, ''), linkedin_url),
+             github_url = COALESCE(NULLIF($9, ''), github_url),
+             updated_at = NOW()
+         WHERE id = $10`,
+        [
+          f.name || '',
+          f.phone || '',
+          Array.isArray(f.education) ? f.education.join('\n') : String(f.education || ''),
+          Array.isArray(f.technicalSkills) ? f.technicalSkills.join(', ') : String(f.skills || ''),
+          Array.isArray(f.experience) ? f.experience.join('\n') : String(f.experience || ''),
+          Array.isArray(f.certifications) ? f.certifications.join('\n') : '',
+          f.portfolioUrl || '',
+          f.linkedinUrl || '',
+          f.githubUrl || '',
+          candidateId,
+        ]
+      );
+    }
+
+    return res.json({ success: true, data: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listCandidateCvAnalyses(req, res, next) {
+  try {
+    const candidateId = req.auth.candidateId;
+    const { rows } = await query(
+      `SELECT ca.*, cd.file_name, cd.file_type, cd.file_size, cd.extracted_text
+       FROM cv_analyses ca
+       LEFT JOIN candidate_documents cd ON cd.id = ca.document_id
+       WHERE ca.candidate_id = $1
+       ORDER BY ca.analyzed_at DESC`,
+      [candidateId]
+    );
+
+    const formatted = rows.map((r) => ({
+      ...r,
+      previewText: r.extracted_text ? r.extracted_text.slice(0, 800) : '',
+      extracted_text: undefined,
+    }));
+
+    return res.json({ success: true, data: formatted });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteCandidateDocument(req, res, next) {
+  try {
+    const docId = Number(req.params.docId);
+    const { rowCount } = await query(
+      `DELETE FROM candidate_documents WHERE id = $1 AND candidate_id = $2`,
+      [docId, req.auth.candidateId]
+    );
+    if (rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'DOCUMENT_NOT_FOUND', message: 'Dokumen CV tidak ditemukan.' },
+      });
+    }
+    await recordAuditLog({
+      actorUserId: req.auth.userId,
+      action: 'CV_DELETED',
+      entityType: 'candidate_document',
+      entityId: docId,
+    });
+    return res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    next(err);
+  }
+}

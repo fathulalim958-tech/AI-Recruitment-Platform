@@ -1,0 +1,267 @@
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { query, withTransaction } from '../db/pool.js';
+import { generateSessionToken, hashToken, recordAuditLog, createNotification } from '../middleware/auth.js';
+
+const registerSchema = z
+  .object({
+    role: z.enum(['user', 'company']),
+    name: z.string().trim().min(2, 'Nama minimal 2 karakter').max(180),
+    email: z.string().trim().email('Format email tidak valid').max(255),
+    password: z.string().min(8, 'Password minimal 8 karakter').max(128),
+    passwordConfirmation: z.string(),
+  })
+  .refine((d) => d.password === d.passwordConfirmation, {
+    path: ['passwordConfirmation'],
+    message: 'Konfirmasi password tidak cocok.',
+  });
+
+const loginSchema = z.object({
+  email: z.string().trim().email('Format email tidak valid'),
+  password: z.string().min(1, 'Password wajib diisi'),
+});
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Konfirmasi password baru tidak cocok.',
+  });
+
+async function buildAccountPayload(userId, role) {
+  const userRes = await query(`SELECT id, email, role, created_at FROM users WHERE id = $1`, [userId]);
+  const user = userRes.rows[0];
+  if (role === 'user') {
+    const profRes = await query(`SELECT * FROM candidate_profiles WHERE user_id = $1`, [userId]);
+    return { user, candidateProfile: profRes.rows[0] || null, companyProfile: null };
+  }
+  const compRes = await query(`SELECT * FROM company_profiles WHERE user_id = $1`, [userId]);
+  const settingsRes = compRes.rows[0]
+    ? await query(`SELECT * FROM company_settings WHERE company_id = $1`, [compRes.rows[0].id])
+    : { rows: [] };
+  return {
+    user,
+    candidateProfile: null,
+    companyProfile: compRes.rows[0] || null,
+    companySettings: settingsRes.rows[0] || null,
+  };
+}
+
+export async function register(req, res, next) {
+  try {
+    const payload = registerSchema.parse(req.body);
+    const normalizedEmail = payload.email.toLowerCase();
+
+    const existing = await query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [normalizedEmail]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        error: { code: 'EMAIL_EXISTS', message: 'Email tersebut sudah terdaftar. Silakan masuk.' },
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(payload.password, 12);
+    const rawToken = generateSessionToken();
+    const tokenHash = hashToken(rawToken);
+
+    const createdUserId = await withTransaction(async (txQuery) => {
+      const uRes = await txQuery(
+        `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+        [normalizedEmail, passwordHash, payload.role]
+      );
+      const userId = uRes.rows[0].id;
+
+      if (payload.role === 'user') {
+        await txQuery(
+          `INSERT INTO candidate_profiles (user_id, full_name, email) VALUES ($1, $2, $3)`,
+          [userId, payload.name, normalizedEmail]
+        );
+      } else {
+        const cRes = await txQuery(
+          `INSERT INTO company_profiles (user_id, company_name, contact_email, profile_status)
+           VALUES ($1, $2, $3, 'active') RETURNING id`,
+          [userId, payload.name, normalizedEmail]
+        );
+        await txQuery(
+          `INSERT INTO company_settings (company_id) VALUES ($1)`,
+          [cRes.rows[0].id]
+        );
+      }
+
+      await txQuery(
+        `INSERT INTO user_sessions (user_id, token_hash, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '14 days')`,
+        [userId, tokenHash]
+      );
+
+      return userId;
+    });
+
+    await recordAuditLog({
+      actorUserId: createdUserId,
+      action: 'AUTH_REGISTER',
+      entityType: 'user',
+      entityId: createdUserId,
+      metadata: { role: payload.role },
+    });
+
+    await createNotification({
+      userId: createdUserId,
+      title: 'Selamat Datang di AI Recruitment!',
+      message:
+        payload.role === 'company'
+          ? 'Lengkapi profil perusahaan Anda dan publikasikan lowongan kerja pertama Anda.'
+          : 'Lengkapi profil kandidat atau unggah CV Anda untuk mulai melamar dan berlatih wawancara AI.',
+    });
+
+    const account = await buildAccountPayload(createdUserId, payload.role);
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        token: rawToken,
+        ...account,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function login(req, res, next) {
+  try {
+    const payload = loginSchema.parse(req.body);
+    const normalizedEmail = payload.email.toLowerCase();
+
+    const userRes = await query(
+      `SELECT id, email, password_hash, role FROM users WHERE email = $1 LIMIT 1`,
+      [normalizedEmail]
+    );
+
+    if (userRes.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah.' },
+      });
+    }
+
+    const user = userRes.rows[0];
+    const valid = await bcrypt.compare(payload.password, user.password_hash);
+    if (!valid) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah.' },
+      });
+    }
+
+    const rawToken = generateSessionToken();
+    const tokenHash = hashToken(rawToken);
+
+    await query(
+      `INSERT INTO user_sessions (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '14 days')`,
+      [user.id, tokenHash]
+    );
+
+    await recordAuditLog({
+      actorUserId: user.id,
+      action: 'AUTH_LOGIN',
+      entityType: 'user',
+      entityId: user.id,
+      metadata: { role: user.role },
+    });
+
+    const account = await buildAccountPayload(user.id, user.role);
+
+    return res.json({
+      success: true,
+      data: {
+        token: rawToken,
+        ...account,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function logout(req, res, next) {
+  try {
+    if (req.auth?.tokenHash) {
+      await query(`DELETE FROM user_sessions WHERE token_hash = $1`, [req.auth.tokenHash]);
+      await recordAuditLog({
+        actorUserId: req.auth.userId,
+        action: 'AUTH_LOGOUT',
+        entityType: 'user',
+        entityId: req.auth.userId,
+      });
+    }
+    return res.json({ success: true, data: { loggedOut: true } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMe(req, res, next) {
+  try {
+    const account = await buildAccountPayload(req.auth.userId, req.auth.role);
+    const notifRes = await query(
+      `SELECT id, title, message, is_read, created_at
+       FROM notifications
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 15`,
+      [req.auth.userId]
+    );
+    return res.json({
+      success: true,
+      data: {
+        ...account,
+        notifications: notifRes.rows,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function changePassword(req, res, next) {
+  try {
+    const payload = changePasswordSchema.parse(req.body);
+    const uRes = await query(`SELECT password_hash FROM users WHERE id = $1`, [req.auth.userId]);
+    const match = await bcrypt.compare(payload.currentPassword, uRes.rows[0].password_hash);
+    if (!match) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'WRONG_PASSWORD', message: 'Password saat ini tidak sesuai.' },
+      });
+    }
+    const newHash = await bcrypt.hash(payload.newPassword, 12);
+    await query(`UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`, [
+      newHash,
+      req.auth.userId,
+    ]);
+    await recordAuditLog({
+      actorUserId: req.auth.userId,
+      action: 'AUTH_PASSWORD_CHANGED',
+      entityType: 'user',
+      entityId: req.auth.userId,
+    });
+    return res.json({ success: true, data: { updated: true } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function markNotificationsRead(req, res, next) {
+  try {
+    await query(`UPDATE notifications SET is_read = TRUE WHERE user_id = $1`, [req.auth.userId]);
+    return res.json({ success: true, data: { markedRead: true } });
+  } catch (err) {
+    next(err);
+  }
+}

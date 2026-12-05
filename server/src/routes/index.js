@@ -1,0 +1,135 @@
+import { Router } from 'express';
+import multer from 'multer';
+import { env } from '../config/env.js';
+import { getDb } from '../db/pool.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import {
+  register,
+  login,
+  logout,
+  getMe,
+  changePassword,
+  markNotificationsRead,
+} from '../controllers/authController.js';
+import {
+  getCandidateDashboard,
+  getCandidateProfile,
+  updateCandidateProfile,
+  getEligibleCompaniesAndJobs,
+  submitApplication,
+  getCandidateAnalytics,
+  getLearningGuide,
+  updateLearningProgress,
+} from '../controllers/candidateController.js';
+import {
+  uploadCandidateCv,
+  analyzeCandidateCv,
+  confirmCvExtractedFacts,
+  listCandidateCvAnalyses,
+  deleteCandidateDocument,
+} from '../controllers/cvSqlController.js';
+import {
+  startSqlInterview,
+  submitSqlAnswer,
+  finishSqlInterview,
+  listSqlInterviewHistory,
+  getSqlInterviewDetail,
+} from '../controllers/interviewSqlController.js';
+import {
+  getCompanyDashboard,
+  getCompanyProfile,
+  updateCompanyProfile,
+  listCompanyJobs,
+  createCompanyJob,
+  updateCompanyJob,
+  toggleCompanyJobStatus,
+  deleteCompanyJob,
+  listCompanyApplicants,
+  getCompanyApplicantDetail,
+  reviewCompanyApplicant,
+  getCompanyCvScreening,
+  getCompanyCandidateComparison,
+  getCompanyRecruitmentReports,
+  getCompanySettings,
+  updateCompanySettings,
+} from '../controllers/companyController.js';
+import { transcribeAudio } from '../controllers/speechController.js';
+
+const router = Router();
+
+const cvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
+
+// Public Health
+router.get('/health', async (_req, res) => {
+  const db = await getDb();
+  res.json({
+    success: true,
+    data: {
+      status: 'ok',
+      version: '2.0.0',
+      database: db.engine,
+      aiConfigured: env.HAS_GROQ_KEY,
+    },
+  });
+});
+
+// Auth & Account
+router.post('/auth/register', register);
+router.post('/auth/login', login);
+router.post('/auth/logout', requireAuth, logout);
+router.get('/auth/me', requireAuth, getMe);
+router.put('/auth/password', requireAuth, changePassword);
+router.put('/notifications/read-all', requireAuth, markNotificationsRead);
+
+// Candidate ('user' role)
+router.get('/candidate/dashboard', requireAuth, requireRole('user'), getCandidateDashboard);
+router.get('/candidate/profile', requireAuth, requireRole('user'), getCandidateProfile);
+router.put('/candidate/profile', requireAuth, requireRole('user'), updateCandidateProfile);
+router.get('/candidate/companies', requireAuth, requireRole('user'), getEligibleCompaniesAndJobs);
+router.post('/candidate/applications', requireAuth, requireRole('user'), submitApplication);
+router.get('/candidate/analytics', requireAuth, requireRole('user'), getCandidateAnalytics);
+router.get('/candidate/learning', requireAuth, requireRole('user'), getLearningGuide);
+router.put('/candidate/learning/:materialId', requireAuth, requireRole('user'), updateLearningProgress);
+
+// Candidate CV Analyzer
+router.post('/cv/upload', requireAuth, requireRole('user'), cvUpload.single('file'), uploadCandidateCv);
+router.post('/cv/analyze', requireAuth, requireRole('user'), analyzeCandidateCv);
+router.put('/cv/:analysisId/confirm', requireAuth, requireRole('user'), confirmCvExtractedFacts);
+router.get('/cv', requireAuth, requireRole('user'), listCandidateCvAnalyses);
+router.delete('/cv/document/:docId', requireAuth, requireRole('user'), deleteCandidateDocument);
+
+// Adaptive AI Interview & Speech
+router.post('/interview/start', requireAuth, requireRole('user'), startSqlInterview);
+router.post('/interview/answer', requireAuth, requireRole('user'), submitSqlAnswer);
+router.post('/interview/finish', requireAuth, requireRole('user'), finishSqlInterview);
+router.get('/interview/history', requireAuth, requireRole('user'), listSqlInterviewHistory);
+router.get('/interview/:id', requireAuth, requireRole('user'), getSqlInterviewDetail);
+router.post('/speech/transcribe', requireAuth, audioUpload.single('audio'), transcribeAudio);
+
+// Company ('company' role — strictly isolated by company_id)
+router.get('/company/dashboard', requireAuth, requireRole('company'), getCompanyDashboard);
+router.get('/company/profile', requireAuth, requireRole('company'), getCompanyProfile);
+router.put('/company/profile', requireAuth, requireRole('company'), updateCompanyProfile);
+router.get('/company/jobs', requireAuth, requireRole('company'), listCompanyJobs);
+router.post('/company/jobs', requireAuth, requireRole('company'), createCompanyJob);
+router.put('/company/jobs/:id', requireAuth, requireRole('company'), updateCompanyJob);
+router.patch('/company/jobs/:id/status', requireAuth, requireRole('company'), toggleCompanyJobStatus);
+router.delete('/company/jobs/:id', requireAuth, requireRole('company'), deleteCompanyJob);
+router.get('/company/applicants', requireAuth, requireRole('company'), listCompanyApplicants);
+router.get('/company/applicants/:applicationId', requireAuth, requireRole('company'), getCompanyApplicantDetail);
+router.put('/company/applicants/:applicationId/review', requireAuth, requireRole('company'), reviewCompanyApplicant);
+router.get('/company/cv-screening', requireAuth, requireRole('company'), getCompanyCvScreening);
+router.get('/company/comparison', requireAuth, requireRole('company'), getCompanyCandidateComparison);
+router.get('/company/reports', requireAuth, requireRole('company'), getCompanyRecruitmentReports);
+router.get('/company/settings', requireAuth, requireRole('company'), getCompanySettings);
+router.put('/company/settings', requireAuth, requireRole('company'), updateCompanySettings);
+
+export default router;

@@ -1,0 +1,89 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import pg from 'pg';
+import { PGlite } from '@electric-sql/pglite';
+import { env } from '../config/env.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let adapter = null;
+let initPromise = null;
+
+async function createAdapter() {
+  if (env.DATABASE_URL) {
+    const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+    await pool.query('SELECT 1');
+    return {
+      engine: 'postgresql-server',
+      query: (text, params = []) => pool.query(text, params),
+      exec: (sql) => pool.query(sql),
+      transaction: async (fn) => {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const res = await fn((text, params = []) => client.query(text, params));
+          await client.query('COMMIT');
+          return res;
+        } catch (err) {
+          await client.query('ROLLBACK');
+          throw err;
+        } finally {
+          client.release();
+        }
+      },
+      close: () => pool.end(),
+    };
+  }
+
+  const pgDataDir =
+    process.env.PGLITE_DATA_DIR || path.resolve(__dirname, '../../../data/pgdata');
+  if (pgDataDir !== 'memory://') {
+    fs.mkdirSync(pgDataDir, { recursive: true });
+  }
+
+  const pglite = new PGlite(pgDataDir === 'memory://' ? undefined : pgDataDir);
+  await pglite.waitReady;
+
+  return {
+    engine: 'postgresql-embedded',
+    query: (text, params = []) => pglite.query(text, params),
+    exec: (sql) => pglite.exec(sql),
+    transaction: (fn) =>
+      pglite.transaction(async (tx) => fn((text, params = []) => tx.query(text, params))),
+    close: () => pglite.close(),
+  };
+}
+
+export async function getDb() {
+  if (adapter) return adapter;
+  if (!initPromise) {
+    initPromise = (async () => {
+      adapter = await createAdapter();
+      const migrationPath = path.resolve(__dirname, './migrations/001_init.sql');
+      const sql = fs.readFileSync(migrationPath, 'utf8');
+      await adapter.exec(sql);
+      return adapter;
+    })();
+  }
+  return initPromise;
+}
+
+export async function query(text, params = []) {
+  const db = await getDb();
+  return db.query(text, params);
+}
+
+export async function withTransaction(fn) {
+  const db = await getDb();
+  return db.transaction(fn);
+}
+
+export async function closeDb() {
+  if (adapter) {
+    await adapter.close();
+    adapter = null;
+    initPromise = null;
+  }
+}
