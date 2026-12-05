@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Plus, Users, Briefcase, ClipboardCheck, Award } from 'lucide-react';
+import { ArrowRight, Plus, Users, Briefcase, ClipboardCheck } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { PageHeader, StatusBadge } from '../../components/common/UIPrimitives';
+import ScoreGauge from '../../components/common/ScoreGauge';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import haptics from '../../utils/haptics';
 
 export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
   const { addToast } = useApp();
@@ -21,13 +23,10 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-          <SkeletonCard lines={1} />
-          <SkeletonCard lines={1} />
-          <SkeletonCard lines={1} />
-          <SkeletonCard lines={1} />
-          <SkeletonCard lines={1} />
-          <SkeletonCard lines={1} />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <SkeletonCard lines={4} />
@@ -41,10 +40,10 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
   const funnel = data?.funnel || [];
 
   const funnelStyles = [
-    'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-[var(--border-subtle)]',
-    'bg-[var(--color-primary)] text-[var(--text-on-primary)]',
-    'bg-[var(--color-primary-soft)] text-[var(--color-primary)] border border-[var(--color-primary-border)]',
-    'bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]',
+    'bg-[var(--md-primary)] text-[var(--md-on-primary)]',
+    'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]',
+    'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]',
+    'bg-[var(--md-surface-container-highest)] text-[var(--text-primary)]',
   ];
 
   return (
@@ -53,48 +52,76 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
         title="Dashboard HR"
         subtitle="Pantau pergerakan pelamar, lowongan aktif, dan hasil evaluasi wawancara perusahaan Anda."
         action={
-          <button type="button" onClick={() => onNavigate('company-jobs')} className="btn-primary">
-            <Plus size={16} aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              haptics.confirm();
+              onNavigate('company-jobs');
+            }}
+            className="btn-primary"
+          >
+            <Plus size={17} aria-hidden="true" />
             <span>Buat Lowongan</span>
           </button>
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        {[
-          { label: 'Total Pelamar', val: s.total_applications || 0, icon: Users },
-          { label: 'Lowongan Aktif', val: s.active_vacancies || 0, icon: Briefcase },
-          { label: 'Menunggu Seleksi', val: s.waiting_screening || 0, icon: Users },
-          { label: 'Wawancara Selesai', val: s.completed_interviews || 0, icon: ClipboardCheck },
-          { label: 'Menunggu Review HR', val: s.awaiting_hr_review || 0, icon: ClipboardCheck },
-          { label: 'Rata-rata Skor', val: `${s.avg_score || 0}/100`, icon: Award },
-        ].map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="surface-card p-4 flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-num text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-4 surface-card p-5 sm:p-6 flex flex-col items-center justify-center text-center">
+          <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
+            Rata-rata Skor Wawancara Pelamar
+          </div>
+          <ScoreGauge score={s.avg_score || 0} size="md" caption="dari 100" />
+        </div>
+
+        <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+          {[
+            { label: 'Total Pelamar', val: s.total_applications || 0, icon: Users, tone: 'primary' },
+            { label: 'Lowongan Aktif', val: s.active_vacancies || 0, icon: Briefcase, tone: 'secondary' },
+            { label: 'Menunggu Seleksi', val: s.waiting_screening || 0, icon: Users, tone: 'surface' },
+            { label: 'Wawancara Selesai', val: s.completed_interviews || 0, icon: ClipboardCheck, tone: 'primary' },
+            { label: 'Menunggu Review HR', val: s.awaiting_hr_review || 0, icon: ClipboardCheck, tone: 'tertiary' },
+          ].map((kpi) => {
+            const Icon = kpi.icon;
+            const badgeCls =
+              kpi.tone === 'primary'
+                ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                : kpi.tone === 'secondary'
+                  ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                  : kpi.tone === 'tertiary'
+                    ? 'bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)]'
+                    : 'bg-[var(--md-surface-container-high)] text-[var(--text-secondary)]';
+            return (
+              <div key={kpi.label} className="surface-card p-4 sm:p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">{kpi.label}</span>
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${badgeCls}`}
+                    aria-hidden="true"
+                  >
+                    <Icon size={17} />
+                  </span>
+                </div>
+                <div className="font-display tabular-nums text-3xl font-semibold text-[var(--text-primary)] leading-none">
                   {kpi.val}
-                </span>
-                <Icon size={17} className="text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                </div>
               </div>
-              <div className="text-xs font-medium text-[var(--text-muted)]">{kpi.label}</div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-6 surface-card p-5 sm:p-6 space-y-4">
-          <h2 className="font-display text-lg font-semibold m-0">Tahapan Seleksi Kandidat</h2>
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Tahapan Seleksi Kandidat</h2>
           <div className="space-y-3 pt-1">
             {funnel.map((step, idx) => {
-              const widths = ['100%', '86%', '72%', '58%'];
+              const widths = ['100%', '88%', '76%', '64%'];
               return (
                 <div key={step.stage} className="flex justify-center">
                   <div
-                    style={{ width: widths[idx] || '58%' }}
-                    className={`py-3 px-4 rounded-lg font-semibold text-xs flex items-center justify-between gap-2 ${
+                    style={{ width: widths[idx] || '64%' }}
+                    className={`py-3.5 px-5 rounded-full font-semibold text-xs flex items-center justify-between gap-2 ${
                       funnelStyles[idx] || funnelStyles[3]
                     }`}
                   >
@@ -109,11 +136,14 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
 
         <section className="lg:col-span-6 surface-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold m-0">Pelamar Terbaru</h2>
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Pelamar Terbaru</h2>
             <button
               type="button"
-              onClick={() => onNavigate('company-applicants')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+              onClick={() => {
+                haptics.tap();
+                onNavigate('company-applicants');
+              }}
+              className="btn-ghost text-xs px-3"
             >
               <span>Lihat semua</span>
               <ArrowRight size={14} aria-hidden="true" />
@@ -125,18 +155,21 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
               Belum ada pelamar yang masuk pada lowongan perusahaan Anda.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--border-subtle)]">
+            <div className="space-y-2">
               {data.recentApplicants.map((app) => (
                 <button
                   key={app.id}
                   type="button"
-                  onClick={() => onOpenApplicant(app.id)}
-                  className="w-full text-left py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 bg-transparent border-0 hover:bg-[var(--bg-page)] rounded-lg px-2 transition-colors"
+                  onClick={() => {
+                    haptics.tap();
+                    onOpenApplicant(app.id);
+                  }}
+                  className="w-full text-left p-3.5 rounded-2xl flex items-center justify-between gap-3 bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] border-0 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       aria-hidden="true"
-                      className="w-9 h-9 rounded-lg bg-[var(--bg-rail)] text-white font-semibold text-xs flex items-center justify-center shrink-0"
+                      className="w-10 h-10 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display font-bold text-xs flex items-center justify-center shrink-0"
                     >
                       {app.candidate_name.charAt(0).toUpperCase()}
                     </div>
@@ -165,11 +198,14 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="surface-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold m-0">Lowongan Aktif</h2>
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Lowongan Aktif</h2>
             <button
               type="button"
-              onClick={() => onNavigate('company-jobs')}
-              className="text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+              onClick={() => {
+                haptics.tap();
+                onNavigate('company-jobs');
+              }}
+              className="btn-ghost text-xs px-3"
             >
               Kelola lowongan
             </button>
@@ -183,7 +219,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
               {data.activeJobs.map((j) => (
                 <div
                   key={j.id}
-                  className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs"
+                  className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-center justify-between gap-3 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
@@ -193,7 +229,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
                       {j.department} / {j.location}
                     </div>
                   </div>
-                  <span className="font-mono-num font-semibold text-[var(--color-primary)] shrink-0">
+                  <span className="font-mono-num px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold shrink-0">
                     {j.applicant_count} pelamar
                   </span>
                 </div>
@@ -204,11 +240,14 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
 
         <section className="surface-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold m-0">Wawancara Terbaru</h2>
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Wawancara Terbaru</h2>
             <button
               type="button"
-              onClick={() => onNavigate('company-interviews')}
-              className="text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+              onClick={() => {
+                haptics.tap();
+                onNavigate('company-interviews');
+              }}
+              className="btn-ghost text-xs px-3"
             >
               Lihat hasil
             </button>
@@ -222,7 +261,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
               {data.latestInterviews.map((intItem) => (
                 <div
                   key={intItem.id}
-                  className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs"
+                  className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-center justify-between gap-3 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
@@ -232,7 +271,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
                       {intItem.target_position}
                     </div>
                   </div>
-                  <span className="font-mono-num px-2.5 py-1 rounded-md bg-[var(--color-primary-soft)] text-[var(--color-primary)] border border-[var(--color-primary-border)] font-semibold shrink-0">
+                  <span className="font-mono-num px-3 py-1 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold shrink-0">
                     {intItem.overall_score}/100
                   </span>
                 </div>

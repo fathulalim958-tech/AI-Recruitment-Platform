@@ -46,10 +46,11 @@ function MainRouter() {
   if (authLoading) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center bg-[var(--bg-page)] text-sm font-medium text-[var(--text-secondary)]"
+        className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--bg-page)] text-sm font-medium text-[var(--text-secondary)]"
         role="status"
       >
-        Memuat sesi AI Recruitment...
+        <div className="w-10 h-10 rounded-full border-3 border-[var(--md-surface-container-highest)] border-t-[var(--md-primary)] animate-spin" aria-hidden="true" />
+        <span>Memuat sesi AI Recruitment...</span>
       </div>
     );
   }

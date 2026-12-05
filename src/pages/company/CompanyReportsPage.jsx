@@ -4,7 +4,9 @@ import { jsPDF } from 'jspdf';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { PageHeader, StatusBadge } from '../../components/common/UIPrimitives';
+import ScoreGauge from '../../components/common/ScoreGauge';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import haptics from '../../utils/haptics';
 
 export default function CompanyReportsPage() {
   const { companyProfile, addToast } = useApp();
@@ -19,6 +21,7 @@ export default function CompanyReportsPage() {
 
   const handleExportPdf = () => {
     if (!report) return;
+    haptics.confirm();
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
@@ -50,6 +53,7 @@ export default function CompanyReportsPage() {
 
   const handleExportExcelCsv = () => {
     if (!report) return;
+    haptics.confirm();
     const header = 'Posisi,Departemen,Status,Total Pelamar,Wawancara Selesai,Rata-rata Skor\n';
     const rows = report.applicationsByJob
       .map(
@@ -85,8 +89,8 @@ export default function CompanyReportsPage() {
         subtitle="Rekapitulasi jumlah pelamar, tingkat penyelesaian wawancara, dan rata-rata skor per lowongan."
         action={
           <>
-            <button type="button" onClick={handleExportExcelCsv} className="btn-secondary text-xs">
-              <FileSpreadsheet size={15} className="text-[var(--color-primary)]" aria-hidden="true" />
+            <button type="button" onClick={handleExportExcelCsv} className="btn-tonal text-xs">
+              <FileSpreadsheet size={15} aria-hidden="true" />
               <span>Ekspor CSV</span>
             </button>
             <button type="button" onClick={handleExportPdf} className="btn-primary text-xs">
@@ -97,40 +101,43 @@ export default function CompanyReportsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="surface-card p-5">
-          <div className="font-mono-num text-2xl font-semibold text-[var(--text-primary)]">
-            {report.summary.total_applications}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+        <div className="md:col-span-5 surface-card p-5 flex flex-col items-center justify-center text-center">
+          <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
+            Rata-rata Skor Wawancara
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">Total lamaran masuk</div>
+          <ScoreGauge score={report.summary.average_score || 0} size="sm" caption="dari 100" />
         </div>
-        <div className="surface-card p-5">
-          <div className="font-mono-num text-2xl font-semibold text-[var(--color-primary)]">
-            {report.summary.completed_interviews}
+
+        <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="surface-card p-5 flex flex-col justify-between gap-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)]">Total Lamaran Masuk</div>
+            <div className="font-display tabular-nums text-3xl font-semibold text-[var(--text-primary)]">
+              {report.summary.total_applications}
+            </div>
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">Wawancara selesai</div>
-        </div>
-        <div className="surface-card p-5">
-          <div className="font-mono-num text-2xl font-semibold text-[var(--color-primary)]">
-            {report.summary.completionRate}%
+          <div className="surface-card p-5 flex flex-col justify-between gap-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)]">Wawancara Selesai</div>
+            <div className="font-display tabular-nums text-3xl font-semibold text-[var(--md-primary)]">
+              {report.summary.completed_interviews}
+            </div>
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">Tingkat penyelesaian</div>
-        </div>
-        <div className="surface-card p-5">
-          <div className="font-mono-num text-2xl font-semibold text-[var(--text-primary)]">
-            {report.summary.average_score}/100
+          <div className="surface-card p-5 flex flex-col justify-between gap-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)]">Tingkat Penyelesaian</div>
+            <div className="font-display tabular-nums text-3xl font-semibold text-[var(--md-primary)]">
+              {report.summary.completionRate}%
+            </div>
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">Rata-rata skor wawancara</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-4">
-          <h2 className="font-display text-lg font-semibold m-0">Lamaran per Lowongan</h2>
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Lamaran per Lowongan</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] font-semibold text-[var(--text-muted)]">
+                <tr className="border-b border-[var(--card-border)] font-semibold text-[var(--text-muted)]">
                   <th className="py-2.5 pr-3">Lowongan</th>
                   <th className="py-2.5 px-2">Status</th>
                   <th className="py-2.5 px-2">Pelamar</th>
@@ -138,9 +145,9 @@ export default function CompanyReportsPage() {
                   <th className="py-2.5 pl-2">Rata-rata Skor</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
+              <tbody className="divide-y divide-[var(--card-border)]">
                 {report.applicationsByJob.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className="hover:bg-[var(--state-hover)] transition-colors">
                     <td className="py-3 pr-3 font-semibold text-[var(--text-primary)]">{r.title}</td>
                     <td className="py-3 px-2">
                       <StatusBadge status={r.status} />
@@ -151,7 +158,7 @@ export default function CompanyReportsPage() {
                     <td className="py-3 px-2 font-mono-num text-[var(--text-secondary)]">
                       {r.completed_interviews}
                     </td>
-                    <td className="py-3 pl-2 font-mono-num font-semibold text-[var(--color-primary)]">
+                    <td className="py-3 pl-2 font-mono-num font-semibold text-[var(--md-primary)]">
                       {r.avg_interview_score}/100
                     </td>
                   </tr>
@@ -162,7 +169,7 @@ export default function CompanyReportsPage() {
         </section>
 
         <section className="lg:col-span-4 surface-card p-5 sm:p-6 space-y-3">
-          <h2 className="font-display text-lg font-semibold m-0">Distribusi Status Kandidat</h2>
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Distribusi Status Kandidat</h2>
           {report.statusDistribution.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)] m-0">
               Belum ada distribusi status pelamar.
@@ -172,7 +179,7 @@ export default function CompanyReportsPage() {
               {report.statusDistribution.map((st) => (
                 <div
                   key={st.status}
-                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs"
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-surface-container)] text-xs"
                 >
                   <StatusBadge status={st.status} />
                   <span className="font-mono-num font-semibold text-[var(--text-primary)]">

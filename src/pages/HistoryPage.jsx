@@ -11,9 +11,18 @@ import {
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader, ScoreRing, StatusBadge } from '../components/common/UIPrimitives';
+import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
+import CustomSelect from '../components/common/CustomSelect';
+import ScoreGauge from '../components/common/ScoreGauge';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
+import haptics from '../utils/haptics';
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'Semua Status' },
+  { value: 'completed', label: 'Selesai' },
+  { value: 'in_progress', label: 'Berlangsung' },
+];
 
 export default function HistoryPage({ selectedDetailId = null, onSelectDetail, onStartInterview }) {
   const { addToast } = useApp();
@@ -47,10 +56,13 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
       .finally(() => setLoadingDetail(false));
   }, [selectedDetailId, addToast]);
 
-  const companyOptions = useMemo(
-    () => [...new Set(items.map((i) => i.company_name).filter(Boolean))],
-    [items]
-  );
+  const companyFilterOptions = useMemo(() => {
+    const names = [...new Set(items.map((i) => i.company_name).filter(Boolean))];
+    return [
+      { value: 'ALL', label: 'Semua Perusahaan' },
+      ...names.map((c) => ({ value: c, label: c })),
+    ];
+  }, [items]);
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
@@ -72,6 +84,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
 
   const exportPdf = () => {
     if (!detail?.interview || !detail?.assessment) return;
+    haptics.confirm();
     const { interview, assessment, questionsAndAnswers } = detail;
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     doc.setFont('helvetica', 'bold');
@@ -118,7 +131,14 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
           <p className="text-sm text-[var(--text-secondary)] m-0">
             Data wawancara yang diminta tidak ditemukan.
           </p>
-          <button type="button" onClick={() => onSelectDetail(null)} className="btn-secondary">
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tap();
+              onSelectDetail(null);
+            }}
+            className="btn-tonal"
+          >
             Kembali ke Riwayat
           </button>
         </div>
@@ -132,10 +152,13 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => onSelectDetail(null)}
-            className="btn-ghost px-2.5 text-sm"
+            onClick={() => {
+              haptics.tap();
+              onSelectDetail(null);
+            }}
+            className="btn-ghost px-3 text-sm"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
+            <ArrowLeft size={17} aria-hidden="true" />
             <span>Kembali ke Riwayat</span>
           </button>
           {assessment && (
@@ -147,23 +170,19 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
         </div>
 
         <section className="surface-card p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-4 flex flex-col items-center p-5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-            <ScoreRing
+          <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center p-5 rounded-3xl bg-[var(--md-surface-container)]">
+            <ScoreGauge
               score={assessment?.overall_score || 0}
-              size={126}
-              strokeWidth={10}
-              subtitle="/100"
-              color="var(--color-primary)"
+              size="md"
+              label={assessment?.verdict || undefined}
+              caption="Skor akhir"
             />
-            <div className="mt-2.5 text-xs font-semibold text-[var(--color-primary)]">
-              {assessment?.verdict || 'Selesai'}
-            </div>
           </div>
 
-          <div className="md:col-span-8 space-y-3">
-            <div className="text-xs font-semibold text-[var(--color-primary)]">
+          <div className="md:col-span-7 lg:col-span-8 space-y-3">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
               {interview.company_name}
-            </div>
+            </span>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold m-0">
               {interview.target_position}
             </h1>
@@ -181,9 +200,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                 ].map(([lbl, val]) => (
                   <div
                     key={lbl}
-                    className="p-2.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)]"
+                    className="p-3 rounded-2xl bg-[var(--md-surface-container)]"
                   >
-                    <div className="font-mono-num text-base font-semibold text-[var(--text-primary)]">
+                    <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
                       {val}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
@@ -198,9 +217,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
 
         {assessment && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <section className="surface-card p-5 space-y-2.5">
-              <div className="text-xs font-semibold text-[var(--color-primary)] flex items-center gap-1.5">
-                <CheckCircle2 size={15} aria-hidden="true" />
+            <section className="surface-card p-5 sm:p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--md-primary)] flex items-center gap-1.5">
+                <CheckCircle2 size={16} aria-hidden="true" />
                 <span>Kekuatan Utama</span>
               </div>
               <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
@@ -210,9 +229,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               </ul>
             </section>
 
-            <section className="surface-card p-5 space-y-2.5">
-              <div className="text-xs font-semibold text-[var(--color-warning)] flex items-center gap-1.5">
-                <AlertCircle size={15} aria-hidden="true" />
+            <section className="surface-card p-5 sm:p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--md-warning)] flex items-center gap-1.5">
+                <AlertCircle size={16} aria-hidden="true" />
                 <span>Area Peningkatan</span>
               </div>
               <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
@@ -222,9 +241,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               </ul>
             </section>
 
-            <section className="surface-card p-5 space-y-2.5">
-              <div className="text-xs font-semibold text-[var(--color-accent)] flex items-center gap-1.5">
-                <BookOpen size={15} aria-hidden="true" />
+            <section className="surface-card p-5 sm:p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--md-tertiary)] flex items-center gap-1.5">
+                <BookOpen size={16} aria-hidden="true" />
                 <span>Rekomendasi Belajar</span>
               </div>
               <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
@@ -237,21 +256,21 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
         )}
 
         <section className="surface-card p-5 sm:p-6 space-y-4">
-          <h2 className="font-display text-lg font-semibold m-0">
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
             Transkrip Pertanyaan &amp; Evaluasi per Jawaban
           </h2>
           <div className="space-y-3">
             {questionsAndAnswers.map((qa) => (
               <article
                 key={qa.id}
-                className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-2 text-sm"
+                className="p-4 sm:p-5 rounded-2xl bg-[var(--md-surface-container)] space-y-2 text-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[var(--color-primary)]">
+                  <span className="font-semibold text-[var(--md-primary)]">
                     Pertanyaan {qa.turn_number} / {qa.stage} ({qa.difficulty})
                   </span>
                   {qa.answer_quality && (
-                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] font-medium">
+                    <span className="px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold">
                       Kualitas: {qa.answer_quality}
                     </span>
                   )}
@@ -262,7 +281,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                   {qa.answer_text || '[Belum dijawab / Dilewati]'}
                 </div>
                 {qa.answer_summary && (
-                  <div className="text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border-subtle)]">
+                  <div className="text-xs text-[var(--text-secondary)] pt-2.5 border-t border-[var(--card-border)]">
                     <strong className="text-[var(--text-primary)]">Catatan Evaluasi:</strong>{' '}
                     {qa.answer_summary}{' '}
                     <span className="font-mono-num">
@@ -298,60 +317,41 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
       ) : (
         <div className="surface-card p-5 sm:p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="history-company" className="sr-only">
-                Filter perusahaan
-              </label>
-              <select
-                id="history-company"
-                className="input-field"
-                value={companyFilter}
-                onChange={(e) => {
-                  setCompanyFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Semua Perusahaan</option>
-                {companyOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CustomSelect
+              id="history-company"
+              ariaLabel="Filter perusahaan"
+              value={companyFilter}
+              onChange={(val) => {
+                setCompanyFilter(val);
+                setPage(1);
+              }}
+              options={companyFilterOptions}
+            />
 
-            <div>
-              <label htmlFor="history-status" className="sr-only">
-                Filter status wawancara
-              </label>
-              <select
-                id="history-status"
-                className="input-field"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Semua Status</option>
-                <option value="completed">Selesai</option>
-                <option value="in_progress">Berlangsung</option>
-              </select>
-            </div>
+            <CustomSelect
+              id="history-status"
+              ariaLabel="Filter status wawancara"
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+              }}
+              options={STATUS_FILTER_OPTIONS}
+            />
 
             <div className="relative">
               <label htmlFor="history-search" className="sr-only">
                 Cari posisi atau perusahaan
               </label>
               <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                size={17}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <input
                 id="history-search"
                 type="text"
-                className="input-field pl-10"
+                className="input-field pl-11"
                 placeholder="Cari posisi atau perusahaan..."
                 value={search}
                 onChange={(e) => {
@@ -363,7 +363,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
           </div>
 
           {paginated.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)] py-6 text-center m-0">
+            <p className="text-sm text-[var(--text-secondary)] py-8 text-center m-0">
               Tidak ada sesi wawancara yang cocok dengan filter saat ini.
             </p>
           ) : (
@@ -372,7 +372,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                 {paginated.map((row) => (
                   <article
                     key={row.id}
-                    className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-3"
+                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -400,8 +400,11 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                     </div>
                     <button
                       type="button"
-                      onClick={() => onSelectDetail(row.id)}
-                      className="btn-secondary w-full text-xs"
+                      onClick={() => {
+                        haptics.tap();
+                        onSelectDetail(row.id);
+                      }}
+                      className="btn-tonal w-full text-xs"
                     >
                       <span>Lihat Evaluasi</span>
                       <ArrowRight size={14} aria-hidden="true" />
@@ -413,7 +416,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
+                    <tr className="border-b border-[var(--card-border)] text-xs font-semibold text-[var(--text-muted)]">
                       <th className="py-3 pr-4">Tanggal</th>
                       <th className="py-3 px-3">Perusahaan</th>
                       <th className="py-3 px-3">Posisi</th>
@@ -423,9 +426,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                       <th className="py-3 pl-3 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                  <tbody className="divide-y divide-[var(--card-border)]">
                     {paginated.map((row) => (
-                      <tr key={row.id} className="hover:bg-[var(--bg-page)] transition-colors">
+                      <tr key={row.id} className="hover:bg-[var(--state-hover)] transition-colors">
                         <td className="py-3.5 pr-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
                           {new Date(row.started_at).toLocaleDateString('id-ID', {
                             day: 'numeric',
@@ -451,11 +454,14 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                         <td className="py-3.5 pl-3 text-right">
                           <button
                             type="button"
-                            onClick={() => onSelectDetail(row.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-2"
+                            onClick={() => {
+                              haptics.tap();
+                              onSelectDetail(row.id);
+                            }}
+                            className="btn-ghost text-xs px-3"
                           >
                             <span>Lihat</span>
-                            <ArrowRight size={13} aria-hidden="true" />
+                            <ArrowRight size={14} aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -472,12 +478,15 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setPage(idx + 1)}
+                  onClick={() => {
+                    haptics.tap();
+                    setPage(idx + 1);
+                  }}
                   aria-current={page === idx + 1 ? 'page' : undefined}
-                  className={`min-w-[44px] min-h-[44px] rounded-lg font-mono-num text-xs font-semibold border transition-colors ${
+                  className={`min-w-[44px] min-h-[44px] rounded-full font-mono-num text-xs font-semibold border-0 transition-colors ${
                     page === idx + 1
-                      ? 'bg-[var(--color-primary)] text-[var(--text-on-primary)] border-[var(--color-primary)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]'
+                      ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                      : 'bg-[var(--md-surface-container)] text-[var(--text-primary)] hover:bg-[var(--md-surface-container-high)]'
                   }`}
                 >
                   {idx + 1}

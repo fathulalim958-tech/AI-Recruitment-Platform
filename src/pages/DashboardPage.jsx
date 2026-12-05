@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader, ScoreRing, StatusBadge } from '../components/common/UIPrimitives';
+import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
+import ScoreGauge from '../components/common/ScoreGauge';
 import SkeletonCard from '../components/common/SkeletonCard';
+import haptics from '../utils/haptics';
 
 export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewDetail }) {
   const { candidateProfile, addToast } = useApp();
@@ -45,10 +47,10 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={2} />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7">
@@ -64,11 +66,13 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
   if (errorMsg && !data) {
     return (
-      <div className="surface-card p-6 border-[var(--color-danger-border)] flex items-start gap-3">
-        <AlertCircle size={19} className="text-[var(--color-danger)] shrink-0 mt-0.5" aria-hidden="true" />
+      <div className="p-6 rounded-[var(--shape-xl)] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] flex items-start gap-3">
+        <AlertCircle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-1">
-          <h2 className="text-base font-semibold m-0">Gagal memuat ringkasan dashboard</h2>
-          <p className="text-sm text-[var(--text-secondary)] m-0">{errorMsg}</p>
+          <h2 className="text-base font-semibold text-[var(--md-on-error-container)] m-0">
+            Gagal memuat ringkasan dashboard
+          </h2>
+          <p className="text-sm opacity-90 m-0">{errorMsg}</p>
         </div>
       </div>
     );
@@ -84,72 +88,80 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
         subtitle="Pantau progres lamaran, kecocokan CV, dan hasil evaluasi wawancara Anda."
         action={
           <>
-            <button type="button" onClick={() => onNavigate('cv-analyzer')} className="btn-secondary">
-              <FileSearch size={16} aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                onNavigate('cv-analyzer');
+              }}
+              className="btn-tonal"
+            >
+              <FileSearch size={17} aria-hidden="true" />
               <span>Analisis CV</span>
             </button>
-            <button type="button" onClick={() => onNavigate('interview')} className="btn-primary">
-              <Video size={16} aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => {
+                haptics.confirm();
+                onNavigate('interview');
+              }}
+              className="btn-primary"
+            >
+              <Video size={17} aria-hidden="true" />
               <span>Mulai Wawancara</span>
             </button>
           </>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="surface-card p-5 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-medium text-[var(--text-muted)]">Wawancara selesai</div>
-            <div className="font-mono-num text-2xl font-semibold text-[var(--text-primary)] mt-1">
-              {data?.totalInterviews || 0}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-1">
-              {data?.activeVacanciesCount || 0} lowongan aktif tersedia
-            </div>
-          </div>
-          <div
-            className="w-11 h-11 rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            <Video size={20} />
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+        <div className="md:col-span-5 surface-card p-5 sm:p-6 flex flex-col items-center justify-center text-center">
+          <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">Rata-rata Skor Wawancara</div>
+          <ScoreGauge score={data?.averageScore || 0} size="md" caption="dari 100" />
         </div>
 
-        <div className="surface-card p-5 flex items-center gap-4">
-          <ScoreRing
-            score={data?.averageScore || 0}
-            size={60}
-            strokeWidth={6}
-            subtitle=""
-            color="var(--color-primary)"
-          />
-          <div>
-            <div className="text-xs font-medium text-[var(--text-muted)]">Rata-rata skor</div>
-            <div className="font-mono-num text-2xl font-semibold text-[var(--text-primary)] mt-0.5">
-              {data?.averageScore || 0}
-              <span className="text-sm font-normal text-[var(--text-muted)]">/100</span>
+        <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Wawancara Selesai</span>
+              <span
+                className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <Video size={20} />
+              </span>
+            </div>
+            <div>
+              <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
+                {data?.totalInterviews || 0}
+              </div>
+              <div className="text-xs text-[var(--text-secondary)] mt-2">
+                {data?.activeVacanciesCount || 0} lowongan aktif tersedia
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="surface-card p-5 flex items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-[var(--text-muted)]">Kelengkapan profil</div>
-            <div className="font-mono-num text-2xl font-semibold text-[var(--text-primary)] mt-1">
-              {data?.profileCompletion || 0}%
+          <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Kelengkapan Profil</span>
+              <span
+                className="w-11 h-11 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <UserCheck size={20} />
+              </span>
             </div>
-            <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] mt-2 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--color-primary)]"
-                style={{ width: `${Math.min(100, data?.profileCompletion || 0)}%` }}
-              />
+            <div>
+              <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
+                {data?.profileCompletion || 0}%
+              </div>
+              <div className="h-2 rounded-full bg-[var(--md-surface-container-highest)] mt-3 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--md-primary)] transition-all"
+                  style={{ width: `${Math.min(100, data?.profileCompletion || 0)}%` }}
+                />
+              </div>
             </div>
-          </div>
-          <div
-            className="w-11 h-11 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)] flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            <UserCheck size={20} />
           </div>
         </div>
       </div>
@@ -158,20 +170,23 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
         <div className="lg:col-span-7 space-y-6">
           <section className="surface-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold m-0">Lowongan Perusahaan Aktif</h2>
+              <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Lowongan Perusahaan Aktif</h2>
               <button
                 type="button"
-                onClick={() => onNavigate('interview')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+                onClick={() => {
+                  haptics.tap();
+                  onNavigate('interview');
+                }}
+                className="btn-ghost text-xs px-3"
               >
                 <span>Lihat semua</span>
-                <ArrowRight size={14} aria-hidden="true" />
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
             </div>
 
             {!data?.recommendedJobs || data.recommendedJobs.length === 0 ? (
-              <div className="p-6 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-center space-y-2">
-                <Briefcase size={22} className="mx-auto text-[var(--text-muted)]" aria-hidden="true" />
+              <div className="p-6 rounded-2xl bg-[var(--md-surface-container)] text-center space-y-2">
+                <Briefcase size={24} className="mx-auto text-[var(--text-muted)]" aria-hidden="true" />
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   Belum ada lowongan yang dibuka
                 </div>
@@ -180,16 +195,16 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[var(--border-subtle)]">
+              <div className="space-y-2.5">
                 {data.recommendedJobs.map((job) => (
                   <div
                     key={job.id}
-                    className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start gap-3.5 min-w-0">
                       <div
                         aria-hidden="true"
-                        className="w-10 h-10 rounded-lg bg-[var(--bg-rail)] text-white font-semibold text-sm flex items-center justify-center shrink-0"
+                        className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display font-bold text-sm flex items-center justify-center shrink-0"
                       >
                         {job.company_name.charAt(0).toUpperCase()}
                       </div>
@@ -211,7 +226,10 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
                     <button
                       type="button"
-                      onClick={() => onApplyJob(job)}
+                      onClick={() => {
+                        haptics.confirm();
+                        onApplyJob(job);
+                      }}
                       className="btn-primary text-xs shrink-0 w-full sm:w-auto"
                     >
                       {job.appliedApplication ? 'Lanjutkan Lamaran' : 'Lamar Posisi'}
@@ -224,11 +242,14 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
           <section className="surface-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold m-0">Aktivitas Wawancara Terbaru</h2>
+              <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Aktivitas Wawancara Terbaru</h2>
               <button
                 type="button"
-                onClick={() => onNavigate('history')}
-                className="text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+                onClick={() => {
+                  haptics.tap();
+                  onNavigate('history');
+                }}
+                className="btn-ghost text-xs px-3"
               >
                 Riwayat lengkap
               </button>
@@ -243,8 +264,11 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => onOpenInterviewDetail(item.id)}
-                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+                    onClick={() => {
+                      haptics.tap();
+                      onOpenInterviewDetail(item.id);
+                    }}
+                    className="w-full text-left p-4 rounded-2xl bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] border-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
@@ -256,7 +280,7 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-mono-num text-xs font-semibold text-[var(--color-primary)]">
+                      <span className="font-mono-num text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--md-surface-container-lowest)] text-[var(--md-primary)]">
                         {item.overall_score}/100
                       </span>
                       <StatusBadge status={item.status} />
@@ -270,13 +294,20 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
         <div className="lg:col-span-5 space-y-6">
           <section className="surface-card p-5 sm:p-6 space-y-4">
-            <h2 className="font-display text-lg font-semibold m-0">Wawancara Terakhir</h2>
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Wawancara Terakhir</h2>
             {!latest ? (
-              <div className="p-5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-center space-y-3">
+              <div className="p-5 rounded-2xl bg-[var(--md-surface-container)] text-center space-y-3">
                 <p className="text-sm text-[var(--text-secondary)] m-0">
                   Anda belum menyelesaikan sesi wawancara. Mulai wawancara sekarang untuk mendapatkan evaluasi kompetensi.
                 </p>
-                <button type="button" onClick={() => onNavigate('interview')} className="btn-primary text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.confirm();
+                    onNavigate('interview');
+                  }}
+                  className="btn-primary text-xs"
+                >
                   Mulai Wawancara
                 </button>
               </div>
@@ -306,8 +337,11 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                 </div>
                 <button
                   type="button"
-                  onClick={() => onOpenInterviewDetail(latest.id)}
-                  className="btn-secondary w-full"
+                  onClick={() => {
+                    haptics.tap();
+                    onOpenInterviewDetail(latest.id);
+                  }}
+                  className="btn-tonal w-full"
                 >
                   Lihat Evaluasi Lengkap
                 </button>
@@ -317,11 +351,14 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
           <section className="surface-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold m-0">Materi Belajar Prioritas</h2>
+              <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Materi Belajar Prioritas</h2>
               <button
                 type="button"
-                onClick={() => onNavigate('learning')}
-                className="text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+                onClick={() => {
+                  haptics.tap();
+                  onNavigate('learning');
+                }}
+                className="btn-ghost text-xs px-3"
               >
                 Buka panduan
               </button>
@@ -335,13 +372,14 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                 {data.learningMaterials.map((m) => (
                   <div
                     key={m.id}
-                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-start gap-2.5"
+                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-start gap-3"
                   >
-                    <BookOpen
-                      size={16}
-                      className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                    <span
+                      className="w-9 h-9 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
                       aria-hidden="true"
-                    />
+                    >
+                      <BookOpen size={17} />
+                    </span>
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
                         {m.title}

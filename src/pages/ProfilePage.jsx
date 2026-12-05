@@ -3,6 +3,7 @@ import { Save, Lock, FileText, Trash2 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
+import haptics from '../utils/haptics';
 
 export default function ProfilePage() {
   const { addToast, refreshMe } = useApp();
@@ -55,6 +56,7 @@ export default function ProfilePage() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     try {
       setSaving(true);
       await api.updateCandidateProfile(form);
@@ -69,6 +71,7 @@ export default function ProfilePage() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     try {
       setSavingPwd(true);
       await api.changePassword(pwd);
@@ -82,6 +85,7 @@ export default function ProfilePage() {
   };
 
   const handleDeleteCv = async (docId) => {
+    haptics.confirm();
     try {
       await api.deleteCvDocument(docId);
       load();
@@ -99,11 +103,11 @@ export default function ProfilePage() {
       />
 
       <form onSubmit={handleSaveProfile} className="surface-card p-5 sm:p-7 space-y-5">
-        <h2 className="font-display text-lg font-semibold m-0">Informasi Biodata &amp; Karier</h2>
+        <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Informasi Biodata &amp; Karier</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="prof-name" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-name" className="field-label">
               Nama Lengkap
             </label>
             <input
@@ -115,13 +119,13 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="prof-email" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-email" className="field-label">
               Email Akun
             </label>
             <input id="prof-email" className="input-field" value={form.email} disabled />
           </div>
           <div>
-            <label htmlFor="prof-phone" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-phone" className="field-label">
               Nomor Telepon
             </label>
             <input
@@ -133,7 +137,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="prof-target" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-target" className="field-label">
               Target Posisi Karier
             </label>
             <input
@@ -145,7 +149,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-address" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-address" className="field-label">
               Alamat Domisili
             </label>
             <input
@@ -157,7 +161,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-edu" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-edu" className="field-label">
               Pendidikan
             </label>
             <textarea
@@ -170,7 +174,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-skills" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-skills" className="field-label">
               Keahlian (Skills)
             </label>
             <input
@@ -182,7 +186,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-exp" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-exp" className="field-label">
               Pengalaman Kerja
             </label>
             <textarea
@@ -195,7 +199,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-cert" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-cert" className="field-label">
               Sertifikasi
             </label>
             <input
@@ -207,7 +211,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="prof-portfolio" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-portfolio" className="field-label">
               URL Portofolio
             </label>
             <input
@@ -219,7 +223,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="prof-linkedin" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-linkedin" className="field-label">
               URL LinkedIn
             </label>
             <input
@@ -231,7 +235,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="prof-github" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="prof-github" className="field-label">
               URL GitHub
             </label>
             <input
@@ -246,24 +250,32 @@ export default function ProfilePage() {
 
         <div className="flex justify-end pt-2">
           <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
-            <Save size={16} aria-hidden="true" />
+            <Save size={17} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Profil'}</span>
           </button>
         </div>
       </form>
 
       <section className="surface-card p-5 sm:p-6 space-y-3">
-        <h2 className="font-display text-lg font-semibold m-0">Dokumen CV Tersimpan</h2>
+        <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Dokumen CV Tersimpan</h2>
         {documents.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)] m-0">
             Belum ada dokumen CV yang diunggah. Unggah CV melalui menu Analisis CV.
           </p>
         ) : (
-          <div className="divide-y divide-[var(--border-subtle)]">
+          <div className="space-y-2">
             {documents.map((d) => (
-              <div key={d.id} className="py-3 flex items-center justify-between gap-3 text-sm">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FileText size={16} className="text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+              <div
+                key={d.id}
+                className="p-3.5 pl-4 rounded-2xl bg-[var(--md-surface-container)] flex items-center justify-between gap-3 text-sm"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-9 h-9 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <FileText size={17} />
+                  </span>
                   <span className="font-medium text-[var(--text-primary)] truncate">{d.file_name}</span>
                   <span className="font-mono-num text-xs text-[var(--text-muted)] shrink-0">
                     ({Math.round(d.file_size / 1024)} KB)
@@ -272,10 +284,10 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => handleDeleteCv(d.id)}
-                  className="w-11 h-11 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] bg-transparent border-0 inline-flex items-center justify-center shrink-0"
+                  className="icon-btn text-[var(--md-error)] hover:bg-[var(--md-error-container)] hover:text-[var(--md-on-error-container)]"
                   aria-label={`Hapus dokumen ${d.file_name}`}
                 >
-                  <Trash2 size={16} aria-hidden="true" />
+                  <Trash2 size={18} aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -284,13 +296,18 @@ export default function ProfilePage() {
       </section>
 
       <form onSubmit={handleChangePassword} className="surface-card p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Lock size={17} className="text-[var(--color-primary)]" aria-hidden="true" />
-          <h2 className="font-display text-lg font-semibold m-0">Ubah Kata Sandi</h2>
+        <div className="flex items-center gap-2.5">
+          <span
+            className="w-9 h-9 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <Lock size={17} />
+          </span>
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Ubah Kata Sandi</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="pwd-current" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="pwd-current" className="field-label">
               Kata Sandi Saat Ini
             </label>
             <input
@@ -303,7 +320,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="pwd-new" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="pwd-new" className="field-label">
               Kata Sandi Baru
             </label>
             <input
@@ -317,7 +334,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="pwd-confirm" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="pwd-confirm" className="field-label">
               Konfirmasi Kata Sandi
             </label>
             <input
@@ -332,7 +349,7 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="btn-secondary w-full sm:w-auto" disabled={savingPwd}>
+          <button type="submit" className="btn-tonal w-full sm:w-auto" disabled={savingPwd}>
             {savingPwd ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
           </button>
         </div>

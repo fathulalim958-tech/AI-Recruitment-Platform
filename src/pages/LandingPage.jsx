@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
+import haptics from '../utils/haptics';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 const WORKFLOW_STEPS = [
   {
@@ -57,7 +60,7 @@ export default function LandingPage({ onOpenAuth }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setMobileMenuOpen(false);
     };
@@ -65,65 +68,76 @@ export default function LandingPage({ onOpenAuth }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
+  const openAuthWithHaptic = (mode, role) => {
+    haptics.confirm();
+    onOpenAuth(mode, role);
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
       <a href="#konten-utama" className="skip-link">
         Langsung ke konten utama
       </a>
 
-      <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)]">
+      <header className="sticky top-0 z-40 bg-[var(--bg-page)]/92 backdrop-blur-md border-b border-[var(--card-border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <a href="#beranda" className="no-underline" aria-label="Beranda AI Recruitment">
             <BrandLogo />
           </a>
 
-          <nav aria-label="Navigasi halaman" className="hidden md:flex items-center gap-7 text-sm font-medium">
+          <nav aria-label="Navigasi halaman" className="hidden md:flex items-center gap-2 text-sm font-medium">
             <a
               href="#alur"
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline py-2"
+              onClick={() => haptics.tap()}
+              className="min-h-[44px] inline-flex items-center px-4 rounded-full text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] no-underline transition-colors"
             >
               Alur Kerja
             </a>
             <a
               href="#kemampuan"
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline py-2"
+              onClick={() => haptics.tap()}
+              className="min-h-[44px] inline-flex items-center px-4 rounded-full text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] no-underline transition-colors"
             >
               Kemampuan
             </a>
             <a
               href="#peran"
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline py-2"
+              onClick={() => haptics.tap()}
+              className="min-h-[44px] inline-flex items-center px-4 rounded-full text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] no-underline transition-colors"
             >
               Untuk Kandidat &amp; HR
             </a>
           </nav>
 
-          <div className="hidden sm:flex items-center gap-2.5">
+          <div className="hidden sm:flex items-center gap-2">
             <ThemeToggle />
             <button
               type="button"
-              onClick={() => onOpenAuth('login', 'user')}
-              className="btn-secondary"
+              onClick={() => openAuthWithHaptic('login', 'user')}
+              className="btn-tonal"
             >
               Masuk
             </button>
             <button
               type="button"
-              onClick={() => onOpenAuth('register', 'user')}
+              onClick={() => openAuthWithHaptic('register', 'user')}
               className="btn-primary"
             >
               Buat Akun
             </button>
           </div>
 
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex md:hidden items-center gap-1.5">
             <ThemeToggle className="sm:hidden" />
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() => {
+                haptics.tap();
+                setMobileMenuOpen((prev) => !prev);
+              }}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-              className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm font-medium"
+              className="btn-tonal px-4"
             >
               {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
               <span>Menu</span>
@@ -132,36 +146,45 @@ export default function LandingPage({ onOpenAuth }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 space-y-3">
+          <div className="md:hidden border-t border-[var(--card-border)] bg-[var(--md-surface-container)] px-4 py-4 space-y-3 sheet-surface">
             <nav aria-label="Navigasi seluler" className="flex flex-col space-y-1">
               <a
                 href="#alur"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] flex items-center px-3 rounded-lg text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] no-underline"
+                onClick={() => {
+                  haptics.tap();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[48px] flex items-center px-4 rounded-full text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)] no-underline"
               >
                 Alur Kerja
               </a>
               <a
                 href="#kemampuan"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] flex items-center px-3 rounded-lg text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] no-underline"
+                onClick={() => {
+                  haptics.tap();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[48px] flex items-center px-4 rounded-full text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)] no-underline"
               >
                 Kemampuan
               </a>
               <a
                 href="#peran"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] flex items-center px-3 rounded-lg text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] no-underline"
+                onClick={() => {
+                  haptics.tap();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[48px] flex items-center px-4 rounded-full text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)] no-underline"
               >
                 Untuk Kandidat &amp; HR
               </a>
             </nav>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-[var(--card-border)]">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  onOpenAuth('login', 'user');
+                  openAuthWithHaptic('login', 'user');
                 }}
                 className="btn-secondary w-full"
               >
@@ -171,7 +194,7 @@ export default function LandingPage({ onOpenAuth }) {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  onOpenAuth('register', 'user');
+                  openAuthWithHaptic('register', 'user');
                 }}
                 className="btn-primary w-full"
               >
@@ -183,10 +206,10 @@ export default function LandingPage({ onOpenAuth }) {
       </header>
 
       <main id="konten-utama">
-        <section id="beranda" className="py-12 sm:py-16 lg:py-24 border-b border-[var(--border-subtle)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <section id="beranda" className="py-12 sm:py-16 lg:py-24">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
-              <h1 className="font-display text-[clamp(2.1rem,4.5vw,3.5rem)] font-semibold leading-[1.1] tracking-tight text-[var(--text-primary)] m-0">
+              <h1 className="font-display text-[clamp(2.2rem,4.6vw,3.75rem)] font-semibold leading-[1.08] tracking-tight text-[var(--text-primary)] m-0">
                 Seleksi CV dan wawancara kerja yang terukur untuk kandidat dan tim HR.
               </h1>
 
@@ -197,80 +220,80 @@ export default function LandingPage({ onOpenAuth }) {
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('register', 'user')}
-                  className="btn-primary px-6 py-3 text-sm sm:text-base"
+                  onClick={() => openAuthWithHaptic('register', 'user')}
+                  className="btn-primary px-7 py-3.5 text-sm sm:text-base"
                 >
                   <span>Buat Akun Pencari Kerja</span>
-                  <ArrowRight size={17} aria-hidden="true" />
+                  <ArrowRight size={18} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('register', 'company')}
-                  className="btn-secondary px-6 py-3 text-sm sm:text-base"
+                  onClick={() => openAuthWithHaptic('register', 'company')}
+                  className="btn-tonal px-7 py-3.5 text-sm sm:text-base"
                 >
-                  <Building2 size={17} aria-hidden="true" />
+                  <Building2 size={18} aria-hidden="true" />
                   <span>Daftar sebagai Perusahaan</span>
                 </button>
               </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="surface-card p-5 sm:p-6 space-y-5">
-                <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+              <div className="surface-card p-6 sm:p-7 space-y-5">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--color-primary)]">
+                    <div className="text-xs font-semibold text-[var(--md-primary)]">
                       Lembar Evaluasi Terstruktur
                     </div>
                     <h2 className="font-display text-xl font-semibold text-[var(--text-primary)] mt-0.5 m-0">
                       Ringkasan Modul Aktif
                     </h2>
                   </div>
-                  <span className="font-mono-num text-xs font-medium px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                  <span className="font-mono-num text-xs font-semibold px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]">
                     ID / EN
                   </span>
                 </div>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-start gap-3">
+                  <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-start gap-3.5">
                     <div
-                      className="w-9 h-9 rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
-                      <FileText size={18} />
+                      <FileText size={20} />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--text-primary)]">
                         Ekstraksi CV PDF &amp; DOCX
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 m-0 leading-relaxed">
+                      <p className="text-xs text-[var(--text-secondary)] mt-1 m-0 leading-relaxed">
                         Memetakan pengalaman, keahlian, dan kesenjangan kualifikasi langsung dari isi dokumen.
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-start gap-3">
+                  <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-start gap-3.5">
                     <div
-                      className="w-9 h-9 rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
-                      <Mic size={18} />
+                      <Mic size={20} />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--text-primary)]">
                         Wawancara Adaptif 3D &amp; Suara
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 m-0 leading-relaxed">
+                      <p className="text-xs text-[var(--text-secondary)] mt-1 m-0 leading-relaxed">
                         Pertanyaan lanjutan mengikuti isi jawaban kandidat, lengkap dengan transkrip tersimpan.
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-lg bg-[var(--bg-rail)] text-white space-y-1.5">
-                  <div className="text-xs font-medium text-[var(--text-on-dark-muted)]">
+                <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-1.5">
+                  <div className="text-xs font-semibold opacity-80">
                     Contoh pertanyaan lanjutan
                   </div>
-                  <p className="text-sm leading-relaxed m-0 text-white">
+                  <p className="text-sm leading-relaxed m-0">
                     &ldquo;Pada proyek yang tercantum di CV Anda, langkah konkret apa yang Anda ambil saat waktu muat halaman mulai melambat di bawah beban trafik tinggi?&rdquo;
                   </p>
                 </div>
@@ -279,10 +302,10 @@ export default function LandingPage({ onOpenAuth }) {
           </div>
         </section>
 
-        <section id="alur" className="py-12 sm:py-16 lg:py-20 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)]">
+        <section id="alur" className="py-12 sm:py-16 lg:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl mb-10">
-              <h2 className="font-display text-[clamp(1.6rem,3vw,2.25rem)] font-semibold m-0">
+            <div className="max-w-2xl mb-8 sm:mb-10">
+              <h2 className="font-display text-[clamp(1.65rem,3vw,2.35rem)] font-semibold m-0">
                 Empat tahap dari lowongan hingga keputusan evaluasi
               </h2>
               <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-2.5 m-0 leading-relaxed">
@@ -290,16 +313,16 @@ export default function LandingPage({ onOpenAuth }) {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 border-t border-[var(--border-subtle)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {WORKFLOW_STEPS.map((step) => (
                 <div
                   key={step.code}
-                  className="py-6 md:px-5 first:md:pl-0 last:md:pr-0 border-b lg:border-b-0 lg:border-r last:border-r-0 border-[var(--border-subtle)] space-y-2.5"
+                  className="surface-card p-6 space-y-3"
                 >
-                  <div className="font-mono-num text-xs font-semibold text-[var(--color-accent)]">
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] font-mono-num text-xs font-semibold">
                     {step.code}
-                  </div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)] m-0">
+                  </span>
+                  <h3 className="font-display text-lg font-semibold text-[var(--text-primary)] m-0">
                     {step.title}
                   </h3>
                   <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
@@ -311,10 +334,10 @@ export default function LandingPage({ onOpenAuth }) {
           </div>
         </section>
 
-        <section id="kemampuan" className="py-12 sm:py-16 lg:py-20 border-b border-[var(--border-subtle)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <section id="kemampuan" className="py-12 sm:py-16 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             <div className="lg:col-span-5 space-y-4">
-              <h2 className="font-display text-[clamp(1.6rem,3vw,2.25rem)] font-semibold leading-tight m-0">
+              <h2 className="font-display text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-tight m-0">
                 Dirancang agar keputusan rekrutmen bertumpu pada bukti jawaban.
               </h2>
               <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed m-0">
@@ -322,7 +345,7 @@ export default function LandingPage({ onOpenAuth }) {
               </p>
             </div>
 
-            <div className="lg:col-span-7 divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] rounded-xl px-5 sm:px-6">
+            <div className="lg:col-span-7 surface-card divide-y divide-[var(--card-border)] px-6">
               {CAPABILITIES.map((item) => (
                 <div key={item.title} className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4">
                   <h3 className="sm:col-span-5 text-sm sm:text-base font-semibold text-[var(--text-primary)] m-0">
@@ -337,13 +360,13 @@ export default function LandingPage({ onOpenAuth }) {
           </div>
         </section>
 
-        <section id="peran" className="py-12 sm:py-16 lg:py-20 bg-[var(--bg-surface)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-            <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex flex-col justify-between gap-6">
+        <section id="peran" className="py-12 sm:py-16 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="surface-card p-6 sm:p-8 flex flex-col justify-between gap-6">
               <div className="space-y-4">
-                <div className="text-xs font-semibold text-[var(--color-primary)]">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
                   Untuk Pencari Kerja
-                </div>
+                </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold m-0">
                   Ukur kesiapan sebelum melamar ke posisi target.
                 </h2>
@@ -354,12 +377,10 @@ export default function LandingPage({ onOpenAuth }) {
                     'Latih jawaban wawancara dalam Bahasa Indonesia maupun Bahasa Inggris.',
                     'Ikuti panduan belajar yang disusun dari area kompetensi yang masih lemah.',
                   ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check
-                        size={17}
-                        className="text-[var(--color-primary)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
+                    <li key={item} className="flex items-start gap-3">
+                      <span className="w-5 h-5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+                        <Check size={13} strokeWidth={2.5} />
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -368,7 +389,7 @@ export default function LandingPage({ onOpenAuth }) {
               <div>
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('register', 'user')}
+                  onClick={() => openAuthWithHaptic('register', 'user')}
                   className="btn-primary w-full sm:w-auto"
                 >
                   Daftar sebagai Pencari Kerja
@@ -376,27 +397,25 @@ export default function LandingPage({ onOpenAuth }) {
               </div>
             </div>
 
-            <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-rail)] text-white flex flex-col justify-between gap-6">
+            <div className="p-6 sm:p-8 rounded-[var(--shape-xl)] bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex flex-col justify-between gap-6">
               <div className="space-y-4">
-                <div className="text-xs font-semibold text-[var(--primitive-pine-200)]">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-surface-container-lowest)] text-[var(--text-primary)]">
                   Untuk Tim HR &amp; Perusahaan
-                </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white m-0">
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--md-on-secondary-container)] m-0">
                   Evaluasi pelamar lebih konsisten dari satu dashboard.
                 </h2>
-                <ul className="space-y-3 p-0 m-0 list-none text-sm text-[var(--text-on-dark-muted)]">
+                <ul className="space-y-3 p-0 m-0 list-none text-sm opacity-90">
                   {[
                     'Publikasikan lowongan lengkap dengan bobot kompetensi wawancara.',
                     'Tinjau kecocokan CV pelamar berdasarkan fakta dokumen, bukan tebakan.',
                     'Baca transkrip wawancara, skor per pertanyaan, dan tambahkan catatan HR.',
                     'Bandingkan kandidat pada posisi yang sama lalu unduh laporan rekrutmen.',
                   ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check
-                        size={17}
-                        className="text-[var(--primitive-pine-200)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
+                    <li key={item} className="flex items-start gap-3">
+                      <span className="w-5 h-5 rounded-full bg-[var(--md-surface-container-lowest)] text-[var(--md-primary)] flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+                        <Check size={13} strokeWidth={2.5} />
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -405,7 +424,7 @@ export default function LandingPage({ onOpenAuth }) {
               <div>
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('register', 'company')}
+                  onClick={() => openAuthWithHaptic('register', 'company')}
                   className="btn-accent w-full sm:w-auto"
                 >
                   Buat Akun Perusahaan
@@ -416,20 +435,20 @@ export default function LandingPage({ onOpenAuth }) {
         </section>
       </main>
 
-      <footer className="bg-[var(--bg-rail)] text-[var(--text-on-dark-muted)] py-8 border-t border-white/10">
+      <footer className="bg-[var(--md-surface-container)] text-[var(--text-secondary)] py-8 border-t border-[var(--card-border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-          <BrandLogo dark />
+          <BrandLogo />
           <div className="flex flex-wrap items-center gap-5">
-            <a href="#alur" className="text-[var(--text-on-dark-muted)] hover:text-white no-underline">
+            <a href="#alur" className="min-h-[44px] inline-flex items-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline">
               Alur Kerja
             </a>
-            <a href="#kemampuan" className="text-[var(--text-on-dark-muted)] hover:text-white no-underline">
+            <a href="#kemampuan" className="min-h-[44px] inline-flex items-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline">
               Kemampuan
             </a>
-            <a href="#peran" className="text-[var(--text-on-dark-muted)] hover:text-white no-underline">
+            <a href="#peran" className="min-h-[44px] inline-flex items-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline">
               Untuk Kandidat &amp; HR
             </a>
-            <span>&copy; {new Date().getFullYear()} AI Recruitment</span>
+            <span>&copy; {CURRENT_YEAR} AI Recruitment</span>
           </div>
         </div>
       </footer>

@@ -3,6 +3,13 @@ import { Save } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { PageHeader } from '../../components/common/UIPrimitives';
+import CustomSelect from '../../components/common/CustomSelect';
+import haptics from '../../utils/haptics';
+
+const PROFILE_STATUS_OPTIONS = [
+  { value: 'active', label: 'Aktif (Tampil di Daftar Lowongan)' },
+  { value: 'inactive', label: 'Nonaktif' },
+];
 
 export default function CompanyProfilePage() {
   const { addToast, refreshMe } = useApp();
@@ -42,6 +49,7 @@ export default function CompanyProfilePage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     try {
       setSaving(true);
       await api.updateCompanyProfile(form);
@@ -64,7 +72,7 @@ export default function CompanyProfilePage() {
       <form onSubmit={handleSubmit} className="surface-card p-5 sm:p-7 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="comp-name" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-name" className="field-label">
               Nama Perusahaan
             </label>
             <input
@@ -76,7 +84,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-industry" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-industry" className="field-label">
               Bidang Industri
             </label>
             <input
@@ -88,7 +96,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-email" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-email" className="field-label">
               Email Kontak Rekrutmen
             </label>
             <input
@@ -101,7 +109,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-phone" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-phone" className="field-label">
               Nomor Telepon
             </label>
             <input
@@ -113,7 +121,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-website" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-website" className="field-label">
               Website Resmi
             </label>
             <input
@@ -124,22 +132,15 @@ export default function CompanyProfilePage() {
               placeholder="https://perusahaan.co.id"
             />
           </div>
-          <div>
-            <label htmlFor="comp-status" className="text-sm font-medium block mb-1.5">
-              Status Profil Perusahaan
-            </label>
-            <select
-              id="comp-status"
-              className="input-field"
-              value={form.profileStatus}
-              onChange={(e) => setForm({ ...form, profileStatus: e.target.value })}
-            >
-              <option value="active">Aktif (Tampil di Daftar Lowongan)</option>
-              <option value="inactive">Nonaktif</option>
-            </select>
-          </div>
+          <CustomSelect
+            id="comp-status"
+            label="Status Profil Perusahaan"
+            value={form.profileStatus}
+            onChange={(val) => setForm({ ...form, profileStatus: val })}
+            options={PROFILE_STATUS_OPTIONS}
+          />
           <div className="sm:col-span-2">
-            <label htmlFor="comp-address" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-address" className="field-label">
               Alamat Kantor
             </label>
             <input
@@ -151,7 +152,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="comp-desc" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-desc" className="field-label">
               Deskripsi Perusahaan
             </label>
             <textarea
@@ -164,7 +165,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-vision" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-vision" className="field-label">
               Visi Perusahaan
             </label>
             <textarea
@@ -176,7 +177,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-mission" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-mission" className="field-label">
               Misi Perusahaan
             </label>
             <textarea
@@ -191,7 +192,7 @@ export default function CompanyProfilePage() {
 
         <div className="flex justify-end pt-2">
           <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
-            <Save size={16} aria-hidden="true" />
+            <Save size={17} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Profil Perusahaan'}</span>
           </button>
         </div>

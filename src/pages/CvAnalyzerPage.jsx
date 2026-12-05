@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   UploadCloud,
   FileText,
@@ -15,8 +15,11 @@ import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
 import { JOB_POSITION_GROUPS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader, ScoreRing } from '../components/common/UIPrimitives';
+import { PageHeader } from '../components/common/UIPrimitives';
+import CustomSelect from '../components/common/CustomSelect';
+import ScoreGauge from '../components/common/ScoreGauge';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import haptics from '../utils/haptics';
 
 export default function CvAnalyzerPage() {
   const { addToast, refreshMe } = useApp();
@@ -32,6 +35,17 @@ export default function CvAnalyzerPage() {
   const [editingFacts, setEditingFacts] = useState(false);
   const [factsDraft, setFactsDraft] = useState(null);
   const [deleteDocId, setDeleteDocId] = useState(null);
+
+  const positionOptions = useMemo(
+    () =>
+      JOB_POSITION_GROUPS.flatMap((group) =>
+        group.positions.map((pos) => ({
+          value: pos,
+          label: `${pos} (${group.label})`,
+        }))
+      ),
+    []
+  );
 
   const loadHistory = async () => {
     try {
@@ -62,6 +76,7 @@ export default function CvAnalyzerPage() {
       addToast('Ukuran file maksimal 5 MB.', 'error');
       return;
     }
+    haptics.tap();
     setSelectedFile(file);
   };
 
@@ -71,6 +86,7 @@ export default function CvAnalyzerPage() {
       addToast('Pilih file CV terlebih dahulu sebelum memulai analisis.', 'info');
       return;
     }
+    haptics.confirm();
     try {
       setProcessing(true);
       setUploadProgress(35);
@@ -99,6 +115,7 @@ export default function CvAnalyzerPage() {
 
   const handleSaveFacts = async () => {
     if (!current || !factsDraft) return;
+    haptics.confirm();
     try {
       const updated = await api.confirmCvFacts(current.id, factsDraft, true);
       setCurrent((prev) => ({ ...prev, extracted_facts: updated.extracted_facts }));
@@ -112,6 +129,7 @@ export default function CvAnalyzerPage() {
 
   const handleDownloadCvReport = () => {
     if (!current) return;
+    haptics.confirm();
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
@@ -183,24 +201,24 @@ export default function CvAnalyzerPage() {
             setDragActive(false);
             validateAndPickFile(e.dataTransfer.files?.[0]);
           }}
-          className={`rounded-xl border-2 border-dashed p-6 sm:p-10 text-center transition-colors ${
+          className={`rounded-3xl border-2 border-dashed p-6 sm:p-10 text-center transition-colors ${
             dragActive
-              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-page)]'
+              ? 'border-[var(--md-primary)] bg-[var(--md-primary-container)]/40'
+              : 'border-[var(--md-outline)] bg-[var(--md-surface-container)]'
           }`}
         >
           <div
-            className="w-12 h-12 rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)] border border-[var(--color-primary-border)] flex items-center justify-center mx-auto mb-3"
+            className="w-14 h-14 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center mx-auto mb-3"
             aria-hidden="true"
           >
-            <UploadCloud size={24} />
+            <UploadCloud size={26} />
           </div>
           <div className="text-base font-semibold text-[var(--text-primary)] break-all">
             {selectedFile ? selectedFile.name : 'Tarik file CV ke area ini'}
           </div>
           <label
             htmlFor="cv-file-input"
-            className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1 text-sm font-semibold text-[var(--color-primary)] hover:underline"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 mt-1 rounded-full text-sm font-semibold text-[var(--md-primary)] hover:bg-[var(--state-hover)]"
           >
             atau pilih file dari perangkat
             <input
@@ -215,13 +233,13 @@ export default function CvAnalyzerPage() {
 
           {uploadProgress > 0 && (
             <div className="max-w-xs mx-auto mt-4">
-              <div className="h-2 rounded-full bg-[var(--border-subtle)] overflow-hidden">
+              <div className="h-2 rounded-full bg-[var(--md-surface-container-highest)] overflow-hidden">
                 <div
-                  className="h-full bg-[var(--color-primary)] transition-all duration-300"
+                  className="h-full bg-[var(--md-primary)] transition-all duration-300"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
-              <div className="font-mono-num text-xs text-[var(--color-primary)] font-medium mt-1.5">
+              <div className="font-mono-num text-xs text-[var(--md-primary)] font-semibold mt-1.5">
                 Memproses dokumen ({uploadProgress}%)...
               </div>
             </div>
@@ -230,28 +248,13 @@ export default function CvAnalyzerPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="flex-1 max-w-md">
-            <label
-              htmlFor="cv-target-position"
-              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-            >
-              Target Posisi untuk Pencocokan
-            </label>
-            <select
+            <CustomSelect
               id="cv-target-position"
-              className="input-field"
+              label="Target Posisi untuk Pencocokan"
               value={targetPosition}
-              onChange={(e) => setTargetPosition(e.target.value)}
-            >
-              {JOB_POSITION_GROUPS.map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.positions.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+              onChange={setTargetPosition}
+              options={positionOptions}
+            />
           </div>
 
           <button
@@ -260,9 +263,9 @@ export default function CvAnalyzerPage() {
             disabled={processing || !selectedFile}
           >
             {processing ? (
-              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              <Loader2 size={17} className="animate-spin" aria-hidden="true" />
             ) : (
-              <FileSearch size={16} aria-hidden="true" />
+              <FileSearch size={17} aria-hidden="true" />
             )}
             <span>{processing ? 'Menganalisis CV...' : 'Mulai Analisis CV'}</span>
           </button>
@@ -272,7 +275,7 @@ export default function CvAnalyzerPage() {
       {current && (
         <div className="space-y-6">
           <section className="surface-card p-5 sm:p-7 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--card-border)] pb-4">
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold m-0">Hasil Analisis CV</h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-1 m-0">
@@ -288,8 +291,11 @@ export default function CvAnalyzerPage() {
                 {current.document_id && (
                   <button
                     type="button"
-                    onClick={() => setDeleteDocId(current.document_id)}
-                    className="btn-secondary text-xs text-[var(--color-danger)] px-3"
+                    onClick={() => {
+                      haptics.tap();
+                      setDeleteDocId(current.document_id);
+                    }}
+                    className="btn-secondary text-xs text-[var(--md-error)] border-[var(--md-error)]/40 px-4"
                     aria-label="Hapus dokumen CV ini"
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -300,17 +306,11 @@ export default function CvAnalyzerPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-              <div className="md:col-span-4 flex flex-col items-center justify-center p-5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                <ScoreRing
-                  score={current.match_score}
-                  size={132}
-                  strokeWidth={10}
-                  subtitle="Kecocokan"
-                  color="var(--color-primary)"
-                />
+              <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center p-5 rounded-3xl bg-[var(--md-surface-container)]">
+                <ScoreGauge score={current.match_score} size="md" caption="Kecocokan CV" />
               </div>
 
-              <div className="md:col-span-8 space-y-3">
+              <div className="md:col-span-7 lg:col-span-8 space-y-3">
                 <h3 className="text-sm font-semibold m-0 text-[var(--text-primary)]">
                   Ringkasan Evaluasi
                 </h3>
@@ -321,11 +321,11 @@ export default function CvAnalyzerPage() {
                   {(current.strengths || []).slice(0, 4).map((st, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-2 text-xs text-[var(--text-primary)] bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] p-3 rounded-lg"
+                      className="flex items-start gap-2.5 text-xs text-[var(--md-on-primary-container)] bg-[var(--md-primary-container)] p-3.5 rounded-2xl"
                     >
                       <CheckCircle2
-                        size={15}
-                        className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                        size={16}
+                        className="shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span>{st}</span>
@@ -340,7 +340,7 @@ export default function CvAnalyzerPage() {
             <section className="surface-card p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-semibold text-[var(--color-primary)]">
+                  <div className="text-xs font-semibold text-[var(--md-primary)]">
                     Fakta Eksplisit dari CV
                   </div>
                   <h3 className="font-display text-lg font-semibold m-0">
@@ -356,10 +356,11 @@ export default function CvAnalyzerPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      haptics.tap();
                       setFactsDraft(facts);
                       setEditingFacts(true);
                     }}
-                    className="btn-secondary text-xs"
+                    className="btn-tonal text-xs"
                   >
                     <Edit3 size={14} aria-hidden="true" />
                     <span>Koreksi Data</span>
@@ -370,7 +371,7 @@ export default function CvAnalyzerPage() {
               {editingFacts && factsDraft ? (
                 <div className="space-y-3.5">
                   <div>
-                    <label htmlFor="fact-name" className="text-xs font-semibold block mb-1">
+                    <label htmlFor="fact-name" className="field-label">
                       Nama Lengkap
                     </label>
                     <input
@@ -381,7 +382,7 @@ export default function CvAnalyzerPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="fact-skills" className="text-xs font-semibold block mb-1">
+                    <label htmlFor="fact-skills" className="field-label">
                       Keahlian Teknis (pisahkan dengan koma)
                     </label>
                     <input
@@ -400,7 +401,7 @@ export default function CvAnalyzerPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="fact-summary" className="text-xs font-semibold block mb-1">
+                    <label htmlFor="fact-summary" className="field-label">
                       Ringkasan Karier
                     </label>
                     <textarea
@@ -440,7 +441,7 @@ export default function CvAnalyzerPage() {
                         facts.technicalSkills.map((sk, i) => (
                           <span
                             key={i}
-                            className="px-2.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-medium"
+                            className="px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium"
                           >
                             {sk}
                           </span>
@@ -463,12 +464,12 @@ export default function CvAnalyzerPage() {
               )}
 
               {(previewText || current.previewText) && (
-                <details className="pt-3 border-t border-[var(--border-subtle)] text-xs">
-                  <summary className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 py-1">
-                    <FileText size={14} aria-hidden="true" />
+                <details className="pt-3 border-t border-[var(--card-border)] text-xs">
+                  <summary className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 py-2">
+                    <FileText size={15} aria-hidden="true" />
                     <span>Lihat pratinjau teks CV asli</span>
                   </summary>
-                  <pre className="mt-2 p-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] whitespace-pre-wrap max-h-44 overflow-y-auto font-mono-num">
+                  <pre className="mt-2 p-4 rounded-2xl bg-[var(--md-surface-container)] text-xs text-[var(--text-secondary)] whitespace-pre-wrap max-h-44 overflow-y-auto font-mono-num">
                     {previewText || current.previewText}
                   </pre>
                 </details>
@@ -477,7 +478,7 @@ export default function CvAnalyzerPage() {
 
             <section className="surface-card p-5 sm:p-6 space-y-4">
               <div>
-                <div className="text-xs font-semibold text-[var(--color-accent)]">
+                <div className="text-xs font-semibold text-[var(--md-tertiary)]">
                   Evaluasi &amp; Saran Perbaikan
                 </div>
                 <h3 className="font-display text-lg font-semibold m-0">
@@ -485,7 +486,7 @@ export default function CvAnalyzerPage() {
                 </h3>
               </div>
 
-              <div className="space-y-2.5 text-sm text-[var(--text-secondary)] bg-[var(--bg-page)] border border-[var(--border-subtle)] p-4 rounded-xl">
+              <div className="space-y-2.5 text-sm text-[var(--text-secondary)] bg-[var(--md-surface-container)] p-4 rounded-2xl">
                 <div>
                   <strong className="text-[var(--text-primary)]">Keahlian:</strong>{' '}
                   {skillsInfo.skillsMatchExplanation || '-'}
@@ -501,7 +502,7 @@ export default function CvAnalyzerPage() {
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-[var(--color-warning)] mb-2 flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[var(--md-warning)] mb-2 flex items-center gap-1.5">
                   <AlertCircle size={15} aria-hidden="true" />
                   <span>Informasi atau Kualifikasi yang Belum Tercantum</span>
                 </div>
@@ -515,7 +516,7 @@ export default function CvAnalyzerPage() {
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-[var(--color-primary)] mb-2">
+                <div className="text-xs font-semibold text-[var(--md-primary)] mb-2">
                   Langkah Perbaikan CV
                 </div>
                 <ul className="pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
@@ -538,16 +539,13 @@ export default function CvAnalyzerPage() {
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  haptics.tap();
                   setCurrent(item);
                   setPreviewText(item.previewText || '');
                   setEditingFacts(false);
                 }}
                 aria-pressed={current?.id === item.id}
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-                  current?.id === item.id
-                    ? 'bg-[var(--color-primary)] text-[var(--text-on-primary)] border-[var(--color-primary)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]'
-                }`}
+                className="chip"
               >
                 {item.file_name || 'CV'} / {item.target_position} ({item.match_score}%)
               </button>

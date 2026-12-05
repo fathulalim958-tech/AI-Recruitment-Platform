@@ -5,6 +5,7 @@ import { useApp } from '../../contexts/AppContext';
 import { PageHeader, ScoreRing } from '../../components/common/UIPrimitives';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import haptics from '../../utils/haptics';
 
 export default function CompanyCvScreeningPage({ onOpenApplicant }) {
   const { addToast } = useApp();
@@ -26,8 +27,8 @@ export default function CompanyCvScreeningPage({ onOpenApplicant }) {
         subtitle="Tinjau kesesuaian keahlian, pengalaman, dan pendidikan pelamar terhadap kualifikasi lowongan."
       />
 
-      <div className="p-4 rounded-xl bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed">
-        <Info size={16} className="text-[var(--color-primary)] shrink-0 mt-0.5" aria-hidden="true" />
+      <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-start gap-2.5 text-xs leading-relaxed">
+        <Info size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
         <span>
           <strong>Catatan pendukung keputusan:</strong> Hasil seleksi CV disusun berdasarkan bukti tertulis pada dokumen kandidat dan bukan merupakan keputusan penerimaan otomatis.
         </span>
@@ -49,34 +50,37 @@ export default function CompanyCvScreeningPage({ onOpenApplicant }) {
                 key={row.application_id}
                 className="surface-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
               >
-                <div className="lg:col-span-3 flex flex-col items-center text-center border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] pb-4 lg:pb-0 lg:pr-5">
+                <div className="lg:col-span-3 flex flex-col items-center text-center p-4 rounded-3xl bg-[var(--md-surface-container)]">
                   <ScoreRing
                     score={row.match_score || 0}
                     size={96}
                     strokeWidth={8}
                     subtitle="Kecocokan"
-                    color="var(--color-primary)"
+                    color="var(--md-primary)"
                   />
-                  <div className="font-semibold text-sm text-[var(--text-primary)] mt-2.5">
+                  <div className="font-display font-semibold text-sm text-[var(--text-primary)] mt-2.5">
                     {row.candidate_name}
                   </div>
-                  <div className="text-xs text-[var(--color-primary)] font-medium mt-0.5">
+                  <div className="text-xs text-[var(--md-primary)] font-semibold mt-0.5">
                     {row.job_title}
                   </div>
                 </div>
 
                 <div className="lg:col-span-9 space-y-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-[var(--text-primary)]">
+                    <span className="font-display font-semibold text-base text-[var(--text-primary)]">
                       Ringkasan Bukti dari CV
                     </span>
                     <button
                       type="button"
-                      onClick={() => onOpenApplicant(row.application_id)}
-                      className="inline-flex items-center gap-1 font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-1"
+                      onClick={() => {
+                        haptics.tap();
+                        onOpenApplicant(row.application_id);
+                      }}
+                      className="btn-tonal text-xs px-4"
                     >
                       <span>Buka Profil Pelamar</span>
-                      <ArrowRight size={13} aria-hidden="true" />
+                      <ArrowRight size={14} aria-hidden="true" />
                     </button>
                   </div>
 
@@ -88,15 +92,15 @@ export default function CompanyCvScreeningPage({ onOpenApplicant }) {
                   {row.analysis_id && (
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div className="p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                        <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] text-[var(--text-secondary)]">
                           <strong className="text-[var(--text-primary)]">Keahlian:</strong>{' '}
                           {sk.skillsMatchExplanation || '-'}
                         </div>
-                        <div className="p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                        <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] text-[var(--text-secondary)]">
                           <strong className="text-[var(--text-primary)]">Pengalaman:</strong>{' '}
                           {sk.experienceMatchExplanation || '-'}
                         </div>
-                        <div className="p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                        <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] text-[var(--text-secondary)]">
                           <strong className="text-[var(--text-primary)]">Pendidikan:</strong>{' '}
                           {sk.educationMatchExplanation || '-'}
                         </div>
@@ -104,8 +108,8 @@ export default function CompanyCvScreeningPage({ onOpenApplicant }) {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div className="space-y-1.5">
-                          <div className="font-semibold text-[var(--color-primary)] flex items-center gap-1.5">
-                            <CheckCircle2 size={14} aria-hidden="true" />
+                          <div className="font-semibold text-[var(--md-primary)] flex items-center gap-1.5">
+                            <CheckCircle2 size={15} aria-hidden="true" />
                             <span>Kekuatan Teridentifikasi</span>
                           </div>
                           <ul className="pl-4 m-0 text-[var(--text-secondary)] space-y-1">
@@ -115,8 +119,8 @@ export default function CompanyCvScreeningPage({ onOpenApplicant }) {
                           </ul>
                         </div>
                         <div className="space-y-1.5">
-                          <div className="font-semibold text-[var(--color-warning)] flex items-center gap-1.5">
-                            <AlertCircle size={14} aria-hidden="true" />
+                          <div className="font-semibold text-[var(--md-warning)] flex items-center gap-1.5">
+                            <AlertCircle size={15} aria-hidden="true" />
                             <span>Kualifikasi Belum Terpenuhi</span>
                           </div>
                           <ul className="pl-4 m-0 text-[var(--text-secondary)] space-y-1">

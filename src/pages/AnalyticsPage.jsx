@@ -3,8 +3,10 @@ import { BarChart3, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
+import ScoreGauge from '../components/common/ScoreGauge';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
+import haptics from '../utils/haptics';
 
 export default function AnalyticsPage({ onStartInterview }) {
   const { addToast } = useApp();
@@ -98,14 +100,21 @@ export default function AnalyticsPage({ onStartInterview }) {
         subtitle={`Rata-rata skor keseluruhan ${avgs.overall}/100 dari ${data.totalCompleted} sesi wawancara selesai.`}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 surface-card p-5 sm:p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <section className="lg:col-span-4 surface-card p-5 sm:p-6 flex flex-col items-center justify-center text-center">
+          <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
+            Skor Rata-rata Keseluruhan
+          </div>
+          <ScoreGauge score={avgs.overall || 0} size="md" caption={`${data.totalCompleted} sesi selesai`} />
+        </section>
+
+        <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold m-0">
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
               Perkembangan skor per sesi wawancara
             </h2>
             {activePoint && (
-              <span className="font-mono-num px-3 py-1 rounded-md bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-[var(--border-subtle)] text-xs font-medium">
+              <span className="font-mono-num px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold">
                 {activePoint.score}/100 ({activePoint.position})
               </span>
             )}
@@ -119,15 +128,15 @@ export default function AnalyticsPage({ onStartInterview }) {
           >
             <defs>
               <linearGradient id="perfArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="var(--md-primary)" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="var(--md-primary)" stopOpacity="0.0" />
               </linearGradient>
             </defs>
             {[0, 25, 50, 75, 100].map((lvl) => {
               const y = padT + plotH - (lvl / 100) * plotH;
               return (
                 <g key={lvl}>
-                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--card-border)" strokeDasharray="3 3" />
                   <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="var(--text-muted)">
                     {lvl}
                   </text>
@@ -135,21 +144,24 @@ export default function AnalyticsPage({ onStartInterview }) {
               );
             })}
             {areaPath && <path d={areaPath} fill="url(#perfArea)" />}
-            {pts.length > 1 && <path d={linePath} fill="none" stroke="var(--color-primary)" strokeWidth="2.5" />}
+            {pts.length > 1 && <path d={linePath} fill="none" stroke="var(--md-primary)" strokeWidth="2.5" />}
             {pts.map((p, idx) => (
               <g
                 key={p.id}
                 onMouseEnter={() => setSelectedIdx(idx)}
-                onClick={() => setSelectedIdx(idx)}
+                onClick={() => {
+                  haptics.tap();
+                  setSelectedIdx(idx);
+                }}
                 className="cursor-pointer"
               >
                 <circle
                   cx={p.x}
                   cy={p.y}
-                  r={activePoint?.id === p.id ? '6' : '4.5'}
-                  fill={activePoint?.id === p.id ? 'var(--color-accent)' : 'var(--color-primary)'}
-                  stroke="var(--bg-surface)"
-                  strokeWidth="2"
+                  r={activePoint?.id === p.id ? '6.5' : '5'}
+                  fill={activePoint?.id === p.id ? 'var(--md-tertiary)' : 'var(--md-primary)'}
+                  stroke="var(--card-bg)"
+                  strokeWidth="2.5"
                 />
                 <text x={p.x} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--text-muted)">
                   {p.label}
@@ -158,31 +170,31 @@ export default function AnalyticsPage({ onStartInterview }) {
             ))}
           </svg>
         </section>
-
-        <section className="lg:col-span-5 surface-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold m-0">Rata-rata per Kompetensi</h2>
-            <span className="text-xs font-medium text-[var(--text-muted)]">Skala 0 hingga 100</span>
-          </div>
-
-          <div className="space-y-4 pt-1">
-            {competencyRows.map((row) => (
-              <div key={row.label} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--text-primary)]">{row.label}</span>
-                  <span className="font-mono-num font-semibold text-[var(--text-primary)]">{row.val}</span>
-                </div>
-                <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--color-primary)]"
-                    style={{ width: `${Math.min(100, row.val)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
+
+      <section className="surface-card p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Rata-rata per Kompetensi</h2>
+          <span className="text-xs font-semibold text-[var(--text-muted)]">Skala 0 hingga 100</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 pt-1">
+          {competencyRows.map((row) => (
+            <div key={row.label} className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text-primary)]">{row.label}</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">{row.val}</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-[var(--md-surface-container-highest)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--md-primary)]"
+                  style={{ width: `${Math.min(100, row.val)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="surface-card p-5 sm:p-6 space-y-3">
@@ -191,11 +203,11 @@ export default function AnalyticsPage({ onStartInterview }) {
             {(data.strengths || []).map((s, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] text-sm text-[var(--text-primary)]"
+                className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-sm"
               >
                 <CheckCircle2
                   size={17}
-                  className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                  className="shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <span>{s}</span>
@@ -210,14 +222,14 @@ export default function AnalyticsPage({ onStartInterview }) {
             {(data.weaknesses || []).map((w, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-sm text-[var(--text-primary)]"
+                className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[var(--md-warning-container)] text-[var(--md-warning)] text-sm"
               >
                 <AlertCircle
                   size={17}
-                  className="text-[var(--color-warning)] shrink-0 mt-0.5"
+                  className="shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <span>{w}</span>
+                <span className="text-[var(--text-primary)]">{w}</span>
               </div>
             ))}
           </div>

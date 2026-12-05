@@ -3,8 +3,15 @@ import { BookOpen, CheckCircle2, Clock, PlayCircle } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
+import CustomSelect from '../components/common/CustomSelect';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
+
+const PROGRESS_OPTIONS = [
+  { value: 'not_started', label: 'Belum dimulai' },
+  { value: 'in_progress', label: 'Sedang dipelajari' },
+  { value: 'completed', label: 'Tandai selesai' },
+];
 
 export default function RecommendationsPage({ onStartInterview }) {
   const { addToast } = useApp();
@@ -61,18 +68,18 @@ export default function RecommendationsPage({ onStartInterview }) {
         />
       ) : (
         <>
-          <div className="surface-card p-5 sm:p-6 space-y-2.5">
+          <div className="surface-card p-5 sm:p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="font-semibold text-[var(--text-primary)]">
                 Progres penyelesaian materi
               </span>
-              <span className="font-mono-num text-xs font-semibold text-[var(--color-primary)]">
+              <span className="font-mono-num text-xs font-semibold px-3 py-1 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
                 {completedCount} dari {materials.length} selesai ({pct}%)
               </span>
             </div>
-            <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[var(--md-surface-container-highest)] overflow-hidden">
               <div
-                className="h-full bg-[var(--color-primary)] transition-all"
+                className="h-full rounded-full bg-[var(--md-primary)] transition-all"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -86,28 +93,28 @@ export default function RecommendationsPage({ onStartInterview }) {
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-xs font-medium">
+                    <span className="px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold">
                       {mat.competency_tag} / {mat.timeframe}
                     </span>
                     <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${
+                      className={`text-xs font-semibold px-3 py-1 rounded-full ${
                         mat.priority === 'HIGH'
-                          ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--color-danger-border)]'
-                          : 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]'
+                          ? 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
+                          : 'bg-[var(--md-warning-container)] text-[var(--md-warning)]'
                       }`}
                     >
                       Prioritas {mat.priority}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-semibold text-[var(--text-primary)] m-0">
+                  <h3 className="font-display text-lg font-semibold text-[var(--text-primary)] m-0">
                     {mat.title}
                   </h3>
                   <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
                     {mat.explanation}
                   </p>
 
-                  <div className="p-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs">
+                  <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] text-xs">
                     <div className="font-semibold text-[var(--text-primary)] mb-1">
                       Latihan mandiri
                     </div>
@@ -117,39 +124,35 @@ export default function RecommendationsPage({ onStartInterview }) {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--card-border)]">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                     {mat.progress_status === 'completed' ? (
                       <>
-                        <CheckCircle2 size={15} className="text-[var(--color-primary)]" aria-hidden="true" />
-                        <span className="text-[var(--color-primary)]">Selesai dipelajari</span>
+                        <CheckCircle2 size={16} className="text-[var(--md-primary)]" aria-hidden="true" />
+                        <span className="text-[var(--md-primary)]">Selesai dipelajari</span>
                       </>
                     ) : mat.progress_status === 'in_progress' ? (
                       <>
-                        <PlayCircle size={15} className="text-[var(--color-warning)]" aria-hidden="true" />
-                        <span className="text-[var(--color-warning)]">Sedang dipelajari</span>
+                        <PlayCircle size={16} className="text-[var(--md-warning)]" aria-hidden="true" />
+                        <span className="text-[var(--md-warning)]">Sedang dipelajari</span>
                       </>
                     ) : (
                       <>
-                        <Clock size={15} aria-hidden="true" />
+                        <Clock size={16} aria-hidden="true" />
                         <span>Belum dimulai</span>
                       </>
                     )}
                   </span>
 
-                  <label className="sr-only" htmlFor={`progress-${mat.id}`}>
-                    Ubah status belajar untuk {mat.title}
-                  </label>
-                  <select
+                  <CustomSelect
                     id={`progress-${mat.id}`}
-                    className="input-field sm:w-auto text-xs py-2"
+                    size="sm"
+                    ariaLabel={`Ubah status belajar untuk ${mat.title}`}
                     value={mat.progress_status}
-                    onChange={(e) => handleStatusChange(mat.id, e.target.value)}
-                  >
-                    <option value="not_started">Belum dimulai</option>
-                    <option value="in_progress">Sedang dipelajari</option>
-                    <option value="completed">Tandai selesai</option>
-                  </select>
+                    onChange={(val) => handleStatusChange(mat.id, val)}
+                    options={PROGRESS_OPTIONS}
+                    className="sm:w-48"
+                  />
                 </div>
               </article>
             ))}

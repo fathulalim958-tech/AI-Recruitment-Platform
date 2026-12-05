@@ -8,9 +8,12 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
-import { PageHeader, ScoreRing, StatusBadge, Modal } from '../../components/common/UIPrimitives';
+import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
+import CustomSelect from '../../components/common/CustomSelect';
+import ScoreGauge from '../../components/common/ScoreGauge';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import haptics from '../../utils/haptics';
 
 const STATUS_OPTIONS = [
   'Applied',
@@ -21,6 +24,16 @@ const STATUS_OPTIONS = [
   'Shortlisted',
   'Accepted',
   'Rejected',
+];
+
+const STATUS_SELECT_OPTIONS = STATUS_OPTIONS.map((st) => ({ value: st, label: st }));
+const FILTER_STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Semua Status Lamaran' },
+  ...STATUS_SELECT_OPTIONS,
+];
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Urutkan: Terbaru' },
+  { value: 'score', label: 'Urutkan: Skor Wawancara Tertinggi' },
 ];
 
 export default function CompanyApplicantsPage({ selectedAppId = null, onSelectApp }) {
@@ -70,6 +83,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
   const handleSaveReview = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     try {
       await api.reviewCompanyApplicant(selectedAppId, {
         status: reviewForm.status,
@@ -96,14 +110,24 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => onSelectApp(null)}
-            className="btn-ghost px-2.5 text-sm"
+            onClick={() => {
+              haptics.tap();
+              onSelectApp(null);
+            }}
+            className="btn-ghost px-3 text-sm"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
+            <ArrowLeft size={17} aria-hidden="true" />
             <span>Kembali ke Daftar Pelamar</span>
           </button>
 
-          <button type="button" onClick={() => setReviewModalOpen(true)} className="btn-primary">
+          <button
+            type="button"
+            onClick={() => {
+              haptics.confirm();
+              setReviewModalOpen(true);
+            }}
+            className="btn-primary"
+          >
             <ClipboardEdit size={16} aria-hidden="true" />
             <span>Tinjau &amp; Perbarui Status</span>
           </button>
@@ -113,27 +137,27 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           <aside className="lg:col-span-4 surface-card p-6 text-center space-y-4">
             <div
               aria-hidden="true"
-              className="w-16 h-16 rounded-xl bg-[var(--bg-rail)] text-white text-xl font-semibold flex items-center justify-center mx-auto"
+              className="w-16 h-16 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display text-2xl font-bold flex items-center justify-center mx-auto"
             >
               {app.full_name.charAt(0).toUpperCase()}
             </div>
             <div>
               <h1 className="font-display text-xl font-semibold m-0">{app.full_name}</h1>
-              <div className="text-xs font-semibold text-[var(--color-primary)] mt-1">
+              <div className="text-xs font-semibold text-[var(--md-primary)] mt-1">
                 {app.job_title}
               </div>
-              <div className="mt-2.5">
+              <div className="mt-3">
                 <StatusBadge status={app.status} />
               </div>
             </div>
 
             {cvAnalysis && (
-              <div className="p-3 rounded-lg bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] text-[var(--color-primary)] font-mono-num text-xs font-semibold">
+              <div className="p-3.5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-mono-num text-xs font-semibold">
                 Skor Kecocokan CV: {cvAnalysis.match_score}/100
               </div>
             )}
 
-            <div className="text-left text-xs text-[var(--text-secondary)] space-y-2.5 pt-3 border-t border-[var(--border-subtle)]">
+            <div className="text-left text-xs text-[var(--text-secondary)] space-y-2.5 pt-3 border-t border-[var(--card-border)]">
               <div>
                 <div className="text-[var(--text-muted)]">Tanggal melamar</div>
                 <div className="font-semibold text-[var(--text-primary)] mt-0.5">
@@ -158,7 +182,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 </div>
               )}
               {app.hr_notes && (
-                <div className="p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)]">
                   <div className="font-semibold text-[var(--text-primary)] mb-1">Catatan HR</div>
                   <div className="leading-relaxed">{app.hr_notes}</div>
                 </div>
@@ -170,7 +194,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             <div
               role="tablist"
               aria-label="Detail evaluasi pelamar"
-              className="flex flex-wrap gap-2 sm:gap-5 border-b border-[var(--border-subtle)]"
+              className="flex flex-wrap gap-2 p-1 rounded-full bg-[var(--md-surface-container)]"
             >
               {[
                 { id: 'assessment', label: 'Hasil Evaluasi' },
@@ -182,11 +206,14 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   type="button"
                   role="tab"
                   aria-selected={activeTab === t.id}
-                  onClick={() => setActiveTab(t.id)}
-                  className={`min-h-[44px] pb-3 px-2 border-b-2 bg-transparent border-x-0 border-t-0 text-sm font-semibold transition-colors ${
+                  onClick={() => {
+                    haptics.tap();
+                    setActiveTab(t.id);
+                  }}
+                  className={`flex-1 min-w-[8.5rem] min-h-[44px] px-4 rounded-full border-0 text-xs sm:text-sm font-semibold transition-colors ${
                     activeTab === t.id
-                      ? 'border-[var(--color-primary)] text-[var(--color-primary)]'
-                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {t.label}
@@ -203,16 +230,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 ) : (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                      <div className="md:col-span-4 flex flex-col items-center">
-                        <ScoreRing
-                          score={effectiveScore}
-                          size={126}
-                          strokeWidth={10}
-                          subtitle="/100"
-                          color="var(--color-primary)"
-                        />
+                      <div className="md:col-span-5 flex flex-col items-center justify-center p-4 rounded-3xl bg-[var(--md-surface-container)]">
+                        <ScoreGauge score={effectiveScore} size="md" caption="Skor wawancara" />
                       </div>
-                      <div className="md:col-span-8 space-y-2.5">
+                      <div className="md:col-span-7 space-y-2.5">
                         {[
                           ['Komunikasi', assessment.communication_score],
                           ['Pemecahan Masalah', assessment.problem_solving_score],
@@ -221,12 +242,12 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         ].map(([lbl, sc]) => (
                           <div
                             key={lbl}
-                            className="flex items-center justify-between text-xs p-3 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)]"
+                            className="flex items-center justify-between text-xs p-3.5 rounded-2xl bg-[var(--md-surface-container)]"
                           >
                             <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                               <CheckCircle2
                                 size={15}
-                                className="text-[var(--color-primary)]"
+                                className="text-[var(--md-primary)]"
                                 aria-hidden="true"
                               />
                               {lbl}
@@ -240,21 +261,21 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                      <div className="p-4 rounded-xl bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] space-y-2">
-                        <div className="text-xs font-semibold text-[var(--color-primary)]">
+                      <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2">
+                        <div className="text-xs font-semibold">
                           Kelebihan
                         </div>
-                        <ul className="pl-4 m-0 space-y-1 text-xs text-[var(--text-primary)]">
+                        <ul className="pl-4 m-0 space-y-1 text-xs">
                           {(assessment.strengths || []).map((s, i) => (
                             <li key={i}>{s}</li>
                           ))}
                         </ul>
                       </div>
-                      <div className="p-4 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] space-y-2">
-                        <div className="text-xs font-semibold text-[var(--color-danger)]">
+                      <div className="p-4 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] space-y-2">
+                        <div className="text-xs font-semibold">
                           Area Peningkatan
                         </div>
-                        <ul className="pl-4 m-0 space-y-1 text-xs text-[var(--text-primary)]">
+                        <ul className="pl-4 m-0 space-y-1 text-xs">
                           {(assessment.improvement_areas || []).map((w, i) => (
                             <li key={i}>{w}</li>
                           ))}
@@ -285,8 +306,8 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   {app.work_experience || '-'}
                 </div>
                 {cvAnalysis && (
-                  <div className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--color-primary)]">
+                  <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-1.5">
+                    <div className="text-xs font-semibold text-[var(--md-primary)]">
                       Ringkasan Seleksi CV
                     </div>
                     <p className="m-0 leading-relaxed">{cvAnalysis.ai_explanation}</p>
@@ -305,16 +326,16 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   questionsAndAnswers.map((qa) => (
                     <article
                       key={qa.id}
-                      className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs space-y-1.5"
+                      className="p-4 rounded-2xl bg-[var(--md-surface-container)] text-xs space-y-1.5"
                     >
-                      <div className="font-semibold text-[var(--color-primary)]">
+                      <div className="font-semibold text-[var(--md-primary)]">
                         P{qa.turn_number} ({qa.stage}): {qa.question_text}
                       </div>
                       <div className="text-[var(--text-primary)] leading-relaxed">
                         <strong>Jawaban:</strong> {qa.answer_text || '[Dilewati]'}
                       </div>
                       {qa.answer_summary && (
-                        <div className="text-[var(--text-secondary)] pt-1 border-t border-[var(--border-subtle)]">
+                        <div className="text-[var(--text-secondary)] pt-1.5 border-t border-[var(--card-border)]">
                           Catatan evaluasi: {qa.answer_summary}
                         </div>
                       )}
@@ -332,26 +353,16 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           onClose={() => setReviewModalOpen(false)}
         >
           <form onSubmit={handleSaveReview} className="space-y-4">
-            <div>
-              <label htmlFor="hr-status" className="text-sm font-medium block mb-1.5">
-                Status Lamaran
-              </label>
-              <select
-                id="hr-status"
-                className="input-field"
-                value={reviewForm.status}
-                onChange={(e) => setReviewForm({ ...reviewForm, status: e.target.value })}
-              >
-                {STATUS_OPTIONS.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CustomSelect
+              id="hr-status"
+              label="Status Lamaran"
+              value={reviewForm.status}
+              onChange={(val) => setReviewForm({ ...reviewForm, status: val })}
+              options={STATUS_SELECT_OPTIONS}
+            />
 
             <div>
-              <label htmlFor="hr-score" className="text-sm font-medium block mb-1.5">
+              <label htmlFor="hr-score" className="field-label">
                 Koreksi Skor HR (Opsional, 0 hingga 100)
               </label>
               <input
@@ -359,7 +370,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 type="number"
                 min={0}
                 max={100}
-                className="input-field"
+                className="input-field font-mono-num"
                 value={reviewForm.hrOverrideScore}
                 onChange={(e) => setReviewForm({ ...reviewForm, hrOverrideScore: e.target.value })}
                 placeholder="Kosongkan untuk mempertahankan skor sistem"
@@ -367,7 +378,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             </div>
 
             <div>
-              <label htmlFor="hr-notes" className="text-sm font-medium block mb-1.5">
+              <label htmlFor="hr-notes" className="field-label">
                 Catatan Evaluasi HR
               </label>
               <textarea
@@ -381,7 +392,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             </div>
 
             <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-              <button type="button" onClick={() => setReviewModalOpen(false)} className="btn-secondary">
+              <button type="button" onClick={() => setReviewModalOpen(false)} className="btn-ghost">
                 Batal
               </button>
               <button type="submit" className="btn-primary">
@@ -434,50 +445,35 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 Cari pelamar
               </label>
               <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                size={17}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <input
                 id="app-search"
-                className="input-field pl-10"
+                className="input-field pl-11"
                 placeholder="Cari nama, email, atau posisi..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div>
-              <label htmlFor="app-status" className="sr-only">
-                Filter status lamaran
-              </label>
-              <select
-                id="app-status"
-                className="input-field"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="ALL">Semua Status Lamaran</option>
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="app-sort" className="sr-only">
-                Urutkan pelamar
-              </label>
-              <select
-                id="app-sort"
-                className="input-field"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-              >
-                <option value="newest">Urutkan: Terbaru</option>
-                <option value="score">Urutkan: Skor Wawancara Tertinggi</option>
-              </select>
-            </div>
+
+            <CustomSelect
+              id="app-status"
+              ariaLabel="Filter status lamaran"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={FILTER_STATUS_OPTIONS}
+              searchable={false}
+            />
+
+            <CustomSelect
+              id="app-sort"
+              ariaLabel="Urutkan pelamar"
+              value={sortBy}
+              onChange={setSortBy}
+              options={SORT_OPTIONS}
+            />
           </div>
 
           {filtered.length === 0 ? (
@@ -490,7 +486,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 {filtered.map((a) => (
                   <article
                     key={a.id}
-                    className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-3"
+                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -507,14 +503,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       <span className="font-mono-num">
                         CV: {a.cv_match_score != null ? `${a.cv_match_score}/100` : '-'}
                       </span>
-                      <span className="font-mono-num font-semibold text-[var(--color-primary)]">
+                      <span className="font-mono-num font-semibold text-[var(--md-primary)]">
                         Wawancara: {a.interview_score != null ? `${a.interview_score}/100` : 'Belum'}
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => onSelectApp(a.id)}
-                      className="btn-secondary w-full text-xs"
+                      onClick={() => {
+                        haptics.tap();
+                        onSelectApp(a.id);
+                      }}
+                      className="btn-tonal w-full text-xs"
                     >
                       <span>Buka Detail Pelamar</span>
                       <ArrowRight size={14} aria-hidden="true" />
@@ -526,7 +525,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
+                    <tr className="border-b border-[var(--card-border)] text-xs font-semibold text-[var(--text-muted)]">
                       <th className="py-3 pr-4">Kandidat</th>
                       <th className="py-3 px-3">Posisi</th>
                       <th className="py-3 px-3">Skor CV</th>
@@ -535,9 +534,9 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       <th className="py-3 pl-3 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                  <tbody className="divide-y divide-[var(--card-border)]">
                     {filtered.map((a) => (
-                      <tr key={a.id} className="hover:bg-[var(--bg-page)] transition-colors">
+                      <tr key={a.id} className="hover:bg-[var(--state-hover)] transition-colors">
                         <td className="py-3.5 pr-4">
                           <div className="font-semibold text-[var(--text-primary)]">
                             {a.candidate_name}
@@ -552,7 +551,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         <td className="py-3.5 px-3 font-mono-num text-xs font-semibold text-[var(--text-primary)]">
                           {a.cv_match_score != null ? `${a.cv_match_score}/100` : '-'}
                         </td>
-                        <td className="py-3.5 px-3 font-mono-num text-xs font-semibold text-[var(--color-primary)]">
+                        <td className="py-3.5 px-3 font-mono-num text-xs font-semibold text-[var(--md-primary)]">
                           {a.interview_score != null ? `${a.interview_score}/100` : 'Belum selesai'}
                         </td>
                         <td className="py-3.5 px-3">
@@ -561,11 +560,14 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         <td className="py-3.5 pl-3 text-right">
                           <button
                             type="button"
-                            onClick={() => onSelectApp(a.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-2"
+                            onClick={() => {
+                              haptics.tap();
+                              onSelectApp(a.id);
+                            }}
+                            className="btn-ghost text-xs px-3"
                           >
                             <span>Detail</span>
-                            <ArrowRight size={13} aria-hidden="true" />
+                            <ArrowRight size={14} aria-hidden="true" />
                           </button>
                         </td>
                       </tr>

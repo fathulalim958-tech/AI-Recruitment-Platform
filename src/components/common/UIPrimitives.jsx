@@ -1,26 +1,29 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import haptics from '../../utils/haptics';
 
-export function BrandLogo({ dark = false }) {
+export function BrandLogo({ compact = false, dark = false }) {
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       <span
         aria-hidden="true"
-        className={`w-8 h-8 rounded-lg flex items-center justify-center font-display font-bold text-sm tracking-tight border ${
+        className={`w-9 h-9 rounded-[var(--shape-sm)] flex items-center justify-center font-display font-bold text-sm tracking-tight ${
           dark
-            ? 'bg-[var(--color-primary)] text-[var(--text-on-primary)] border-white/15'
-            : 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border-[var(--border-subtle)]'
+            ? 'bg-[var(--ref-primary-80)] text-[var(--ref-primary-20)]'
+            : 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
         }`}
       >
         AR
       </span>
-      <span
-        className={`font-display text-[1.125rem] font-semibold tracking-tight leading-none ${
-          dark ? 'text-white' : 'text-[var(--text-primary)]'
-        }`}
-      >
-        AI Recruitment
-      </span>
+      {!compact && (
+        <span
+          className={`font-display text-[1.125rem] font-semibold tracking-tight leading-none ${
+            dark ? 'text-[var(--text-on-dark)]' : 'text-[var(--text-primary)]'
+          }`}
+        >
+          AI Recruitment
+        </span>
+      )}
     </div>
   );
 }
@@ -50,7 +53,7 @@ export function ScoreRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="var(--border-subtle)"
+          stroke="var(--md-surface-container-highest)"
           strokeWidth={strokeWidth}
         />
         <circle
@@ -67,7 +70,7 @@ export function ScoreRing({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span
-          className="font-mono-num font-semibold text-[var(--text-primary)] leading-none"
+          className="font-display tabular-nums font-semibold text-[var(--text-primary)] leading-none"
           style={{ fontSize: size <= 64 ? '0.95rem' : '1.5rem' }}
         >
           {num}
@@ -82,32 +85,32 @@ export function ScoreRing({
 
 export function StatusBadge({ status }) {
   const s = String(status || '').toLowerCase();
-  let cls = 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]';
+  let cls = 'bg-[var(--md-surface-container-high)] text-[var(--text-secondary)]';
   let label = status || 'Menunggu';
 
   if (['active', 'aktif', 'completed', 'selesai', 'accepted', 'shortlisted', 'interview completed'].includes(s)) {
-    cls = 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] border border-[var(--color-primary-border)]';
+    cls = 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]';
     if (s === 'active') label = 'Aktif';
     if (s === 'completed') label = 'Selesai';
     if (s === 'accepted') label = 'Diterima';
     if (s === 'shortlisted') label = 'Shortlist';
     if (s === 'interview completed') label = 'Wawancara Selesai';
   } else if (['in_progress', 'interview pending', 'cv screening', 'hr review', 'applied'].includes(s)) {
-    cls = 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--color-warning-border)]';
+    cls = 'bg-[var(--md-warning-container)] text-[var(--md-warning)]';
     if (s === 'in_progress') label = 'Berlangsung';
     if (s === 'applied') label = 'Melamar';
     if (s === 'cv screening') label = 'Seleksi CV';
     if (s === 'interview pending') label = 'Menunggu Wawancara';
     if (s === 'hr review') label = 'Tinjauan HR';
   } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned'].includes(s)) {
-    cls = 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)]';
+    cls = 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]';
     if (s === 'inactive') label = 'Nonaktif';
     if (s === 'rejected') label = 'Ditolak';
     if (s === 'abandoned') label = 'Dibatalkan';
   }
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${cls}`}>
       {label}
     </span>
   );
@@ -115,13 +118,13 @@ export function StatusBadge({ status }) {
 
 export function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-[var(--border-subtle)]">
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
       <div className="min-w-0">
-        <h1 className="font-display text-[clamp(1.5rem,2.4vw,2rem)] font-semibold text-[var(--text-primary)] leading-tight m-0">
+        <h1 className="font-display text-[clamp(1.625rem,2.6vw,2.25rem)] font-semibold text-[var(--text-primary)] leading-tight m-0">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-sm text-[var(--text-secondary)] mt-1.5 m-0 max-w-2xl leading-relaxed">
+          <p className="text-sm sm:text-[0.9375rem] text-[var(--text-secondary)] mt-2 m-0 max-w-2xl leading-relaxed">
             {subtitle}
           </p>
         )}
@@ -132,40 +135,48 @@ export function PageHeader({ title, subtitle, action }) {
 }
 
 export function Modal({ open, title, onClose, children, maxWidth = 'max-w-2xl' }) {
+  const panelRef = useRef(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    haptics.tap();
+    const previous = document.activeElement;
+    requestAnimationFrame(() => panelRef.current?.focus());
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
+  const handleClose = () => {
+    haptics.tap();
+    onClose();
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] p-4 overflow-y-auto"
-      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[var(--bg-backdrop)] sm:p-4"
+      onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`surface-floating w-full ${maxWidth} p-5 sm:p-6 max-h-[90dvh] overflow-y-auto`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`sheet-surface w-full ${maxWidth} bg-[var(--md-surface-container-high)] rounded-t-[var(--shape-xxl)] sm:rounded-[var(--shape-xxl)] p-5 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-[var(--card-shadow-elevated)] focus-visible:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--border-subtle)]">
-          <h3 className="font-display text-xl font-semibold text-[var(--text-primary)] m-0">
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-11 h-11 -mr-2 rounded-lg bg-transparent border-0 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] inline-flex items-center justify-center"
-            aria-label="Tutup jendela"
-          >
-            <X size={18} aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <h2 className="font-display text-xl sm:text-2xl font-semibold text-[var(--text-primary)] m-0">{title}</h2>
+          <button type="button" onClick={handleClose} className="icon-btn -mr-2" aria-label="Tutup jendela">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
         {children}

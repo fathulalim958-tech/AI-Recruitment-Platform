@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle, Check } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
+import haptics from '../utils/haptics';
 
 export default function AuthPage({
   initialMode = 'login',
@@ -23,9 +24,11 @@ export default function AuthPage({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     setErrorMsg('');
 
     if (mode === 'register' && password !== passwordConfirmation) {
+      haptics.warning();
       setErrorMsg('Konfirmasi kata sandi tidak cocok. Periksa kembali isian Anda.');
       return;
     }
@@ -48,6 +51,7 @@ export default function AuthPage({
         onSuccess(createdUser);
       }
     } catch (err) {
+      haptics.warning();
       setErrorMsg(err.message);
     } finally {
       setSubmitting(false);
@@ -56,49 +60,52 @@ export default function AuthPage({
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl w-full mx-auto space-y-6">
+      <div className="max-w-4xl w-full mx-auto space-y-5">
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={onBackToLanding}
-            className="btn-ghost px-2.5 text-sm"
+            onClick={() => {
+              haptics.tap();
+              onBackToLanding();
+            }}
+            className="btn-ghost px-3 text-sm"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
+            <ArrowLeft size={18} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <BrandLogo />
             <ThemeToggle />
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 surface-card overflow-hidden">
-          <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 bg-[var(--bg-rail)] text-white">
+          <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]">
             <div className="space-y-4">
-              <div className="text-xs font-semibold text-[var(--primitive-pine-200)]">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-surface-container-lowest)] text-[var(--text-primary)]">
                 {mode === 'login' ? 'Akses Ruang Kerja' : 'Pendaftaran Akun'}
-              </div>
-              <h2 className="font-display text-3xl font-semibold text-white leading-tight m-0">
+              </span>
+              <h2 className="font-display text-3xl font-semibold text-[var(--md-on-secondary-container)] leading-tight m-0">
                 {mode === 'login'
                   ? 'Lanjutkan proses rekrutmen dan evaluasi Anda.'
                   : role === 'company'
                     ? 'Siapkan portal rekrutmen untuk tim HR Anda.'
                     : 'Mulai evaluasi CV dan latihan wawancara terstruktur.'}
               </h2>
-              <p className="text-sm text-[var(--text-on-dark-muted)] leading-relaxed m-0">
+              <p className="text-sm opacity-90 leading-relaxed m-0">
                 {role === 'company'
                   ? 'Kelola lowongan aktif, seleksi CV berbasis fakta dokumen, dan tinjau hasil wawancara pelamar di satu tempat.'
                   : 'Unggah CV, lamar lowongan perusahaan terdaftar, dan dapatkan umpan balik kompetensi setelah setiap sesi.'}
               </p>
             </div>
 
-            <div className="pt-6 border-t border-white/10 text-xs text-[var(--text-on-dark-muted)]">
+            <div className="pt-6 border-t border-[var(--md-on-secondary-container)]/15 text-xs opacity-85">
               Data profil dan riwayat wawancara Anda tersimpan aman pada akun masing-masing.
             </div>
           </aside>
 
           <main className="lg:col-span-7 p-6 sm:p-8 space-y-5">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] m-0">
                 {mode === 'login' ? 'Masuk ke Akun' : 'Buat Akun Baru'}
               </h1>
@@ -111,34 +118,40 @@ export default function AuthPage({
 
             {mode === 'register' && (
               <div
-                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+                className="grid grid-cols-2 p-1 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container)]"
                 role="group"
                 aria-label="Pilih peran akun"
               >
                 <button
                   type="button"
                   aria-pressed={role === 'user'}
-                  onClick={() => setRole('user')}
-                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold border transition-colors ${
+                  onClick={() => {
+                    haptics.tap();
+                    setRole('user');
+                  }}
+                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-full text-sm font-semibold border-0 transition-colors ${
                     role === 'user'
-                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
-                      : 'bg-transparent text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <User size={16} aria-hidden="true" />
+                  {role === 'user' ? <Check size={16} aria-hidden="true" /> : <User size={16} aria-hidden="true" />}
                   <span>Pencari Kerja</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={role === 'company'}
-                  onClick={() => setRole('company')}
-                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold border transition-colors ${
+                  onClick={() => {
+                    haptics.tap();
+                    setRole('company');
+                  }}
+                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-full text-sm font-semibold border-0 transition-colors ${
                     role === 'company'
-                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
-                      : 'bg-transparent text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Building2 size={16} aria-hidden="true" />
+                  {role === 'company' ? <Check size={16} aria-hidden="true" /> : <Building2 size={16} aria-hidden="true" />}
                   <span>Perusahaan</span>
                 </button>
               </div>
@@ -147,9 +160,9 @@ export default function AuthPage({
             {errorMsg && (
               <div
                 role="alert"
-                className="p-3.5 rounded-lg bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] text-[var(--color-danger)] text-sm flex items-start gap-2.5"
+                className="p-4 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-sm flex items-start gap-2.5"
               >
-                <AlertCircle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <AlertCircle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{errorMsg}</span>
               </div>
             )}
@@ -157,10 +170,7 @@ export default function AuthPage({
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
                 <div>
-                  <label
-                    htmlFor="auth-name"
-                    className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-                  >
+                  <label htmlFor="auth-name" className="field-label">
                     {role === 'company' ? 'Nama Perusahaan' : 'Nama Lengkap'}
                   </label>
                   <input
@@ -179,10 +189,7 @@ export default function AuthPage({
               )}
 
               <div>
-                <label
-                  htmlFor="auth-email"
-                  className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-                >
+                <label htmlFor="auth-email" className="field-label">
                   {mode === 'register' && role === 'company' ? 'Email Perusahaan' : 'Alamat Email'}
                 </label>
                 <input
@@ -198,10 +205,7 @@ export default function AuthPage({
               </div>
 
               <div>
-                <label
-                  htmlFor="auth-password"
-                  className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-                >
+                <label htmlFor="auth-password" className="field-label">
                   Kata Sandi
                 </label>
                 <div className="relative">
@@ -218,14 +222,17 @@ export default function AuthPage({
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
+                    onClick={() => {
+                      haptics.tap();
+                      setShowPassword((prev) => !prev);
+                    }}
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-md bg-transparent border-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center"
+                    className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? (
-                      <EyeOff size={17} aria-hidden="true" />
+                      <EyeOff size={18} aria-hidden="true" />
                     ) : (
-                      <Eye size={17} aria-hidden="true" />
+                      <Eye size={18} aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -233,10 +240,7 @@ export default function AuthPage({
 
               {mode === 'register' && (
                 <div>
-                  <label
-                    htmlFor="auth-password-confirm"
-                    className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-                  >
+                  <label htmlFor="auth-password-confirm" className="field-label">
                     Konfirmasi Kata Sandi
                   </label>
                   <input
@@ -254,7 +258,7 @@ export default function AuthPage({
               )}
 
               <button type="submit" className="btn-primary w-full" disabled={submitting}>
-                {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                {submitting && <Loader2 size={17} className="animate-spin" aria-hidden="true" />}
                 <span>
                   {submitting
                     ? 'Memproses...'
@@ -267,15 +271,16 @@ export default function AuthPage({
               </button>
             </form>
 
-            <div className="text-sm text-[var(--text-secondary)] pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm text-[var(--text-secondary)] pt-4 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
               <span>{mode === 'login' ? 'Belum punya akun?' : 'Sudah memiliki akun?'}</span>
               <button
                 type="button"
                 onClick={() => {
+                  haptics.tap();
                   setMode(mode === 'login' ? 'register' : 'login');
                   setErrorMsg('');
                 }}
-                className="font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 p-1 min-h-[44px]"
+                className="btn-ghost px-3 text-sm"
               >
                 {mode === 'login' ? 'Daftar akun baru' : 'Masuk ke akun yang ada'}
               </button>

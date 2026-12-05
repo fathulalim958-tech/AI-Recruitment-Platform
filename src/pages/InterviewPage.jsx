@@ -19,8 +19,15 @@ import { speakText, stopSpeaking } from '../services/speech/tts';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
+import CustomSelect from '../components/common/CustomSelect';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import haptics from '../utils/haptics';
+
+const INTERVIEW_LANG_OPTIONS = [
+  { value: 'id', label: 'Bahasa Indonesia' },
+  { value: 'en', label: 'Bahasa Inggris (English Mode)' },
+];
 
 export default function InterviewPage({ preselectedJob = null, onInterviewFinished }) {
   const { candidateProfile, addToast, refreshMe } = useApp();
@@ -371,22 +378,22 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     const stageName = STAGE_LABELS[session.stage]?.id || session.stage;
 
     return (
-      <div className="rounded-2xl bg-[var(--bg-rail)] text-white p-4 sm:p-6 space-y-5 border border-white/10">
+      <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] text-[var(--text-on-dark)] p-4 sm:p-6 space-y-5 border border-[var(--card-border)]">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="min-w-0">
             <div className="text-xs font-medium text-[var(--primitive-pine-200)]">
               {session.companyName} / {STAGE_LABELS[session.stage]?.en || stageName}
             </div>
-            <h1 className="font-display text-xl font-semibold text-white m-0 truncate">
+            <h1 className="font-display text-xl font-semibold text-[var(--text-on-dark)] m-0 truncate">
               {session.targetPosition}
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono-num px-3 py-1.5 rounded-md bg-white/10 text-xs font-medium text-white">
+            <span className="font-mono-num px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
               Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
-            <span className="font-mono-num inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/10 text-xs text-[var(--primitive-pine-200)]">
+            <span className="font-mono-num inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-pine-200)]">
               <Clock size={13} aria-hidden="true" />
               <span>
                 {mins}:{secs}
@@ -394,8 +401,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             </span>
             <button
               type="button"
-              onClick={() => setConfirmEndOpen(true)}
-              className="btn-danger text-xs px-3.5"
+              onClick={() => {
+                haptics.warning();
+                setConfirmEndOpen(true);
+              }}
+              className="btn-danger text-xs px-4"
             >
               <PhoneOff size={14} aria-hidden="true" />
               <span>Akhiri Sesi</span>
@@ -405,17 +415,20 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-4">
-            <div className="relative h-[320px] sm:h-[370px] rounded-xl overflow-hidden border border-white/10">
+            <div className="relative h-[320px] sm:h-[370px] rounded-2xl overflow-hidden border border-white/10">
               <InterviewerAvatar3D status={avatarStatus} />
-              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:max-w-md bg-[var(--bg-surface)] text-[var(--text-primary)] p-4 rounded-xl border border-[var(--border-subtle)] shadow-lg">
+              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:max-w-md bg-[var(--md-surface-container-high)] text-[var(--text-primary)] p-4 rounded-2xl border border-[var(--card-border)] shadow-[var(--card-shadow-elevated)]">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-semibold text-[var(--color-primary)]">
+                  <span className="text-xs font-semibold text-[var(--md-primary)]">
                     {stageName}
                   </span>
                   <button
                     type="button"
-                    onClick={() => speakCurrent(session.question, session.language)}
-                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--color-primary)] bg-transparent border-0 inline-flex items-center gap-1 min-h-[36px] px-1.5"
+                    onClick={() => {
+                      haptics.tap();
+                      speakCurrent(session.question, session.language);
+                    }}
+                    className="text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--state-hover)] rounded-full bg-transparent border-0 inline-flex items-center gap-1 min-h-[36px] px-2.5"
                   >
                     <Volume2 size={14} aria-hidden="true" />
                     <span>Putar ulang</span>
@@ -429,12 +442,16 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               </div>
             </div>
 
-            <div className="rounded-xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 space-y-3">
+            <div className="rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={isRecording ? stopRecording : startRecording}
+                    onClick={() => {
+                      haptics.confirm();
+                      if (isRecording) stopRecording();
+                      else startRecording();
+                    }}
                     disabled={isSubmitting || isTranscribing}
                     className={isRecording ? 'btn-danger text-xs' : 'btn-primary text-xs'}
                   >
@@ -456,9 +473,12 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
                   <button
                     type="button"
-                    onClick={() => handleSendAnswer('skip', 'text')}
+                    onClick={() => {
+                      haptics.tap();
+                      handleSendAnswer('skip', 'text');
+                    }}
                     disabled={isSubmitting || isRecording}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5"
                   >
                     <SkipForward size={14} aria-hidden="true" />
                     <span>Lewati</span>
@@ -482,14 +502,15 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder="Hasil transkripsi suara akan tampil di sini, atau ketik jawaban Anda..."
-                  className="flex-1 rounded-lg bg-[var(--bg-rail)] border border-white/25 text-white placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3 focus-visible:outline-2 focus-visible:outline-[var(--primitive-pine-200)]"
+                  className="flex-1 rounded-2xl bg-[var(--bg-rail)] border border-white/25 text-[var(--text-on-dark)] placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3.5 focus-visible:outline-2 focus-visible:outline-[var(--primitive-pine-200)]"
                   disabled={isSubmitting}
                 />
                 <button
                   type="button"
-                  onClick={() =>
-                    handleSendAnswer('answer', audioChunksRef.current.length ? 'voice' : 'text')
-                  }
+                  onClick={() => {
+                    haptics.confirm();
+                    handleSendAnswer('answer', audioChunksRef.current.length ? 'voice' : 'text');
+                  }}
                   disabled={isSubmitting || isRecording || !answerInput.trim()}
                   className="btn-accent sm:self-end"
                 >
@@ -506,7 +527,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
           <section
             aria-label="Transkrip percakapan langsung"
-            className="lg:col-span-5 rounded-xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[520px]"
+            className="lg:col-span-5 rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[520px]"
           >
             <div className="text-xs font-semibold text-[var(--text-on-dark-muted)] pb-3 mb-3 border-b border-white/10">
               Transkrip Percakapan ({transcript.length})
@@ -515,13 +536,13 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               {transcript.map((t, idx) => (
                 <div
                   key={idx}
-                  className={`p-3.5 rounded-xl text-xs leading-relaxed ${
+                  className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
                     t.sender === 'ai'
                       ? 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-white/10 mr-4'
-                      : 'bg-[var(--color-primary)] text-[var(--text-on-primary)] ml-4'
+                      : 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ml-4'
                   }`}
                 >
-                  <div className="font-semibold text-[11px] text-[var(--text-on-dark-muted)] mb-1">
+                  <div className="font-semibold text-[11px] opacity-80 mb-1">
                     {t.sender === 'ai' ? 'Pewawancara' : biodata.fullName || 'Anda'}
                     {t.decision ? ` / ${t.decision}` : ''}
                   </div>
@@ -564,15 +585,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             type="button"
             disabled={s.n > step}
             onClick={() => {
-              if (s.n < step) setStep(s.n);
+              if (s.n < step) {
+                haptics.tap();
+                setStep(s.n);
+              }
             }}
             aria-current={step === s.n ? 'step' : undefined}
-            className={`min-h-[44px] px-3.5 py-2.5 rounded-lg text-xs font-semibold border text-left transition-colors ${
+            className={`min-h-[44px] px-4 py-2.5 rounded-full text-xs font-semibold border-0 text-left transition-colors ${
               step === s.n
-                ? 'bg-[var(--bg-rail)] text-white border-[var(--bg-rail)]'
+                ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
                 : step > s.n
-                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] border-[var(--color-primary-border)]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+                  ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                  : 'bg-[var(--md-surface-container)] text-[var(--text-muted)]'
             }`}
           >
             {s.label}
@@ -616,53 +640,40 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
               ) : (
                 <>
-                  <div>
-                    <label htmlFor="select-company" className="block text-sm font-medium mb-1.5">
-                      Pilih Perusahaan
-                    </label>
-                    <select
-                      id="select-company"
-                      className="input-field"
-                      value={selectedCompanyId}
-                      onChange={(e) => {
-                        const cid = e.target.value;
-                        setSelectedCompanyId(cid);
-                        const comp = companies.find((c) => String(c.id) === cid);
-                        setSelectedJobId(comp?.jobs?.[0] ? String(comp.jobs[0].id) : '');
-                      }}
-                    >
-                      {companies.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.company_name} {c.industry ? `(${c.industry})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CustomSelect
+                    id="select-company"
+                    label="Pilih Perusahaan"
+                    value={selectedCompanyId}
+                    onChange={(cid) => {
+                      const strCid = String(cid);
+                      setSelectedCompanyId(strCid);
+                      const comp = companies.find((c) => String(c.id) === strCid);
+                      setSelectedJobId(comp?.jobs?.[0] ? String(comp.jobs[0].id) : '');
+                    }}
+                    options={companies.map((c) => ({
+                      value: String(c.id),
+                      label: `${c.company_name}${c.industry ? ` (${c.industry})` : ''}`,
+                    }))}
+                  />
 
-                  <div>
-                    <label htmlFor="select-job" className="block text-sm font-medium mb-1.5">
-                      Pilih Posisi Lowongan
-                    </label>
-                    <select
-                      id="select-job"
-                      className="input-field"
-                      value={selectedJobId}
-                      onChange={(e) => {
-                        setSelectedJobId(e.target.value);
-                        const jb = selectedCompany?.jobs?.find((j) => String(j.id) === e.target.value);
-                        if (jb?.interview_language) setInterviewLang(jb.interview_language);
-                      }}
-                    >
-                      {(selectedCompany?.jobs || []).map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {j.title} ({j.location}, {j.employment_type})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CustomSelect
+                    id="select-job"
+                    label="Pilih Posisi Lowongan"
+                    value={selectedJobId}
+                    onChange={(jid) => {
+                      const strJid = String(jid);
+                      setSelectedJobId(strJid);
+                      const jb = selectedCompany?.jobs?.find((j) => String(j.id) === strJid);
+                      if (jb?.interview_language) setInterviewLang(jb.interview_language);
+                    }}
+                    options={(selectedCompany?.jobs || []).map((j) => ({
+                      value: String(j.id),
+                      label: `${j.title} (${j.location}, ${j.employment_type})`,
+                    }))}
+                  />
 
                   {selectedJob && (
-                    <div className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-secondary)]">
+                    <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-2 text-xs text-[var(--text-secondary)]">
                       <div className="text-sm font-semibold text-[var(--text-primary)]">
                         {selectedJob.title} / {selectedCompany.company_name}
                       </div>
@@ -682,7 +693,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                           {selectedJob.technicalSkills.map((sk, i) => (
                             <span
                               key={i}
-                              className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-medium"
+                              className="px-2.5 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-medium"
                             >
                               {sk}
                             </span>
@@ -694,7 +705,14 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </>
               )}
 
-              <button type="button" onClick={() => setStep(2)} className="btn-primary w-full">
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.confirm();
+                  setStep(2);
+                }}
+                className="btn-primary w-full"
+              >
                 <span>Lanjut ke Data Kandidat</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -714,18 +732,21 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               </h2>
 
               <div
-                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+                className="grid grid-cols-2 p-1 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container)]"
                 role="group"
                 aria-label="Metode pengisian biodata"
               >
                 <button
                   type="button"
                   aria-pressed={bioMethod === 'manual'}
-                  onClick={() => setBioMethod('manual')}
-                  className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                  onClick={() => {
+                    haptics.tap();
+                    setBioMethod('manual');
+                  }}
+                  className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold border-0 transition-colors ${
                     bioMethod === 'manual'
-                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
-                      : 'bg-transparent text-[var(--text-secondary)] border-transparent'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-transparent text-[var(--text-secondary)]'
                   }`}
                 >
                   Isi Manual
@@ -733,11 +754,14 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 <button
                   type="button"
                   aria-pressed={bioMethod === 'cv'}
-                  onClick={() => setBioMethod('cv')}
-                  className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                  onClick={() => {
+                    haptics.tap();
+                    setBioMethod('cv');
+                  }}
+                  className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold border-0 transition-colors ${
                     bioMethod === 'cv'
-                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
-                      : 'bg-transparent text-[var(--text-secondary)] border-transparent'
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      : 'bg-transparent text-[var(--text-secondary)]'
                   }`}
                 >
                   Unggah CV Otomatis
@@ -910,26 +934,22 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="interview-lang" className="block text-sm font-medium mb-1.5">
-                  Bahasa Wawancara
-                </label>
-                <select
-                  id="interview-lang"
-                  className="input-field"
-                  value={interviewLang}
-                  onChange={(e) => setInterviewLang(e.target.value)}
-                >
-                  <option value="id">Bahasa Indonesia</option>
-                  <option value="en">Bahasa Inggris (English Mode)</option>
-                </select>
-              </div>
+              <CustomSelect
+                id="interview-lang"
+                label="Bahasa Wawancara"
+                value={interviewLang}
+                onChange={setInterviewLang}
+                options={INTERVIEW_LANG_OPTIONS}
+              />
 
-              <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] p-3.5 rounded-xl bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] leading-relaxed">
+              <label className="flex items-start gap-3 text-xs text-[var(--md-on-primary-container)] p-4 rounded-2xl bg-[var(--md-primary-container)] leading-relaxed">
                 <input
                   type="checkbox"
                   checked={consentGiven}
-                  onChange={(e) => setConsentGiven(e.target.checked)}
+                  onChange={(e) => {
+                    haptics.tap();
+                    setConsentGiven(e.target.checked);
+                  }}
                   className="mt-0.5 w-4 h-4 shrink-0"
                 />
                 <span>
@@ -939,7 +959,10 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
               <button
                 type="button"
-                onClick={handleLaunchInterview}
+                onClick={() => {
+                  haptics.confirm();
+                  handleLaunchInterview();
+                }}
                 disabled={submittingStep}
                 className="btn-accent w-full"
               >
@@ -985,12 +1008,12 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         </div>
 
         <div className="lg:col-span-6">
-          <div className="rounded-2xl bg-[var(--bg-rail)] p-4 border border-white/10">
-            <div className="h-[360px] sm:h-[400px] relative rounded-xl overflow-hidden">
+          <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] p-4 border border-[var(--card-border)]">
+            <div className="h-[360px] sm:h-[400px] relative rounded-2xl overflow-hidden">
               <InterviewerAvatar3D status="idle" />
-              <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:max-w-xs bg-[var(--bg-surface)] text-[var(--text-primary)] px-4 py-3 rounded-xl border border-[var(--border-subtle)] shadow-lg text-xs font-medium leading-relaxed">
+              <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:max-w-xs bg-[var(--md-surface-container-high)] text-[var(--text-primary)] px-4 py-3.5 rounded-2xl border border-[var(--card-border)] shadow-[var(--card-shadow-elevated)] text-xs font-medium leading-relaxed">
                 Halo {biodata.fullName?.split(' ')[0] || 'Kandidat'}, siap memulai wawancara untuk posisi{' '}
-                <span className="font-semibold text-[var(--color-primary)]">
+                <span className="font-semibold text-[var(--md-primary)]">
                   {selectedJob?.title || practiceRole}
                 </span>
                 ?

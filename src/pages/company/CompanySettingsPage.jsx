@@ -3,6 +3,13 @@ import { Save, Lock } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { PageHeader } from '../../components/common/UIPrimitives';
+import CustomSelect from '../../components/common/CustomSelect';
+import haptics from '../../utils/haptics';
+
+const LANGUAGE_OPTIONS = [
+  { value: 'id', label: 'Bahasa Indonesia' },
+  { value: 'en', label: 'Bahasa Inggris' },
+];
 
 export default function CompanySettingsPage() {
   const { addToast } = useApp();
@@ -40,6 +47,7 @@ export default function CompanySettingsPage() {
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     const w = settings.rubricWeights;
     const sum =
       Number(w.technical_accuracy) +
@@ -64,6 +72,7 @@ export default function CompanySettingsPage() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    haptics.confirm();
     try {
       setSavingPwd(true);
       await api.changePassword(pwd);
@@ -91,27 +100,20 @@ export default function CompanySettingsPage() {
       />
 
       <form onSubmit={handleSaveSettings} className="surface-card p-5 sm:p-7 space-y-5">
-        <h2 className="font-display text-lg font-semibold m-0">
+        <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
           Konfigurasi Wawancara &amp; Rubrik Penilaian
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <CustomSelect
+            id="set-lang"
+            label="Bahasa Wawancara Default"
+            value={settings.defaultInterviewLanguage}
+            onChange={(val) => setSettings({ ...settings, defaultInterviewLanguage: val })}
+            options={LANGUAGE_OPTIONS}
+          />
           <div>
-            <label htmlFor="set-lang" className="text-sm font-medium block mb-1.5">
-              Bahasa Wawancara Default
-            </label>
-            <select
-              id="set-lang"
-              className="input-field"
-              value={settings.defaultInterviewLanguage}
-              onChange={(e) => setSettings({ ...settings, defaultInterviewLanguage: e.target.value })}
-            >
-              <option value="id">Bahasa Indonesia</option>
-              <option value="en">Bahasa Inggris</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="set-maxq" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="set-maxq" className="field-label">
               Jumlah Pertanyaan
             </label>
             <input
@@ -125,7 +127,7 @@ export default function CompanySettingsPage() {
             />
           </div>
           <div>
-            <label htmlFor="set-retention" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="set-retention" className="field-label">
               Retensi Data (Hari)
             </label>
             <input
@@ -146,10 +148,10 @@ export default function CompanySettingsPage() {
               Bobot Rubrik Penilaian (Total harus 100%)
             </span>
             <span
-              className={`font-mono-num text-xs font-semibold px-2.5 py-0.5 rounded-md ${
+              className={`font-mono-num text-xs font-semibold px-3 py-1 rounded-full ${
                 totalWeight === 100
-                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                  : 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+                  ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                  : 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
               }`}
             >
               Total: {totalWeight}%
@@ -164,10 +166,7 @@ export default function CompanySettingsPage() {
               ['communication', 'Komunikasi (%)'],
             ].map(([key, lbl]) => (
               <div key={key}>
-                <label
-                  htmlFor={`weight-${key}`}
-                  className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                >
+                <label htmlFor={`weight-${key}`} className="field-label text-xs">
                   {lbl}
                 </label>
                 <input
@@ -192,32 +191,40 @@ export default function CompanySettingsPage() {
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)] pt-1">
+        <label className="flex items-start gap-3 p-4 rounded-2xl bg-[var(--md-surface-container)] text-sm text-[var(--text-secondary)]">
           <input
             type="checkbox"
             checked={settings.emailNotifications}
-            onChange={(e) => setSettings({ ...settings, emailNotifications: e.target.checked })}
-            className="mt-1 w-4 h-4 shrink-0"
+            onChange={(e) => {
+              haptics.tap();
+              setSettings({ ...settings, emailNotifications: e.target.checked });
+            }}
+            className="mt-0.5 w-4 h-4 shrink-0"
           />
           <span>Aktifkan notifikasi otomatis saat pelamar menyelesaikan sesi wawancara</span>
         </label>
 
         <div className="flex justify-end pt-2">
           <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
-            <Save size={16} aria-hidden="true" />
+            <Save size={17} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
           </button>
         </div>
       </form>
 
       <form onSubmit={handleChangePassword} className="surface-card p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Lock size={17} className="text-[var(--color-primary)]" aria-hidden="true" />
-          <h2 className="font-display text-lg font-semibold m-0">Ubah Kata Sandi Akun Perusahaan</h2>
+        <div className="flex items-center gap-2.5">
+          <span
+            className="w-9 h-9 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <Lock size={17} />
+          </span>
+          <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Ubah Kata Sandi Akun Perusahaan</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="comp-pwd-current" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-pwd-current" className="field-label">
               Kata Sandi Saat Ini
             </label>
             <input
@@ -230,7 +237,7 @@ export default function CompanySettingsPage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-pwd-new" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-pwd-new" className="field-label">
               Kata Sandi Baru
             </label>
             <input
@@ -245,7 +252,7 @@ export default function CompanySettingsPage() {
             />
           </div>
           <div>
-            <label htmlFor="comp-pwd-confirm" className="text-sm font-medium block mb-1.5">
+            <label htmlFor="comp-pwd-confirm" className="field-label">
               Konfirmasi Kata Sandi Baru
             </label>
             <input
@@ -260,7 +267,7 @@ export default function CompanySettingsPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="btn-secondary w-full sm:w-auto" disabled={savingPwd}>
+          <button type="submit" className="btn-tonal w-full sm:w-auto" disabled={savingPwd}>
             {savingPwd ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
           </button>
         </div>

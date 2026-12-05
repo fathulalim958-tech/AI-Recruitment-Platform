@@ -5,6 +5,7 @@ import { useApp } from '../../contexts/AppContext';
 import { PageHeader, StatusBadge } from '../../components/common/UIPrimitives';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import haptics from '../../utils/haptics';
 
 export default function CompanyInterviewsPage({ onOpenApplicant }) {
   const { addToast } = useApp();
@@ -39,7 +40,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
             {applicants.map((row) => (
               <article
                 key={row.id}
-                className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-3"
+                className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -56,14 +57,17 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                   <span className="font-mono-num">
                     {Math.max(1, Math.round((row.duration_seconds || 60) / 60))} mnt
                   </span>
-                  <span className="font-mono-num font-semibold text-[var(--color-primary)]">
+                  <span className="font-mono-num font-semibold text-[var(--md-primary)]">
                     Skor: {row.interview_score != null ? `${row.interview_score}/100` : '-'}
                   </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onOpenApplicant(row.id)}
-                  className="btn-secondary w-full text-xs"
+                  onClick={() => {
+                    haptics.tap();
+                    onOpenApplicant(row.id);
+                  }}
+                  className="btn-tonal w-full text-xs"
                 >
                   <span>Buka Transkrip &amp; Skor</span>
                   <ArrowRight size={14} aria-hidden="true" />
@@ -75,7 +79,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
+                <tr className="border-b border-[var(--card-border)] text-xs font-semibold text-[var(--text-muted)]">
                   <th className="py-3 pr-4">Kandidat</th>
                   <th className="py-3 px-3">Posisi Lowongan</th>
                   <th className="py-3 px-3">Durasi</th>
@@ -84,9 +88,9 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                   <th className="py-3 pl-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
+              <tbody className="divide-y divide-[var(--card-border)]">
                 {applicants.map((row) => (
-                  <tr key={row.id} className="hover:bg-[var(--bg-page)] transition-colors">
+                  <tr key={row.id} className="hover:bg-[var(--state-hover)] transition-colors">
                     <td className="py-3.5 pr-4">
                       <div className="font-semibold text-[var(--text-primary)]">
                         {row.candidate_name}
@@ -101,7 +105,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                     <td className="py-3.5 px-3 font-mono-num text-xs text-[var(--text-secondary)]">
                       {Math.max(1, Math.round((row.duration_seconds || 60) / 60))} mnt
                     </td>
-                    <td className="py-3.5 px-3 font-mono-num font-semibold text-[var(--color-primary)]">
+                    <td className="py-3.5 px-3 font-mono-num font-semibold text-[var(--md-primary)]">
                       {row.interview_score != null ? `${row.interview_score}/100` : '-'}
                     </td>
                     <td className="py-3.5 px-3">
@@ -110,11 +114,14 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                     <td className="py-3.5 pl-3 text-right">
                       <button
                         type="button"
-                        onClick={() => onOpenApplicant(row.id)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-2"
+                        onClick={() => {
+                          haptics.tap();
+                          onOpenApplicant(row.id);
+                        }}
+                        className="btn-ghost text-xs px-3"
                       >
                         <span>Buka Transkrip &amp; Skor</span>
-                        <ArrowRight size={13} aria-hidden="true" />
+                        <ArrowRight size={14} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
