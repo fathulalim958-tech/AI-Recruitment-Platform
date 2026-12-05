@@ -25,7 +25,6 @@ export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [candidateProfile, setCandidateProfile] = useState(null);
   const [companyProfile, setCompanyProfile] = useState(null);
-  const [notifications, setNotifications] = useState([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [health, setHealth] = useState({ status: 'loading', aiConfigured: false });
   const [toasts, setToasts] = useState([]);
@@ -88,7 +87,6 @@ export function AppProvider({ children }) {
       setUser(data.user);
       setCandidateProfile(data.candidateProfile || null);
       setCompanyProfile(data.companyProfile || null);
-      setNotifications(data.notifications || []);
       return data;
     } catch {
       setAuthToken('');
@@ -134,12 +132,6 @@ export function AppProvider({ children }) {
     setUser(null);
     setCandidateProfile(null);
     setCompanyProfile(null);
-    setNotifications([]);
-  }, []);
-
-  const markNotificationsRead = useCallback(async () => {
-    await api.markNotificationsRead();
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   }, []);
 
   return (
@@ -154,8 +146,6 @@ export function AppProvider({ children }) {
         setCandidateProfile,
         companyProfile,
         setCompanyProfile,
-        notifications,
-        markNotificationsRead,
         authLoading,
         health,
         login,

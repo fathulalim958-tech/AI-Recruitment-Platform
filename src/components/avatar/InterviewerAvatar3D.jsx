@@ -20,7 +20,7 @@ class AvatarErrorBoundary extends Component {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[var(--bg-rail)] text-white">
           <div
-            className="w-16 h-16 rounded-xl bg-white/10 text-[var(--primitive-pine-200)] flex items-center justify-center"
+            className="w-16 h-16 rounded-xl bg-white/10 text-[var(--primitive-sapphire-200)] flex items-center justify-center"
             aria-hidden="true"
           >
             <Mic size={28} />
@@ -121,7 +121,7 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
 
   const statusColor =
     status === 'speaking'
-      ? 'bg-[var(--primitive-pine-200)]'
+      ? 'bg-[var(--primitive-sapphire-200)]'
       : status === 'thinking'
         ? 'bg-[var(--primitive-amber-200)]'
         : status === 'listening'
@@ -147,11 +147,11 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
         >
           <ambientLight intensity={1.7} color="#ffffff" />
           <directionalLight position={[2.4, 3.0, 2.4]} intensity={2.1} color="#fffaf0" />
-          <directionalLight position={[-2.4, 1.8, 2.0]} intensity={1.4} color="#e7f3f0" />
+          <directionalLight position={[-2.4, 1.8, 2.0]} intensity={1.4} color="#e6effd" />
           <directionalLight
             position={[0, 2.6, -2.4]}
             intensity={status === 'speaking' ? 2.0 : 1.3}
-            color="#b7dbd2"
+            color="#9dc0fa"
           />
           <pointLight position={[0, 0.2, 1.0]} intensity={0.75} color="#fff8f0" />
 

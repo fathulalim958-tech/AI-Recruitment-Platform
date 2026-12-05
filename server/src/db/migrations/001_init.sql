@@ -91,15 +91,20 @@ CREATE TABLE IF NOT EXISTS jobs (
   department VARCHAR(120) NOT NULL DEFAULT 'Teknologi Informasi',
   employment_type VARCHAR(60) NOT NULL DEFAULT 'Full-time',
   location VARCHAR(120) NOT NULL DEFAULT 'Jakarta',
+  salary_range VARCHAR(120) NOT NULL DEFAULT '',
   description TEXT NOT NULL,
   responsibilities TEXT NOT NULL DEFAULT '',
   min_education VARCHAR(120) NOT NULL DEFAULT '',
   min_experience VARCHAR(120) NOT NULL DEFAULT '',
   interview_language VARCHAR(10) NOT NULL DEFAULT 'id' CHECK (interview_language IN ('id', 'en')),
+  rubric_weights JSONB NOT NULL DEFAULT '{"technical_accuracy":30,"conceptual_understanding":25,"answer_relevance":20,"problem_solving":15,"communication":10}'::jsonb,
   status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'archived')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS salary_range VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS rubric_weights JSONB NOT NULL DEFAULT '{"technical_accuracy":30,"conceptual_understanding":25,"answer_relevance":20,"problem_solving":15,"communication":10}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);

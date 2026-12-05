@@ -11,7 +11,7 @@ import { useApp } from '../../contexts/AppContext';
 import { useBreadcrumbTitle } from '../../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
 import CustomSelect from '../../components/common/CustomSelect';
-import ScoreGauge from '../../components/common/ScoreGauge';
+import ScoreGauge, { InterviewScoreGuide } from '../../components/common/ScoreGauge';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
 import haptics from '../../utils/haptics';
@@ -46,6 +46,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [sortBy, setSortBy] = useState('newest');
 
   const [detail, setDetail] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [activeTab, setActiveTab] = useState('assessment');
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewForm, setReviewForm] = useState({ status: 'HR Review', hrNotes: '', hrOverrideScore: '' });
@@ -71,8 +72,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   useEffect(() => {
     if (!selectedAppId) {
       setDetail(null);
+      setLoadingDetail(false);
       return;
     }
+    setLoadingDetail(true);
     api
       .getCompanyApplicantDetail(selectedAppId)
       .then((res) => {
@@ -83,7 +86,8 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           hrOverrideScore: res.assessment?.hr_override_score ?? '',
         });
       })
-      .catch((err) => addToast(err.message, 'error'));
+      .catch((err) => addToast(err.message, 'error'))
+      .finally(() => setLoadingDetail(false));
   }, [selectedAppId, addToast]);
 
   const handleSaveReview = async (e) => {
@@ -105,6 +109,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       addToast(err.message, 'error');
     }
   };
+
+  if (selectedAppId && loadingDetail && !detail) {
+    return <SkeletonCard lines={6} />;
+  }
 
   if (selectedAppId && detail) {
     const { application: app, cvAnalysis, interview, assessment, questionsAndAnswers } = detail;
@@ -236,14 +244,22 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                       <div className="md:col-span-5 flex flex-col items-center justify-center p-4 rounded-3xl bg-[var(--md-surface-container)]">
-                        <ScoreGauge score={effectiveScore} size="md" caption="Skor wawancara" />
+                        <ScoreGauge
+                          score={effectiveScore}
+                          size="md"
+                          label={assessment.verdict || undefined}
+                          caption="Skor wawancara"
+                          perspective="hr"
+                          showDescription
+                        />
                       </div>
                       <div className="md:col-span-7 space-y-2.5">
                         {[
-                          ['Komunikasi', assessment.communication_score],
-                          ['Pemecahan Masalah', assessment.problem_solving_score],
                           ['Keahlian Teknis', assessment.technical_score],
                           ['Pemahaman Konsep', assessment.conceptual_score],
+                          ['Relevansi Jawaban', assessment.relevance_score ?? 0],
+                          ['Pemecahan Masalah', assessment.problem_solving_score],
+                          ['Komunikasi', assessment.communication_score],
                         ].map(([lbl, sc]) => (
                           <div
                             key={lbl}
@@ -264,6 +280,8 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         ))}
                       </div>
                     </div>
+
+                    <InterviewScoreGuide score={effectiveScore} perspective="hr" />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2">
@@ -451,12 +469,13 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               </label>
               <Search
                 size={17}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <input
                 id="app-search"
-                className="input-field pl-11"
+                type="search"
+                className="input-field input-field-with-icon pl-11"
                 placeholder="Cari nama, email, atau posisi..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

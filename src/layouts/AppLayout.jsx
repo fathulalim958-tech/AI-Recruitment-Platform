@@ -14,9 +14,7 @@ import {
   ClipboardCheck,
   GitCompare,
   FileSpreadsheet,
-  Settings,
   LogOut,
-  Bell,
   ChevronLeft,
   MoreHorizontal,
   X,
@@ -49,7 +47,7 @@ const USER_NAV_GROUPS = [
   },
   {
     group: 'Akun',
-    items: [{ id: 'profile', label: 'Profil Kandidat', shortLabel: 'Profil', icon: User }],
+    items: [{ id: 'profile', label: 'Profil & Pengaturan', shortLabel: 'Profil', icon: User }],
   },
 ];
 
@@ -74,8 +72,7 @@ const COMPANY_NAV_GROUPS = [
   {
     group: 'Organisasi',
     items: [
-      { id: 'company-profile', label: 'Profil Perusahaan', shortLabel: 'Perusahaan', icon: Building2 },
-      { id: 'company-settings', label: 'Pengaturan', shortLabel: 'Pengaturan', icon: Settings },
+      { id: 'company-profile', label: 'Profil & Pengaturan', shortLabel: 'Profil', icon: Building2 },
     ],
   },
 ];
@@ -92,14 +89,12 @@ function getInitialRailCollapsed() {
 }
 
 export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = null, children }) {
-  const { user, candidateProfile, companyProfile, notifications, markNotificationsRead, logout } = useApp();
+  const { user, candidateProfile, companyProfile, logout } = useApp();
   const dynamicDetailTitle = useCurrentBreadcrumbTitle();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
   const [railTip, setRailTip] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const moreTriggerRef = useRef(null);
-  const notifRef = useRef(null);
 
   const isCompany = user?.role === 'company';
   const navGroups = isCompany ? COMPANY_NAV_GROUPS : USER_NAV_GROUPS;
@@ -114,7 +109,6 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
     ? companyProfile?.company_name || user?.email
     : candidateProfile?.full_name || user?.email;
   const roleLabel = isCompany ? 'Portal Perusahaan' : 'Pencari Kerja';
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   const toggleRail = () => {
     haptics.tap();
@@ -138,34 +132,21 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
   };
 
   useEffect(() => {
-    if (!mobileOpen && !notifOpen) return undefined;
+    if (!mobileOpen) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (mobileOpen) closeMobileSheet(true);
-        if (notifOpen) setNotifOpen(false);
+        closeMobileSheet(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileOpen, notifOpen]);
-
-  useEffect(() => {
-    if (!notifOpen) return undefined;
-    const onPointerDown = (event) => {
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
-        setNotifOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [notifOpen]);
+  }, [mobileOpen]);
 
   const handleSelect = (id) => {
     haptics.tap();
     setRailTip(null);
     onNavigate(id);
     setMobileOpen(false);
-    setNotifOpen(false);
   };
 
   const showRailTip = (event, label) => {
@@ -266,7 +247,6 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
       </nav>
 
       <div className="p-2 border-t border-[var(--card-border)] flex flex-col items-center gap-1.5 shrink-0">
-        <ThemeToggle />
         <button
           type="button"
           onClick={handleLogout}
@@ -353,8 +333,7 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
                 ))}
               </nav>
 
-              <div className="p-3 border-t border-[var(--card-border)] shrink-0 space-y-1">
-                <ThemeToggle variant="row" />
+              <div className="p-3 border-t border-[var(--card-border)] shrink-0">
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -381,7 +360,7 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
           onBlur={hideRailTip}
           aria-expanded={!railCollapsed}
           aria-label={railCollapsed ? 'Perluas sidebar navigasi' : 'Lipat sidebar navigasi'}
-          className="absolute -right-3.5 top-1/2 -translate-y-1/2 z-50 w-7 h-11 rounded-full bg-[var(--md-surface-container-high)] hover:bg-[var(--md-secondary-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-secondary-container)] border border-[var(--md-outline-variant)] shadow-[var(--card-shadow-elevated)] inline-flex items-center justify-center transition-colors after:content-[''] after:absolute after:-inset-x-2 after:inset-y-0"
+          className="absolute -right-3.5 top-1/2 -translate-y-1/2 z-50 w-7 h-11 rounded-full bg-[var(--md-surface-container-high)] hover:bg-[var(--md-primary-container)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-primary-container)] border border-[var(--md-outline-variant)] shadow-[var(--card-shadow-elevated)] inline-flex items-center justify-center transition-colors after:content-[''] after:absolute after:-inset-x-2 after:inset-y-0"
         >
           <ChevronLeft
             size={16}
@@ -416,72 +395,14 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <ThemeToggle />
-
-            <div ref={notifRef} className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.tap();
-                  setNotifOpen((o) => !o);
-                  if (unreadCount > 0) markNotificationsRead();
-                }}
-                aria-expanded={notifOpen}
-                aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
-                className="icon-btn relative"
-              >
-                <Bell size={20} aria-hidden="true" />
-                {unreadCount > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[var(--md-tertiary)] ring-2 ring-[var(--bg-page)]"
-                  />
-                )}
-              </button>
-
-              {notifOpen && (
-                <div
-                  className="menu-surface absolute right-0 top-12 w-[min(22rem,calc(100vw-2rem))] p-4 z-50"
-                  role="region"
-                  aria-label="Daftar notifikasi"
-                >
-                  <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--card-border)]">
-                    <span className="text-xs font-semibold text-[var(--text-secondary)]">Notifikasi</span>
-                    <button
-                      type="button"
-                      onClick={() => setNotifOpen(false)}
-                      className="min-h-[36px] px-3 rounded-full text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--state-hover)] bg-transparent border-0"
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <p className="text-sm text-[var(--text-secondary)] m-0 py-4 text-center">
-                      Belum ada notifikasi baru saat ini.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className="p-3 rounded-[var(--shape-md)] bg-[var(--md-surface-container-lowest)] border border-[var(--card-border)] text-xs"
-                        >
-                          <div className="font-semibold text-[var(--text-primary)]">{n.title}</div>
-                          <div className="text-[var(--text-secondary)] mt-1 leading-relaxed">{n.message}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
 
             <button
               type="button"
               onClick={() => handleSelect(isCompany ? 'company-profile' : 'profile')}
-              className="flex items-center gap-2.5 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] border border-[var(--card-border)] text-left transition-colors"
-              aria-label={`Buka profil ${displayName || 'pengguna'}`}
+              className="flex items-center gap-2.5 min-h-[44px] pl-1.5 pr-3.5 py-1 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] border border-[var(--card-border)] text-left transition-colors"
+              aria-label={`Buka profil dan pengaturan ${displayName || 'pengguna'}`}
             >
               <div
                 aria-hidden="true"
@@ -490,7 +411,7 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
                 {(displayName || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="hidden sm:block">
-                <div className="text-xs font-semibold text-[var(--text-primary)] leading-tight max-w-36 truncate">
+                <div className="text-xs font-semibold text-[var(--text-primary)] leading-tight max-w-40 truncate">
                   {displayName}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] leading-tight">{roleLabel}</div>
@@ -581,7 +502,7 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
         </div>
       </nav>
 
-      {/* Mobile Material modal sheet drawer ("Lainnya") */}
+      {/* Mobile modal sheet drawer ("Lainnya") */}
       {mobileOpen && (
         <div
           className="min-[600px]:hidden fixed inset-0 z-50 flex items-end bg-[var(--bg-backdrop)]"
@@ -640,8 +561,7 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
               ))}
             </div>
 
-            <div className="mt-5 pt-4 border-t border-[var(--card-border)] space-y-1">
-              <ThemeToggle variant="row" />
+            <div className="mt-5 pt-4 border-t border-[var(--card-border)]">
               <button
                 type="button"
                 onClick={handleLogout}

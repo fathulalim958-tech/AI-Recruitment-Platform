@@ -71,7 +71,14 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
           <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
             Rata-rata Skor Wawancara Pelamar
           </div>
-          <ScoreGauge score={s.avg_score || 0} size="md" caption="dari 100" />
+          <ScoreGauge
+            score={s.avg_score || 0}
+            size="md"
+            caption="dari 100"
+            perspective="hr"
+            showDescription
+            emptyText="Skor rata-rata akan dihitung setelah pelamar menyelesaikan sesi wawancara."
+          />
         </div>
 
         <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-3.5">

@@ -207,7 +207,7 @@ export default function CustomSelect({
               <Search
                 size={16}
                 aria-hidden="true"
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
               />
               <input
                 ref={searchRef}
@@ -222,7 +222,7 @@ export default function CustomSelect({
                 aria-controls={listId}
                 aria-activedescendant={activeId}
                 placeholder="Cari..."
-                className="w-full min-h-[44px] pl-9 pr-3 rounded-[var(--shape-sm)] bg-[var(--md-surface-container-highest)] border border-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+                className="w-full min-h-[44px] pl-10 pr-3 rounded-[var(--shape-sm)] bg-[var(--md-surface-container-highest)] border border-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
               />
             </div>
           )}

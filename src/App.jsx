@@ -23,7 +23,6 @@ import CompanyCvScreeningPage from './pages/company/CompanyCvScreeningPage';
 import CompanyInterviewsPage from './pages/company/CompanyInterviewsPage';
 import CompanyComparisonPage from './pages/company/CompanyComparisonPage';
 import CompanyReportsPage from './pages/company/CompanyReportsPage';
-import CompanySettingsPage from './pages/company/CompanySettingsPage';
 
 function MainRouter() {
   const { user, authLoading } = useApp();
@@ -120,7 +119,9 @@ function MainRouter() {
         {route === 'company-dashboard' && (
           <CompanyDashboardPage onNavigate={handleNavigate} onOpenApplicant={openApplicantDetail} />
         )}
-        {route === 'company-profile' && <CompanyProfilePage />}
+        {(route === 'company-profile' || route === 'company-settings') && (
+          <CompanyProfilePage onNavigate={handleNavigate} />
+        )}
         {route === 'company-jobs' && <CompanyJobsPage />}
         {route === 'company-applicants' && (
           <CompanyApplicantsPage
@@ -138,7 +139,6 @@ function MainRouter() {
           <CompanyComparisonPage onOpenApplicant={openApplicantDetail} />
         )}
         {route === 'company-reports' && <CompanyReportsPage />}
-        {route === 'company-settings' && <CompanySettingsPage />}
         <ToastContainer />
       </AppLayout>
     );

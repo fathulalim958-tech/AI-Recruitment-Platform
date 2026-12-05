@@ -1,6 +1,27 @@
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
+import { DEFAULT_RUBRIC } from '../validators/schemas.js';
 import { recordAuditLog, createNotification } from '../middleware/auth.js';
+
+const jobRubricWeightsSchema = z
+  .object({
+    technical_accuracy: z.number().min(0).max(100),
+    conceptual_understanding: z.number().min(0).max(100),
+    answer_relevance: z.number().min(0).max(100),
+    problem_solving: z.number().min(0).max(100),
+    communication: z.number().min(0).max(100),
+  })
+  .refine(
+    (w) =>
+      Math.round(
+        w.technical_accuracy +
+          w.conceptual_understanding +
+          w.answer_relevance +
+          w.problem_solving +
+          w.communication
+      ) === 100,
+    { message: 'Total bobot penilaian harus berjumlah 100%.' }
+  );
 
 const companyProfileSchema = z.object({
   companyName: z.string().trim().min(2).max(200),
@@ -21,6 +42,7 @@ const jobVacancySchema = z.object({
   department: z.string().trim().min(1).max(120).default('IT'),
   employmentType: z.string().trim().min(1).max(60).default('Full-time'),
   location: z.string().trim().min(1).max(120).default('Jakarta'),
+  salaryRange: z.string().trim().max(120).optional().default(''),
   description: z.string().trim().min(5).max(4000),
   responsibilities: z.string().trim().max(3000).optional().default(''),
   minEducation: z.string().trim().max(120).optional().default(''),
@@ -30,6 +52,7 @@ const jobVacancySchema = z.object({
   requirements: z.array(z.string().trim().min(1)).max(25).default([]),
   technicalSkills: z.array(z.string().trim().min(1)).max(30).default([]),
   softSkills: z.array(z.string().trim().min(1)).max(20).default([]),
+  rubricWeights: jobRubricWeightsSchema.optional().default(DEFAULT_RUBRIC),
   competencies: z
     .array(
       z.object({
@@ -59,15 +82,9 @@ const reviewApplicantSchema = z.object({
 const companySettingsSchema = z.object({
   defaultInterviewLanguage: z.enum(['id', 'en']),
   maxQuestions: z.number().int().min(4).max(12),
-  emailNotifications: z.boolean(),
+  emailNotifications: z.boolean().optional().default(true),
   retentionDays: z.number().int().min(30).max(1825),
-  rubricWeights: z.object({
-    technical_accuracy: z.number().min(0).max(100),
-    conceptual_understanding: z.number().min(0).max(100),
-    answer_relevance: z.number().min(0).max(100),
-    problem_solving: z.number().min(0).max(100),
-    communication: z.number().min(0).max(100),
-  }),
+  rubricWeights: jobRubricWeightsSchema.optional(),
 });
 
 export async function getCompanyDashboard(req, res, next) {
@@ -257,9 +274,9 @@ export async function createCompanyJob(req, res, next) {
     const job = await withTransaction(async (txQuery) => {
       const jRes = await txQuery(
         `INSERT INTO jobs
-           (company_id, title, department, employment_type, location, description,
-            responsibilities, min_education, min_experience, interview_language, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           (company_id, title, department, employment_type, location, salary_range, description,
+            responsibilities, min_education, min_experience, interview_language, rubric_weights, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
          RETURNING *`,
         [
           companyId,
@@ -267,11 +284,13 @@ export async function createCompanyJob(req, res, next) {
           payload.department,
           payload.employmentType,
           payload.location,
+          payload.salaryRange,
           payload.description,
           payload.responsibilities,
           payload.minEducation,
           payload.minExperience,
           payload.interviewLanguage,
+          JSON.stringify(payload.rubricWeights),
           payload.status,
         ]
       );
@@ -328,21 +347,24 @@ export async function updateCompanyJob(req, res, next) {
     const updated = await withTransaction(async (txQuery) => {
       const jRes = await txQuery(
         `UPDATE jobs
-         SET title = $1, department = $2, employment_type = $3, location = $4,
-             description = $5, responsibilities = $6, min_education = $7,
-             min_experience = $8, interview_language = $9, status = $10, updated_at = NOW()
-         WHERE id = $11 AND company_id = $12
+         SET title = $1, department = $2, employment_type = $3, location = $4, salary_range = $5,
+             description = $6, responsibilities = $7, min_education = $8,
+             min_experience = $9, interview_language = $10, rubric_weights = $11::jsonb,
+             status = $12, updated_at = NOW()
+         WHERE id = $13 AND company_id = $14
          RETURNING *`,
         [
           payload.title,
           payload.department,
           payload.employmentType,
           payload.location,
+          payload.salaryRange,
           payload.description,
           payload.responsibilities,
           payload.minEducation,
           payload.minExperience,
           payload.interviewLanguage,
+          JSON.stringify(payload.rubricWeights),
           payload.status,
           jobId,
           companyId,
@@ -647,17 +669,22 @@ export async function getCompanyCandidateComparison(req, res, next) {
               j.title AS job_title,
               cp.full_name AS candidate_name, cp.work_experience, cp.skills,
               COALESCE(ca.match_score, 0) AS cv_match_score,
+              ca.strengths AS cv_strengths,
+              ca.missing_qualifications AS cv_gaps,
+              i.status AS interview_status,
               COALESCE(ia.hr_override_score, ia.overall_score, 0) AS overall_score,
               COALESCE(ia.technical_score, 0) AS technical_score,
               COALESCE(ia.problem_solving_score, 0) AS problem_solving_score,
               COALESCE(ia.communication_score, 0) AS communication_score,
               COALESCE(ia.conceptual_score, 0) AS conceptual_score,
-              ia.verdict, ia.overall_summary
+              COALESCE(ia.relevance_score, 0) AS relevance_score,
+              ia.verdict, ia.overall_summary,
+              ia.strengths, ia.improvement_areas
        FROM applications a
        JOIN candidate_profiles cp ON cp.id = a.candidate_id
        JOIN jobs j ON j.id = a.job_id
        LEFT JOIN LATERAL (
-         SELECT match_score FROM cv_analyses
+         SELECT match_score, strengths, missing_qualifications FROM cv_analyses
          WHERE application_id = a.id OR candidate_id = a.candidate_id
          ORDER BY analyzed_at DESC LIMIT 1
        ) ca ON TRUE
@@ -756,7 +783,9 @@ export async function updateCompanySettings(req, res, next) {
     const { rows } = await query(
       `UPDATE company_settings
        SET default_interview_language = $1, max_questions = $2, email_notifications = $3,
-           retention_days = $4, rubric_weights = $5::jsonb, updated_at = NOW()
+           retention_days = $4,
+           rubric_weights = COALESCE($5::jsonb, rubric_weights),
+           updated_at = NOW()
        WHERE company_id = $6
        RETURNING *`,
       [
@@ -764,7 +793,7 @@ export async function updateCompanySettings(req, res, next) {
         payload.maxQuestions,
         payload.emailNotifications,
         payload.retentionDays,
-        JSON.stringify(payload.rubricWeights),
+        payload.rubricWeights ? JSON.stringify(payload.rubricWeights) : null,
         req.auth.companyId,
       ]
     );

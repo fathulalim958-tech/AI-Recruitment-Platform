@@ -221,9 +221,11 @@ export async function startSqlInterview(req, res, next) {
     let rubric = DEFAULT_RUBRIC;
     let jobDetailsText = '';
 
+    let jobRubric = null;
+
     if (applicationId) {
       const appRes = await query(
-        `SELECT a.*, j.title, j.description, j.interview_language, j.company_id
+        `SELECT a.*, j.title, j.description, j.interview_language, j.company_id, j.rubric_weights AS job_rubric_weights
          FROM applications a
          JOIN jobs j ON j.id = a.job_id
          WHERE a.id = $1 AND a.candidate_id = $2
@@ -237,6 +239,7 @@ export async function startSqlInterview(req, res, next) {
         targetPosition = appRow.title;
         language = payload.language || appRow.interview_language || 'id';
         jobDetailsText = `Deskripsi Lowongan: ${appRow.description || ''}`;
+        jobRubric = appRow.job_rubric_weights || null;
       }
     } else if (jobId) {
       const jRes = await query(`SELECT * FROM jobs WHERE id = $1 LIMIT 1`, [jobId]);
@@ -245,10 +248,13 @@ export async function startSqlInterview(req, res, next) {
         targetPosition = jRes.rows[0].title;
         language = payload.language || jRes.rows[0].interview_language || 'id';
         jobDetailsText = `Deskripsi Lowongan: ${jRes.rows[0].description || ''}`;
+        jobRubric = jRes.rows[0].rubric_weights || null;
       }
     }
 
-    if (companyId) {
+    if (jobRubric) {
+      rubric = jobRubric;
+    } else if (companyId) {
       const setRes = await query(`SELECT * FROM company_settings WHERE company_id = $1`, [companyId]);
       if (setRes.rows[0]?.rubric_weights) {
         rubric = setRes.rows[0].rubric_weights;

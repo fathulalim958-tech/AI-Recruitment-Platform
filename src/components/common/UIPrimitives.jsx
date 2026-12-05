@@ -136,27 +136,37 @@ export function PageHeader({ title, subtitle, action }) {
 
 export function Modal({ open, title, onClose, children, maxWidth = 'max-w-2xl' }) {
   const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
 
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Depend only on `open` so parent re-renders while typing never steal input focus.
   useEffect(() => {
     if (!open) return undefined;
     haptics.tap();
     const previous = document.activeElement;
-    requestAnimationFrame(() => panelRef.current?.focus());
+    requestAnimationFrame(() => {
+      if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+        panelRef.current.focus();
+      }
+    });
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current?.();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       if (previous instanceof HTMLElement) previous.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   const handleClose = () => {
     haptics.tap();
-    onClose();
+    onCloseRef.current?.();
   };
 
   return (

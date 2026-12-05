@@ -20,6 +20,7 @@ import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
+import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import haptics from '../utils/haptics';
@@ -70,6 +71,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const [transcript, setTranscript] = useState([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
+  const [completedSummary, setCompletedSummary] = useState(null);
 
   const mediaRecorderRef = useRef(null);
   const micStreamRef = useRef(null);
@@ -318,11 +320,20 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         const closing = res.closingMessage || 'Terima kasih, sesi wawancara telah selesai.';
         setTranscript((prev) => [...prev, { sender: 'ai', text: closing, stage: 'CLOSING' }]);
         speakCurrent(closing, session.language);
-        addToast('Wawancara selesai. Membuka laporan penilaian Anda.', 'success');
-        setTimeout(() => {
-          stopSpeaking();
-          onInterviewFinished(session.interviewId);
-        }, 1800);
+        if (res.report) {
+          setCompletedSummary({
+            interviewId: session.interviewId,
+            report: res.report,
+            targetPosition: session.targetPosition,
+          });
+          addToast('Wawancara selesai. Ringkasan skor Anda siap ditinjau.', 'success');
+        } else {
+          addToast('Wawancara selesai. Membuka laporan penilaian Anda.', 'success');
+          setTimeout(() => {
+            stopSpeaking();
+            onInterviewFinished(session.interviewId);
+          }, 1800);
+        }
         return;
       }
 
@@ -364,6 +375,74 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     }
   };
 
+  if (completedSummary) {
+    const rep = completedSummary.report;
+    const dims = rep.dimensions || {};
+    return (
+      <div className="space-y-6">
+        <section className="surface-card p-5 sm:p-7 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center p-5 rounded-3xl bg-[var(--md-surface-container)]">
+              <ScoreGauge
+                score={rep.score || 0}
+                size="md"
+                label={rep.verdict || undefined}
+                caption="Skor wawancara"
+                showDescription
+              />
+            </div>
+
+            <div className="md:col-span-7 lg:col-span-8 space-y-3">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+                Sesi Wawancara Selesai
+              </span>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold m-0">
+                {completedSummary.targetPosition}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
+                {rep.overallSummary}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 text-center">
+                {[
+                  ['Teknis', dims.technical_accuracy ?? 0],
+                  ['Konsep', dims.conceptual_understanding ?? 0],
+                  ['Relevansi', dims.answer_relevance ?? 0],
+                  ['Solusi', dims.problem_solving ?? 0],
+                  ['Komunikasi', dims.communication ?? 0],
+                ].map(([lbl, val]) => (
+                  <div key={lbl} className="p-3 rounded-2xl bg-[var(--md-surface-container)]">
+                    <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
+                      {val}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
+                      {lbl}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.confirm();
+                    stopSpeaking();
+                    onInterviewFinished(completedSummary.interviewId);
+                  }}
+                  className="btn-primary"
+                >
+                  <span>Buka Transkrip &amp; Evaluasi Lengkap</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <InterviewScoreGuide score={rep.score || 0} />
+        </section>
+      </div>
+    );
+  }
+
   if (session) {
     const avatarStatus =
       isSubmitting || isTranscribing
@@ -381,7 +460,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] text-[var(--text-on-dark)] p-4 sm:p-6 space-y-5 border border-[var(--card-border)]">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[var(--primitive-pine-200)]">
+            <div className="text-xs font-medium text-[var(--primitive-sapphire-200)]">
               {session.companyName} / {STAGE_LABELS[session.stage]?.en || stageName}
             </div>
             <h1 className="font-display text-xl font-semibold text-[var(--text-on-dark)] m-0 truncate">
@@ -393,7 +472,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             <span className="font-mono-num px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
               Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
-            <span className="font-mono-num inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-pine-200)]">
+            <span className="font-mono-num inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-sapphire-200)]">
               <Clock size={13} aria-hidden="true" />
               <span>
                 {mins}:{secs}
@@ -502,7 +581,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder="Hasil transkripsi suara akan tampil di sini, atau ketik jawaban Anda..."
-                  className="flex-1 rounded-2xl bg-[var(--bg-rail)] border border-white/25 text-[var(--text-on-dark)] placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3.5 focus-visible:outline-2 focus-visible:outline-[var(--primitive-pine-200)]"
+                  className="flex-1 rounded-2xl bg-[var(--bg-rail)] border border-white/25 text-[var(--text-on-dark)] placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3.5 focus-visible:outline-2 focus-visible:outline-[var(--primitive-sapphire-200)]"
                   disabled={isSubmitting}
                 />
                 <button
@@ -1007,7 +1086,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
           </div>
         </div>
 
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 space-y-5">
           <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] p-4 border border-[var(--card-border)]">
             <div className="h-[360px] sm:h-[400px] relative rounded-2xl overflow-hidden">
               <InterviewerAvatar3D status="idle" />
@@ -1020,6 +1099,8 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               </div>
             </div>
           </div>
+
+          <InterviewScoreGuide />
         </div>
       </div>
     </div>

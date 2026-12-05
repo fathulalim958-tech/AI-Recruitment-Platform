@@ -106,7 +106,14 @@ export default function CompanyReportsPage() {
           <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
             Rata-rata Skor Wawancara
           </div>
-          <ScoreGauge score={report.summary.average_score || 0} size="sm" caption="dari 100" />
+          <ScoreGauge
+            score={report.summary.average_score || 0}
+            size="sm"
+            caption="dari 100"
+            perspective="hr"
+            showDescription
+            emptyText="Belum ada wawancara selesai pada periode ini."
+          />
         </div>
 
         <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">

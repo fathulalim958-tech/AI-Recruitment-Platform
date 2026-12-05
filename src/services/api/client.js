@@ -110,6 +110,7 @@ export const api = {
   getCompanyComparison: (jobId) =>
     request(`/company/comparison${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`),
   getCompanyReports: () => request('/company/reports'),
+  getCompanyRecruitmentReports: () => request('/company/reports'),
   getCompanySettings: () => request('/company/settings'),
   updateCompanySettings: (data) => request('/company/settings', { method: 'PUT', body: JSON.stringify(data) }),
 };

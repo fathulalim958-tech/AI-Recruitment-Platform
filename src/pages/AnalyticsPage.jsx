@@ -3,7 +3,7 @@ import { BarChart3, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
-import ScoreGauge from '../components/common/ScoreGauge';
+import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
@@ -105,7 +105,12 @@ export default function AnalyticsPage({ onStartInterview }) {
           <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
             Skor Rata-rata Keseluruhan
           </div>
-          <ScoreGauge score={avgs.overall || 0} size="md" caption={`${data.totalCompleted} sesi selesai`} />
+          <ScoreGauge
+            score={avgs.overall || 0}
+            size="md"
+            caption={`${data.totalCompleted} sesi selesai`}
+            showDescription
+          />
         </section>
 
         <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-4">
@@ -171,6 +176,8 @@ export default function AnalyticsPage({ onStartInterview }) {
           </svg>
         </section>
       </div>
+
+      <InterviewScoreGuide score={avgs.overall || 0} />
 
       <section className="surface-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">

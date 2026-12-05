@@ -14,7 +14,7 @@ import { useApp } from '../contexts/AppContext';
 import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
-import ScoreGauge from '../components/common/ScoreGauge';
+import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
@@ -176,50 +176,55 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
           )}
         </div>
 
-        <section className="surface-card p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center p-5 rounded-3xl bg-[var(--md-surface-container)]">
-            <ScoreGauge
-              score={assessment?.overall_score || 0}
-              size="md"
-              label={assessment?.verdict || undefined}
-              caption="Skor akhir"
-            />
+        <section className="surface-card p-5 sm:p-7 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center p-5 rounded-3xl bg-[var(--md-surface-container)]">
+              <ScoreGauge
+                score={assessment?.overall_score || 0}
+                size="md"
+                label={assessment?.verdict || undefined}
+                caption="Skor akhir"
+                showDescription
+              />
+            </div>
+
+            <div className="md:col-span-7 lg:col-span-8 space-y-3">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+                {interview.company_name}
+              </span>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold m-0">
+                {interview.target_position}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
+                {assessment?.overall_summary || 'Sesi wawancara telah tersimpan.'}
+              </p>
+              {assessment && (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 text-center">
+                  {[
+                    ['Teknis', assessment.technical_score],
+                    ['Konsep', assessment.conceptual_score],
+                    ['Relevansi', assessment.relevance_score],
+                    ['Problem Solving', assessment.problem_solving_score],
+                    ['Komunikasi', assessment.communication_score],
+                  ].map(([lbl, val]) => (
+                    <div
+                      key={lbl}
+                      className="p-3 rounded-2xl bg-[var(--md-surface-container)]"
+                    >
+                      <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
+                        {val}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
+                        {lbl}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="md:col-span-7 lg:col-span-8 space-y-3">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
-              {interview.company_name}
-            </span>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold m-0">
-              {interview.target_position}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
-              {assessment?.overall_summary || 'Sesi wawancara telah tersimpan.'}
-            </p>
-            {assessment && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 text-center">
-                {[
-                  ['Teknis', assessment.technical_score],
-                  ['Konsep', assessment.conceptual_score],
-                  ['Relevansi', assessment.relevance_score],
-                  ['Problem Solving', assessment.problem_solving_score],
-                  ['Komunikasi', assessment.communication_score],
-                ].map(([lbl, val]) => (
-                  <div
-                    key={lbl}
-                    className="p-3 rounded-2xl bg-[var(--md-surface-container)]"
-                  >
-                    <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
-                      {val}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
-                      {lbl}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {assessment && <InterviewScoreGuide score={assessment.overall_score || 0} />}
         </section>
 
         {assessment && (
@@ -352,13 +357,13 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               </label>
               <Search
                 size={17}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <input
                 id="history-search"
-                type="text"
-                className="input-field pl-11"
+                type="search"
+                className="input-field input-field-with-icon pl-11"
                 placeholder="Cari posisi atau perusahaan..."
                 value={search}
                 onChange={(e) => {

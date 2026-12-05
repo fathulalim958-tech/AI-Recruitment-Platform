@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import haptics from '../../utils/haptics';
 
@@ -12,16 +12,22 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  const onCancelRef = useRef(onCancel);
+
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
+
   useEffect(() => {
     if (!open) return undefined;
     if (variant === 'danger') haptics.warning();
     else haptics.tap();
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onCancel();
+      if (event.key === 'Escape') onCancelRef.current?.();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onCancel, variant]);
+  }, [open, variant]);
 
   if (!open) return null;
 
