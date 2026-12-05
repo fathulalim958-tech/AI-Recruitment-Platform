@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
+import { useBreadcrumbTitle } from '../../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
 import CustomSelect from '../../components/common/CustomSelect';
 import ScoreGauge from '../../components/common/ScoreGauge';
@@ -48,6 +49,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [activeTab, setActiveTab] = useState('assessment');
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewForm, setReviewForm] = useState({ status: 'HR Review', hrNotes: '', hrOverrideScore: '' });
+
+  useBreadcrumbTitle(
+    selectedAppId && detail?.application?.full_name ? detail.application.full_name : ''
+  );
 
   const loadList = () => {
     setLoading(true);

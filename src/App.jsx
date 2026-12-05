@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './contexts/AppContext';
+import { BreadcrumbProvider } from './contexts/BreadcrumbContext';
 import AppLayout from './layouts/AppLayout';
 import ToastContainer from './components/common/ToastContainer';
 
@@ -102,8 +103,20 @@ function MainRouter() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
+    const companySubBreadcrumb =
+      route === 'company-applicants' && selectedApplicantId
+        ? {
+            fallbackLabel: 'Detail Pelamar',
+            onBackToParent: () => setSelectedApplicantId(null),
+          }
+        : null;
+
     return (
-      <AppLayout activeRoute={route} onNavigate={handleNavigate}>
+      <AppLayout
+        activeRoute={route}
+        onNavigate={handleNavigate}
+        subBreadcrumb={companySubBreadcrumb}
+      >
         {route === 'company-dashboard' && (
           <CompanyDashboardPage onNavigate={handleNavigate} onOpenApplicant={openApplicantDetail} />
         )}
@@ -131,8 +144,25 @@ function MainRouter() {
     );
   }
 
+  const userSubBreadcrumb =
+    route === 'history' && selectedHistoryId
+      ? {
+          fallbackLabel: 'Detail Evaluasi',
+          onBackToParent: () => setSelectedHistoryId(null),
+        }
+      : route === 'interview' && preselectedJob
+        ? {
+            fallbackLabel: preselectedJob.title,
+            onBackToParent: () => setPreselectedJob(null),
+          }
+        : null;
+
   return (
-    <AppLayout activeRoute={route} onNavigate={handleNavigate}>
+    <AppLayout
+      activeRoute={route}
+      onNavigate={handleNavigate}
+      subBreadcrumb={userSubBreadcrumb}
+    >
       {route === 'dashboard' && (
         <DashboardPage
           onNavigate={handleNavigate}
@@ -178,7 +208,9 @@ function MainRouter() {
 export default function App() {
   return (
     <AppProvider>
-      <MainRouter />
+      <BreadcrumbProvider>
+        <MainRouter />
+      </BreadcrumbProvider>
     </AppProvider>
   );
 }

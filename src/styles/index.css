@@ -653,7 +653,7 @@ textarea.input-field {
 
 @media (min-width: 600px) {
   .pb-bottom-nav {
-    padding-bottom: 0;
+    padding-bottom: 2rem;
   }
 }
 

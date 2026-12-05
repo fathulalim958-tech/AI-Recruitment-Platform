@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Edit3, Trash2, Search, Power } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
+import { useBreadcrumbTitle } from '../../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
 import CustomSelect from '../../components/common/CustomSelect';
 import EmptyState from '../../components/common/EmptyState';
@@ -64,6 +65,10 @@ export default function CompanyJobsPage() {
   const [form, setForm] = useState(EMPTY_JOB);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
+
+  useBreadcrumbTitle(
+    modalOpen ? (editingJobId && form.title ? `Edit: ${form.title}` : 'Lowongan Baru') : ''
+  );
 
   const loadJobs = () => {
     setLoading(true);

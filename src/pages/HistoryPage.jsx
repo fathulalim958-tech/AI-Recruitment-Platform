@@ -11,6 +11,7 @@ import {
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
+import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge from '../components/common/ScoreGauge';
@@ -34,6 +35,12 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+
+  useBreadcrumbTitle(
+    selectedDetailId && detail?.interview?.target_position
+      ? detail.interview.target_position
+      : ''
+  );
 
   useEffect(() => {
     api

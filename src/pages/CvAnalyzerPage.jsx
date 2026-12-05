@@ -15,6 +15,7 @@ import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
 import { JOB_POSITION_GROUPS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
+import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { PageHeader } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge from '../components/common/ScoreGauge';
@@ -35,6 +36,8 @@ export default function CvAnalyzerPage() {
   const [editingFacts, setEditingFacts] = useState(false);
   const [factsDraft, setFactsDraft] = useState(null);
   const [deleteDocId, setDeleteDocId] = useState(null);
+
+  useBreadcrumbTitle(current?.target_position ? `Hasil: ${current.target_position}` : '');
 
   const positionOptions = useMemo(
     () =>

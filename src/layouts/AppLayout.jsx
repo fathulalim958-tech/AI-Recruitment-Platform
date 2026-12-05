@@ -23,7 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { useCurrentBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
+import Breadcrumb from '../components/common/Breadcrumb';
 import ThemeToggle from '../components/common/ThemeToggle';
 import haptics from '../utils/haptics';
 
@@ -90,8 +92,9 @@ function getInitialRailCollapsed() {
   }
 }
 
-export default function AppLayout({ activeRoute, onNavigate, children }) {
+export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = null, children }) {
   const { user, candidateProfile, companyProfile, notifications, markNotificationsRead, logout } = useApp();
+  const dynamicDetailTitle = useCurrentBreadcrumbTitle();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
   const [railTip, setRailTip] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -178,7 +181,42 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
     logout();
   };
 
-  const activeLabel = flatItems.find((n) => n.id === activeRoute)?.label || 'AI Recruitment';
+  const activeSection = navGroups.find((g) => g.items.some((i) => i.id === activeRoute));
+  const activeItem = flatItems.find((n) => n.id === activeRoute);
+  const activeLabel = activeItem?.label || 'AI Recruitment';
+
+  const dashboardRouteId = isCompany ? 'company-dashboard' : 'dashboard';
+  const isDashboardRoot = activeRoute === dashboardRouteId;
+  const resolvedDetailLabel = dynamicDetailTitle || subBreadcrumb?.fallbackLabel || '';
+  const hasDetailSegment = Boolean(resolvedDetailLabel);
+
+  const breadcrumbItems = [
+    {
+      id: 'portal-root',
+      label: isCompany ? 'Portal Perusahaan' : 'Portal Kandidat',
+      onClick: isDashboardRoot && !hasDetailSegment ? undefined : () => handleSelect(dashboardRouteId),
+    },
+  ];
+
+  if (!isDashboardRoot && activeSection?.group) {
+    breadcrumbItems.push({
+      id: `group-${activeSection.group}`,
+      label: activeSection.group,
+    });
+  }
+
+  breadcrumbItems.push({
+    id: `route-${activeRoute}`,
+    label: activeLabel,
+    onClick: hasDetailSegment && subBreadcrumb?.onBackToParent ? subBreadcrumb.onBackToParent : undefined,
+  });
+
+  if (hasDetailSegment) {
+    breadcrumbItems.push({
+      id: 'route-detail',
+      label: resolvedDetailLabel,
+    });
+  }
 
   const renderRailIcons = () => (
     <>
@@ -453,9 +491,13 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
           </div>
         </header>
 
+        <div className="max-w-[1440px] w-full mx-auto min-w-0 overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3.5">
+          <Breadcrumb items={breadcrumbItems} />
+        </div>
+
         <main
           id="main-content"
-          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip p-4 sm:p-6 lg:p-8 pb-bottom-nav"
+          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3 pb-6 sm:pb-8 pb-bottom-nav"
         >
           {children}
         </main>
