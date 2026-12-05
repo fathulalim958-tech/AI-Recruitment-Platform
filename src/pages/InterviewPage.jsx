@@ -517,8 +517,8 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   key={idx}
                   className={`p-3.5 rounded-xl text-xs leading-relaxed ${
                     t.sender === 'ai'
-                      ? 'bg-[var(--bg-rail)] text-white border border-white/10 mr-4'
-                      : 'bg-[var(--color-primary)] text-white ml-4'
+                      ? 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-white/10 mr-4'
+                      : 'bg-[var(--color-primary)] text-[var(--text-on-primary)] ml-4'
                   }`}
                 >
                   <div className="font-semibold text-[11px] text-[var(--text-on-dark-muted)] mb-1">
@@ -593,7 +593,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   Memuat daftar perusahaan dan lowongan aktif...
                 </p>
               ) : companies.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--primitive-amber-200)] space-y-3">
+                <div className="p-4 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] space-y-3">
                   <div className="text-sm font-semibold text-[var(--color-warning)]">
                     Belum ada lowongan aktif dari perusahaan terdaftar.
                   </div>

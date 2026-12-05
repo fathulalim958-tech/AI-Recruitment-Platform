@@ -8,8 +8,8 @@ export function BrandLogo({ dark = false }) {
         aria-hidden="true"
         className={`w-8 h-8 rounded-lg flex items-center justify-center font-display font-bold text-sm tracking-tight border ${
           dark
-            ? 'bg-[var(--color-primary)] text-white border-white/15'
-            : 'bg-[var(--bg-rail)] text-white border-[var(--bg-rail)]'
+            ? 'bg-[var(--color-primary)] text-[var(--text-on-primary)] border-white/15'
+            : 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border-[var(--border-subtle)]'
         }`}
       >
         AR
@@ -93,14 +93,14 @@ export function StatusBadge({ status }) {
     if (s === 'shortlisted') label = 'Shortlist';
     if (s === 'interview completed') label = 'Wawancara Selesai';
   } else if (['in_progress', 'interview pending', 'cv screening', 'hr review', 'applied'].includes(s)) {
-    cls = 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--primitive-amber-200)]';
+    cls = 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--color-warning-border)]';
     if (s === 'in_progress') label = 'Berlangsung';
     if (s === 'applied') label = 'Melamar';
     if (s === 'cv screening') label = 'Seleksi CV';
     if (s === 'interview pending') label = 'Menunggu Wawancara';
     if (s === 'hr review') label = 'Tinjauan HR';
   } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned'].includes(s)) {
-    cls = 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--primitive-crimson-200)]';
+    cls = 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)]';
     if (s === 'inactive') label = 'Nonaktif';
     if (s === 'rejected') label = 'Ditolak';
     if (s === 'abandoned') label = 'Dibatalkan';
@@ -145,7 +145,7 @@ export function Modal({ open, title, onClose, children, maxWidth = 'max-w-2xl' }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111c1a]/55 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] p-4 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

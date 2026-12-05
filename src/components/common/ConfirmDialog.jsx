@@ -24,7 +24,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111c1a]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-backdrop)] p-4"
       onClick={onCancel}
       role="alertdialog"
       aria-modal="true"

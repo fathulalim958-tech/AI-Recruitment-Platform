@@ -64,7 +64,7 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
   if (errorMsg && !data) {
     return (
-      <div className="surface-card p-6 border-[var(--primitive-crimson-200)] flex items-start gap-3">
+      <div className="surface-card p-6 border-[var(--color-danger-border)] flex items-start gap-3">
         <AlertCircle size={19} className="text-[var(--color-danger)] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-1">
           <h2 className="text-base font-semibold m-0">Gagal memuat ringkasan dashboard</h2>

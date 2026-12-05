@@ -476,7 +476,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                   aria-current={page === idx + 1 ? 'page' : undefined}
                   className={`min-w-[44px] min-h-[44px] rounded-lg font-mono-num text-xs font-semibold border transition-colors ${
                     page === idx + 1
-                      ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
+                      ? 'bg-[var(--color-primary)] text-[var(--text-on-primary)] border-[var(--color-primary)]'
                       : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >

@@ -22,7 +22,7 @@ export default function ToastContainer() {
           toast.type === 'success'
             ? 'border-[var(--color-primary-border)] text-[var(--color-primary)]'
             : toast.type === 'error'
-              ? 'border-[var(--primitive-crimson-200)] text-[var(--color-danger)]'
+              ? 'border-[var(--color-danger-border)] text-[var(--color-danger)]'
               : 'border-[var(--border-subtle)] text-[var(--text-secondary)]';
 
         return (

@@ -92,8 +92,8 @@ export default function RecommendationsPage({ onStartInterview }) {
                     <span
                       className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${
                         mat.priority === 'HIGH'
-                          ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--primitive-crimson-200)]'
-                          : 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--primitive-amber-200)]'
+                          ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--color-danger-border)]'
+                          : 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]'
                       }`}
                     >
                       Prioritas {mat.priority}

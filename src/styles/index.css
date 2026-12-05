@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
+  color-scheme: light;
   /* Layer 1: Primitive tokens */
   --primitive-paper-50: #ffffff;
   --primitive-paper-100: #f7f6f2;
@@ -38,9 +40,14 @@
   --bg-page: var(--primitive-paper-100);
   --bg-surface: var(--primitive-paper-50);
   --bg-subtle: var(--primitive-paper-200);
+  --bg-input: var(--primitive-paper-50);
   --bg-rail: var(--primitive-ink-900);
   --bg-rail-hover: var(--primitive-ink-800);
   --bg-rail-active: var(--primitive-ink-700);
+  --bg-backdrop: rgba(17, 28, 26, 0.55);
+  --bg-avatar-overlay: rgba(17, 28, 26, 0.9);
+  --bg-avatar-scrim-top: rgba(17, 28, 26, 0.58);
+  --bg-avatar-scrim-bottom: rgba(17, 28, 26, 0.88);
 
   --border-subtle: var(--primitive-paper-300);
   --border-strong: var(--primitive-stone-500);
@@ -50,6 +57,9 @@
   --text-muted: var(--primitive-stone-600);
   --text-on-dark: var(--primitive-paper-50);
   --text-on-dark-muted: var(--primitive-ink-200);
+  --text-on-primary: var(--primitive-paper-50);
+  --text-on-accent: var(--primitive-paper-50);
+  --text-on-danger: var(--primitive-paper-50);
 
   --color-primary: var(--primitive-pine-600);
   --color-primary-hover: var(--primitive-pine-700);
@@ -66,9 +76,11 @@
   --color-success-soft: var(--primitive-pine-50);
   --color-warning: var(--primitive-amber-800);
   --color-warning-soft: var(--primitive-amber-50);
+  --color-warning-border: var(--primitive-amber-200);
   --color-danger: var(--primitive-crimson-600);
   --color-danger-hover: var(--primitive-crimson-700);
   --color-danger-soft: var(--primitive-crimson-50);
+  --color-danger-border: var(--primitive-crimson-200);
 
   /* Backward-compatible semantic aliases */
   --accent-primary: var(--color-primary);
@@ -91,6 +103,59 @@
 
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--color-primary);
   --focus-ring-dark: 0 0 0 2px var(--bg-rail), 0 0 0 4px var(--primitive-pine-200);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-page: #0d1514;
+  --bg-surface: #14201e;
+  --bg-subtle: #1b2a27;
+  --bg-input: #1b2a27;
+  --bg-rail: #09100f;
+  --bg-rail-hover: #14201e;
+  --bg-rail-active: #1b2a27;
+  --bg-backdrop: rgba(5, 10, 9, 0.74);
+  --bg-avatar-overlay: rgba(9, 16, 15, 0.92);
+  --bg-avatar-scrim-top: rgba(9, 16, 15, 0.66);
+  --bg-avatar-scrim-bottom: rgba(9, 16, 15, 0.92);
+
+  --border-subtle: #263935;
+  --border-strong: #5e756f;
+
+  --text-primary: #f2f1ec;
+  --text-secondary: #b8c5c1;
+  --text-muted: #8a9b96;
+  --text-on-dark: #f2f1ec;
+  --text-on-dark-muted: #b8c5c1;
+  --text-on-primary: #081210;
+  --text-on-accent: #081210;
+  --text-on-danger: #081210;
+
+  --color-primary: #249b82;
+  --color-primary-hover: #2db094;
+  --color-primary-active: #208e77;
+  --color-primary-soft: #0e221e;
+  --color-primary-border: #1f4a41;
+
+  --color-accent: #e0653b;
+  --color-accent-hover: #ea774f;
+  --color-accent-soft: #261611;
+  --color-accent-border: #5c2e1e;
+
+  --color-success: #249b82;
+  --color-success-soft: #0e221e;
+  --color-warning: #f4c467;
+  --color-warning-soft: #2a2212;
+  --color-warning-border: #5c471d;
+  --color-danger: #fb7185;
+  --color-danger-hover: #f43f5e;
+  --color-danger-soft: #2c151b;
+  --color-danger-border: #6b2335;
+
+  --card-shadow-elevated: 0 12px 28px rgba(0, 0, 0, 0.42);
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--color-primary);
+  --focus-ring-dark: 0 0 0 2px var(--bg-rail), 0 0 0 4px var(--color-primary);
 }
 
 @layer base {
@@ -191,7 +256,7 @@
 .input-field {
   width: 100%;
   min-height: 44px;
-  background-color: var(--bg-surface);
+  background-color: var(--bg-input);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
   border-radius: var(--radius-md);
@@ -248,7 +313,7 @@ textarea.input-field {
 
 .btn-primary {
   background-color: var(--color-primary);
-  color: var(--text-on-dark);
+  color: var(--text-on-primary);
   border: 1px solid var(--color-primary);
 }
 
@@ -264,7 +329,7 @@ textarea.input-field {
 
 .btn-accent {
   background-color: var(--color-accent);
-  color: var(--text-on-dark);
+  color: var(--text-on-accent);
   border: 1px solid var(--color-accent);
 }
 
@@ -295,7 +360,7 @@ textarea.input-field {
 
 .btn-danger {
   background-color: var(--color-danger);
-  color: var(--text-on-dark);
+  color: var(--text-on-danger);
   border: 1px solid var(--color-danger);
 }
 

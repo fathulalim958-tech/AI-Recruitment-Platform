@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
+import ThemeToggle from '../components/common/ThemeToggle';
 
 export default function AuthPage({
   initialMode = 'login',
@@ -65,7 +66,10 @@ export default function AuthPage({
             <ArrowLeft size={16} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
           </button>
-          <BrandLogo />
+          <div className="flex items-center gap-3">
+            <BrandLogo />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 surface-card overflow-hidden">
@@ -143,7 +147,7 @@ export default function AuthPage({
             {errorMsg && (
               <div
                 role="alert"
-                className="p-3.5 rounded-lg bg-[var(--color-danger-soft)] border border-[var(--primitive-crimson-200)] text-[var(--color-danger)] text-sm flex items-start gap-2.5"
+                className="p-3.5 rounded-lg bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] text-[var(--color-danger)] text-sm flex items-start gap-2.5"
               >
                 <AlertCircle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{errorMsg}</span>

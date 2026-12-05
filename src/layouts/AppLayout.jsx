@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
+import ThemeToggle from '../components/common/ThemeToggle';
 
 const USER_NAV_GROUPS = [
   {
@@ -116,7 +117,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#111c1a]/55 lg:hidden"
+          className="fixed inset-0 z-40 bg-[var(--bg-backdrop)] lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -124,7 +125,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
       <aside
         aria-label="Navigasi utama"
-        className={`fixed lg:sticky top-0 left-0 z-50 h-dvh w-68 shrink-0 flex flex-col bg-[var(--bg-rail)] text-white transition-transform duration-200 ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-dvh w-68 shrink-0 flex flex-col bg-[var(--bg-rail)] text-[var(--text-on-dark)] dark:border-r dark:border-[var(--border-subtle)] transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -178,11 +179,12 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-white/10 shrink-0">
+        <div className="p-3 border-t border-white/10 shrink-0 space-y-1">
+          <ThemeToggle variant="rail" />
           <button
             type="button"
             onClick={logout}
-            className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium bg-transparent border-0 text-[var(--text-on-dark-muted)] hover:bg-[var(--color-danger)]/20 hover:text-white text-left transition-colors"
+            className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium bg-transparent border-0 text-[var(--text-on-dark-muted)] hover:bg-[var(--color-danger)]/20 hover:text-[var(--text-on-dark)] text-left transition-colors"
           >
             <LogOut size={17} aria-hidden="true" />
             <span>Keluar</span>
@@ -209,6 +211,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 relative shrink-0">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => {

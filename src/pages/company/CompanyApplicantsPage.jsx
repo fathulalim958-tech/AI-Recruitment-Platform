@@ -250,7 +250,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                           ))}
                         </ul>
                       </div>
-                      <div className="p-4 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--primitive-crimson-200)] space-y-2">
+                      <div className="p-4 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] space-y-2">
                         <div className="text-xs font-semibold text-[var(--color-danger)]">
                           Area Peningkatan
                         </div>

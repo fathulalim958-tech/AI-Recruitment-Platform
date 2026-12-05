@@ -17,10 +17,10 @@ class RootErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-slate-950 text-slate-100">
-          <div className="max-w-lg w-full p-6 rounded-2xl border border-rose-500/40 bg-slate-900 space-y-3">
-            <h2 className="text-lg font-bold text-rose-400 m-0">Terjadi Kesalahan Aplikasi</h2>
-            <p className="text-sm text-slate-300 m-0">
+        <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-page)] text-[var(--text-primary)]">
+          <div className="max-w-lg w-full p-6 rounded-2xl border border-[var(--color-danger-border)] bg-[var(--bg-surface)] space-y-3">
+            <h2 className="text-lg font-bold text-[var(--color-danger)] m-0">Terjadi Kesalahan Aplikasi</h2>
+            <p className="text-sm text-[var(--text-secondary)] m-0">
               {this.state.error?.message || 'Terjadi kesalahan yang tidak terduga saat memuat tampilan.'}
             </p>
             <button

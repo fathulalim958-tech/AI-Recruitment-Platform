@@ -9,6 +9,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { BrandLogo } from '../components/common/UIPrimitives';
+import ThemeToggle from '../components/common/ThemeToggle';
 
 const WORKFLOW_STEPS = [
   {
@@ -98,6 +99,7 @@ export default function LandingPage({ onOpenAuth }) {
           </nav>
 
           <div className="hidden sm:flex items-center gap-2.5">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => onOpenAuth('login', 'user')}
@@ -114,16 +116,19 @@ export default function LandingPage({ onOpenAuth }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-            className="md:hidden inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm font-medium"
-          >
-            {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-            <span>Menu</span>
-          </button>
+          <div className="flex md:hidden items-center gap-2">
+            <ThemeToggle className="sm:hidden" />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+              className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm font-medium"
+            >
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              <span>Menu</span>
+            </button>
+          </div>
         </div>
 
         {mobileMenuOpen && (

@@ -130,10 +130,10 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
 
   return (
     <div
-      className="relative w-full h-full min-h-[280px] rounded-xl overflow-hidden border border-white/15"
+      className="relative w-full h-full min-h-[280px] rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-rail)]"
       style={{
         backgroundImage:
-          'linear-gradient(180deg, rgba(17,28,26,0.58), rgba(17,28,26,0.88)), url(/office-background.jpg)',
+          'linear-gradient(180deg, var(--bg-avatar-scrim-top), var(--bg-avatar-scrim-bottom)), url(/office-background.jpg)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
@@ -172,13 +172,13 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
         </Canvas>
       </AvatarErrorBoundary>
 
-      <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#111c1a]/90 text-white text-xs font-medium border border-white/15">
+      <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 rounded-md bg-[var(--bg-avatar-overlay)] text-[var(--text-on-dark)] text-xs font-medium border border-white/15">
         <span className={`w-2 h-2 rounded-full ${statusColor}`} aria-hidden="true" />
         <span>{statusLabel}</span>
       </div>
 
       <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between pointer-events-none">
-        <div className="px-3 py-2 rounded-lg bg-[#111c1a]/90 text-white border border-white/15">
+        <div className="px-3 py-2 rounded-lg bg-[var(--bg-avatar-overlay)] text-[var(--text-on-dark)] border border-white/15">
           <div className="text-xs font-semibold leading-tight">Pewawancara Virtual</div>
           <div className="text-[11px] text-[var(--text-on-dark-muted)]">
             Avatar 3D simulasi wawancara

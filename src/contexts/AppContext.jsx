@@ -2,8 +2,26 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { api, getAuthToken, setAuthToken } from '../services/api/client';
 
 const AppContext = createContext(null);
+const THEME_STORAGE_KEY = 'ai-recruitment-theme';
+
+function getStoredTheme() {
+  try {
+    const value = localStorage.getItem(THEME_STORAGE_KEY);
+    if (value === 'light' || value === 'dark' || value === 'system') return value;
+  } catch {
+    // Fallback when storage is unavailable
+  }
+  return 'system';
+}
+
+function getSystemPrefersDark() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 export function AppProvider({ children }) {
+  const [theme, setThemeState] = useState(getStoredTheme);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(getSystemPrefersDark);
   const [user, setUser] = useState(null);
   const [candidateProfile, setCandidateProfile] = useState(null);
   const [companyProfile, setCompanyProfile] = useState(null);
@@ -11,6 +29,38 @@ export function AppProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [health, setHealth] = useState({ status: 'loading', aiConfigured: false });
   const [toasts, setToasts] = useState([]);
+
+  const resolvedTheme = theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : theme;
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event) => setSystemPrefersDark(event.matches);
+    if (media.addEventListener) {
+      media.addEventListener('change', handleChange);
+      return () => media.removeEventListener('change', handleChange);
+    }
+    media.addListener(handleChange);
+    return () => media.removeListener(handleChange);
+  }, []);
+
+  const setTheme = useCallback((nextTheme) => {
+    const valid = nextTheme === 'light' || nextTheme === 'dark' || nextTheme === 'system' ? nextTheme : 'system';
+    setThemeState(valid);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, valid);
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
 
   const addToast = useCallback((message, type = 'info') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -95,6 +145,10 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
+        theme,
+        resolvedTheme,
+        setTheme,
+        toggleTheme,
         user,
         candidateProfile,
         setCandidateProfile,

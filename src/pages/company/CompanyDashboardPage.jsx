@@ -41,8 +41,8 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
   const funnel = data?.funnel || [];
 
   const funnelStyles = [
-    'bg-[var(--bg-rail)] text-white',
-    'bg-[var(--color-primary)] text-white',
+    'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-[var(--border-subtle)]',
+    'bg-[var(--color-primary)] text-[var(--text-on-primary)]',
     'bg-[var(--color-primary-soft)] text-[var(--color-primary)] border border-[var(--color-primary-border)]',
     'bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]',
   ];

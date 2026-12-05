@@ -105,7 +105,7 @@ export default function AnalyticsPage({ onStartInterview }) {
               Perkembangan skor per sesi wawancara
             </h2>
             {activePoint && (
-              <span className="font-mono-num px-3 py-1 rounded-md bg-[var(--bg-rail)] text-white text-xs font-medium">
+              <span className="font-mono-num px-3 py-1 rounded-md bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-[var(--border-subtle)] text-xs font-medium">
                 {activePoint.score}/100 ({activePoint.position})
               </span>
             )}
@@ -119,23 +119,23 @@ export default function AnalyticsPage({ onStartInterview }) {
           >
             <defs>
               <linearGradient id="perfArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0f5c4d" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#0f5c4d" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.0" />
               </linearGradient>
             </defs>
             {[0, 25, 50, 75, 100].map((lvl) => {
               const y = padT + plotH - (lvl / 100) * plotH;
               return (
                 <g key={lvl}>
-                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#e2ddd5" strokeDasharray="3 3" />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#576864">
+                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="var(--text-muted)">
                     {lvl}
                   </text>
                 </g>
               );
             })}
             {areaPath && <path d={areaPath} fill="url(#perfArea)" />}
-            {pts.length > 1 && <path d={linePath} fill="none" stroke="#0f5c4d" strokeWidth="2.5" />}
+            {pts.length > 1 && <path d={linePath} fill="none" stroke="var(--color-primary)" strokeWidth="2.5" />}
             {pts.map((p, idx) => (
               <g
                 key={p.id}
@@ -147,11 +147,11 @@ export default function AnalyticsPage({ onStartInterview }) {
                   cx={p.x}
                   cy={p.y}
                   r={activePoint?.id === p.id ? '6' : '4.5'}
-                  fill={activePoint?.id === p.id ? '#b54119' : '#0f5c4d'}
-                  stroke="#ffffff"
+                  fill={activePoint?.id === p.id ? 'var(--color-accent)' : 'var(--color-primary)'}
+                  stroke="var(--bg-surface)"
                   strokeWidth="2"
                 />
-                <text x={p.x} y={H - 8} textAnchor="middle" fontSize="10" fill="#576864">
+                <text x={p.x} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--text-muted)">
                   {p.label}
                 </text>
               </g>
@@ -210,7 +210,7 @@ export default function AnalyticsPage({ onStartInterview }) {
             {(data.weaknesses || []).map((w, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[var(--color-warning-soft)] border border-[var(--primitive-amber-200)] text-sm text-[var(--text-primary)]"
+                className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-sm text-[var(--text-primary)]"
               >
                 <AlertCircle
                   size={17}
