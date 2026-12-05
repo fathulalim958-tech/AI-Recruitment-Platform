@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { DEFAULT_RUBRIC } from '../validators/schemas.js';
 import { recordAuditLog, createNotification } from '../middleware/auth.js';
+import { enrichScheduleWithCalendar } from './collaborationController.js';
+import { sendApplicationStatusEmail } from '../services/email/emailService.js';
 
 const jobRubricWeightsSchema = z
   .object({
@@ -77,6 +79,9 @@ const reviewApplicantSchema = z.object({
   ]),
   hrNotes: z.string().trim().max(2000).optional().default(''),
   hrOverrideScore: z.number().int().min(0).max(100).optional().nullable(),
+  actorName: z.string().trim().max(160).optional(),
+  publicCandidateMessage: z.string().trim().max(1000).optional().default(''),
+  sendEmail: z.boolean().optional().default(true),
 });
 
 const companySettingsSchema = z.object({
@@ -505,21 +510,52 @@ export async function getCompanyApplicantDetail(req, res, next) {
     }
     const app = appRes.rows[0];
 
-    const [cvRes, intRes, eventsRes] = await Promise.all([
-      query(
-        `SELECT * FROM cv_analyses
-         WHERE application_id = $1 OR candidate_id = $2
-         ORDER BY analyzed_at DESC LIMIT 1`,
-        [applicationId, app.candidate_id]
-      ),
-      query(
-        `SELECT * FROM interviews
-         WHERE application_id = $1
-         ORDER BY started_at DESC LIMIT 1`,
-        [applicationId]
-      ),
-      query(`SELECT * FROM application_events WHERE application_id = $1 ORDER BY created_at DESC`, [applicationId]),
-    ]);
+    const [cvRes, intRes, eventsRes, notesRes, statusLogsRes, schedulesRes, emailLogsRes] =
+      await Promise.all([
+        query(
+          `SELECT * FROM cv_analyses
+           WHERE application_id = $1 OR candidate_id = $2
+           ORDER BY analyzed_at DESC LIMIT 1`,
+          [applicationId, app.candidate_id]
+        ),
+        query(
+          `SELECT * FROM interviews
+           WHERE application_id = $1
+           ORDER BY started_at DESC LIMIT 1`,
+          [applicationId]
+        ),
+        query(`SELECT * FROM application_events WHERE application_id = $1 ORDER BY created_at DESC`, [
+          applicationId,
+        ]),
+        query(
+          `SELECT * FROM application_internal_notes
+           WHERE application_id = $1 AND company_id = $2
+           ORDER BY is_pinned DESC, created_at DESC`,
+          [applicationId, companyId]
+        ),
+        query(
+          `SELECT * FROM application_status_logs
+           WHERE application_id = $1 AND company_id = $2
+           ORDER BY created_at DESC`,
+          [applicationId, companyId]
+        ),
+        query(
+          `SELECT s.*, comp.company_name, j.title AS job_title
+           FROM interview_schedules s
+           JOIN company_profiles comp ON comp.id = s.company_id
+           JOIN jobs j ON j.id = s.job_id
+           WHERE s.application_id = $1 AND s.company_id = $2
+           ORDER BY s.scheduled_start ASC`,
+          [applicationId, companyId]
+        ),
+        query(
+          `SELECT * FROM email_delivery_logs
+           WHERE application_id = $1 AND company_id = $2
+           ORDER BY created_at DESC
+           LIMIT 20`,
+          [applicationId, companyId]
+        ),
+      ]);
 
     let interviewQuestions = [];
     let assessment = null;
@@ -551,6 +587,10 @@ export async function getCompanyApplicantDetail(req, res, next) {
         assessment,
         questionsAndAnswers: interviewQuestions,
         events: eventsRes.rows,
+        internalNotes: notesRes.rows,
+        statusLogs: statusLogsRes.rows,
+        schedules: schedulesRes.rows.map(enrichScheduleWithCalendar),
+        emailLogs: emailLogsRes.rows,
       },
     });
   } catch (err) {
@@ -565,10 +605,13 @@ export async function reviewCompanyApplicant(req, res, next) {
     const applicationId = Number(req.params.applicationId);
 
     const appCheck = await query(
-      `SELECT a.id, a.candidate_id, cp.user_id AS candidate_user_id, j.title
+      `SELECT a.id, a.status AS previous_status, a.candidate_id,
+              cp.user_id AS candidate_user_id, cp.full_name AS candidate_name, cp.email AS candidate_email,
+              j.title, comp.company_name
        FROM applications a
        JOIN candidate_profiles cp ON cp.id = a.candidate_id
        JOIN jobs j ON j.id = a.job_id
+       JOIN company_profiles comp ON comp.id = a.company_id
        WHERE a.id = $1 AND a.company_id = $2
        LIMIT 1`,
       [applicationId, companyId]
@@ -579,6 +622,10 @@ export async function reviewCompanyApplicant(req, res, next) {
         error: { code: 'APPLICANT_NOT_FOUND', message: 'Data pelamar tidak ditemukan.' },
       });
     }
+
+    const currentApp = appCheck.rows[0];
+    const statusChanged = currentApp.previous_status !== payload.status;
+    const actorName = payload.actorName?.trim() || req.auth.displayName || 'Tim HR';
 
     await withTransaction(async (txQuery) => {
       await txQuery(
@@ -591,8 +638,25 @@ export async function reviewCompanyApplicant(req, res, next) {
       await txQuery(
         `INSERT INTO application_events (application_id, event_type, notes)
          VALUES ($1, 'HR_STATUS_UPDATE', $2)`,
-        [applicationId, `Status diperbarui menjadi ${payload.status}. ${payload.hrNotes}`]
+        [applicationId, `Status diperbarui menjadi ${payload.status}. ${payload.hrNotes}`.trim()]
       );
+
+      if (statusChanged || payload.hrNotes) {
+        await txQuery(
+          `INSERT INTO application_status_logs
+             (application_id, company_id, actor_user_id, actor_name, from_status, to_status, reason_note)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            applicationId,
+            companyId,
+            req.auth.userId,
+            actorName,
+            currentApp.previous_status,
+            payload.status,
+            payload.hrNotes,
+          ]
+        );
+      }
 
       if (payload.hrOverrideScore !== undefined) {
         await txQuery(
@@ -605,20 +669,46 @@ export async function reviewCompanyApplicant(req, res, next) {
     });
 
     await createNotification({
-      userId: appCheck.rows[0].candidate_user_id,
-      title: `Pembaruan Status Lamaran (${appCheck.rows[0].title})`,
+      userId: currentApp.candidate_user_id,
+      title: `Pembaruan Status Lamaran (${currentApp.title})`,
       message: `Status lamaran Anda kini: ${payload.status}.`,
     });
+
+    let emailDelivery = null;
+    if (statusChanged && payload.sendEmail !== false) {
+      emailDelivery = await sendApplicationStatusEmail({
+        companyId,
+        applicationId,
+        candidateName: currentApp.candidate_name,
+        candidateEmail: currentApp.candidate_email,
+        companyName: currentApp.company_name,
+        jobTitle: currentApp.title,
+        newStatus: payload.status,
+        publicMessage: payload.publicCandidateMessage,
+      });
+    }
 
     await recordAuditLog({
       actorUserId: req.auth.userId,
       action: 'APPLICANT_REVIEWED',
       entityType: 'application',
       entityId: applicationId,
-      metadata: { status: payload.status },
+      metadata: {
+        fromStatus: currentApp.previous_status,
+        toStatus: payload.status,
+        actorName,
+      },
     });
 
-    return res.json({ success: true, data: { updated: true, status: payload.status } });
+    return res.json({
+      success: true,
+      data: {
+        updated: true,
+        status: payload.status,
+        statusChanged,
+        emailDelivery,
+      },
+    });
   } catch (err) {
     next(err);
   }

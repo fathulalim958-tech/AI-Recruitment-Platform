@@ -106,6 +106,35 @@ export const api = {
   getCompanyApplicantDetail: (applicationId) => request(`/company/applicants/${applicationId}`),
   reviewCompanyApplicant: (applicationId, data) =>
     request(`/company/applicants/${applicationId}/review`, { method: 'PUT', body: JSON.stringify(data) }),
+  addApplicantNote: (applicationId, data) =>
+    request(`/company/applicants/${applicationId}/notes`, { method: 'POST', body: JSON.stringify(data) }),
+  togglePinApplicantNote: (applicationId, noteId) =>
+    request(`/company/applicants/${applicationId}/notes/${noteId}`, { method: 'PATCH' }),
+  deleteApplicantNote: (applicationId, noteId) =>
+    request(`/company/applicants/${applicationId}/notes/${noteId}`, { method: 'DELETE' }),
+  listCompanySchedules: () => request('/company/schedules'),
+  createApplicantSchedule: (applicationId, data) =>
+    request(`/company/applicants/${applicationId}/schedules`, { method: 'POST', body: JSON.stringify(data) }),
+  updateCompanySchedule: (scheduleId, data) =>
+    request(`/company/schedules/${scheduleId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  downloadScheduleIcs: async (scheduleId) => {
+    const token = getAuthToken();
+    const response = await fetch(`${API_BASE}/schedules/${scheduleId}/ics`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error('Gagal mengunduh file kalender (.ics).');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `jadwal-wawancara-${scheduleId}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
   getCompanyCvScreening: () => request('/company/cv-screening'),
   getCompanyComparison: (jobId) =>
     request(`/company/comparison${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`),

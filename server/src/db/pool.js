@@ -61,9 +61,15 @@ export async function getDb() {
   if (!initPromise) {
     initPromise = (async () => {
       adapter = await createAdapter();
-      const migrationPath = path.resolve(__dirname, './migrations/001_init.sql');
-      const sql = fs.readFileSync(migrationPath, 'utf8');
-      await adapter.exec(sql);
+      const migrationsDir = path.resolve(__dirname, './migrations');
+      const files = fs
+        .readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort();
+      for (const file of files) {
+        const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+        await adapter.exec(sql);
+      }
       return adapter;
     })();
   }

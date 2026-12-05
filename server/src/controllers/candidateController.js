@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { recordAuditLog, createNotification } from '../middleware/auth.js';
+import { enrichScheduleWithCalendar } from './collaborationController.js';
 
 const updateCandidateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(160),
@@ -55,52 +56,77 @@ export async function getCandidateDashboard(req, res, next) {
   try {
     const candidateId = req.auth.candidateId;
 
-    const [profRes, intStatsRes, recentIntRes, jobsRes, learnRes, appsRes] = await Promise.all([
-      query(`SELECT * FROM candidate_profiles WHERE id = $1`, [candidateId]),
-      query(
-        `SELECT
-           COUNT(*)::int AS total_interviews,
-           COALESCE(ROUND(AVG(ia.overall_score)), 0)::int AS avg_score
-         FROM interviews i
-         LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
-         WHERE i.candidate_id = $1 AND i.status = 'completed'`,
-        [candidateId]
-      ),
-      query(
-        `SELECT i.id, i.target_position, i.status, i.started_at, i.completed_at, i.duration_seconds,
-                cp.company_name, j.title AS job_title,
-                COALESCE(ia.overall_score, 0) AS overall_score,
-                COALESCE(ia.verdict, 'Selesai') AS verdict
-         FROM interviews i
-         LEFT JOIN company_profiles cp ON cp.id = i.company_id
-         LEFT JOIN jobs j ON j.id = i.job_id
-         LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
-         WHERE i.candidate_id = $1
-         ORDER BY i.started_at DESC
-         LIMIT 5`,
-        [candidateId]
-      ),
-      query(
-        `SELECT j.id, j.title, j.department, j.employment_type, j.location, j.interview_language, j.created_at,
-                cp.id AS company_id, cp.company_name, cp.industry, cp.logo_url
-         FROM jobs j
-         JOIN company_profiles cp ON cp.id = j.company_id
-         WHERE j.status = 'active' AND cp.profile_status = 'active'
-         ORDER BY j.created_at DESC
-         LIMIT 6`
-      ),
-      query(
-        `SELECT lm.id, lm.competency_tag, lm.title, lm.priority, lm.timeframe,
-                COALESCE(lp.status, 'not_started') AS progress_status
-         FROM learning_materials lm
-         LEFT JOIN learning_progress lp ON lp.material_id = lm.id AND lp.candidate_id = $1
-         WHERE lm.candidate_id = $1
-         ORDER BY lm.created_at DESC
-         LIMIT 4`,
-        [candidateId]
-      ),
-      query(`SELECT job_id, id AS application_id, status FROM applications WHERE candidate_id = $1`, [candidateId]),
-    ]);
+    const [profRes, intStatsRes, recentIntRes, jobsRes, learnRes, appsRes, schedulesRes] =
+      await Promise.all([
+        query(`SELECT * FROM candidate_profiles WHERE id = $1`, [candidateId]),
+        query(
+          `SELECT
+             COUNT(*)::int AS total_interviews,
+             COALESCE(ROUND(AVG(ia.overall_score)), 0)::int AS avg_score
+           FROM interviews i
+           LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
+           WHERE i.candidate_id = $1 AND i.status = 'completed'`,
+          [candidateId]
+        ),
+        query(
+          `SELECT i.id, i.target_position, i.status, i.started_at, i.completed_at, i.duration_seconds,
+                  cp.company_name, j.title AS job_title,
+                  COALESCE(ia.overall_score, 0) AS overall_score,
+                  COALESCE(ia.verdict, 'Selesai') AS verdict
+           FROM interviews i
+           LEFT JOIN company_profiles cp ON cp.id = i.company_id
+           LEFT JOIN jobs j ON j.id = i.job_id
+           LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
+           WHERE i.candidate_id = $1
+           ORDER BY i.started_at DESC
+           LIMIT 5`,
+          [candidateId]
+        ),
+        query(
+          `SELECT j.id, j.title, j.department, j.employment_type, j.location, j.interview_language, j.created_at,
+                  cp.id AS company_id, cp.company_name, cp.industry, cp.logo_url
+           FROM jobs j
+           JOIN company_profiles cp ON cp.id = j.company_id
+           WHERE j.status = 'active' AND cp.profile_status = 'active'
+           ORDER BY j.created_at DESC
+           LIMIT 6`
+        ),
+        query(
+          `SELECT lm.id, lm.competency_tag, lm.title, lm.priority, lm.timeframe,
+                  COALESCE(lp.status, 'not_started') AS progress_status
+           FROM learning_materials lm
+           LEFT JOIN learning_progress lp ON lp.material_id = lm.id AND lp.candidate_id = $1
+           WHERE lm.candidate_id = $1
+           ORDER BY lm.created_at DESC
+           LIMIT 4`,
+          [candidateId]
+        ),
+        query(
+          `SELECT a.id AS application_id, a.job_id, a.status, a.created_at, a.updated_at,
+                  j.title AS job_title, j.location, j.employment_type,
+                  cp.company_name
+           FROM applications a
+           JOIN jobs j ON j.id = a.job_id
+           JOIN company_profiles cp ON cp.id = a.company_id
+           WHERE a.candidate_id = $1
+           ORDER BY a.updated_at DESC`,
+          [candidateId]
+        ),
+        query(
+          `SELECT s.id, s.application_id, s.stage_title, s.interview_mode,
+                  s.scheduled_start, s.scheduled_end, s.timezone, s.location_or_url,
+                  s.interviewer_name, s.candidate_instructions, s.status,
+                  j.title AS job_title,
+                  cp.company_name
+           FROM interview_schedules s
+           JOIN jobs j ON j.id = s.job_id
+           JOIN company_profiles cp ON cp.id = s.company_id
+           WHERE s.candidate_id = $1 AND s.status IN ('scheduled', 'rescheduled', 'cancelled')
+           ORDER BY s.scheduled_start ASC
+           LIMIT 10`,
+          [candidateId]
+        ),
+      ]);
 
     const profile = profRes.rows[0];
     const stats = intStatsRes.rows[0] || { total_interviews: 0, avg_score: 0 };
@@ -123,6 +149,8 @@ export async function getCandidateDashboard(req, res, next) {
         recentInterviews: recentIntRes.rows,
         recommendedJobs,
         learningMaterials: learnRes.rows,
+        myApplications: appsRes.rows,
+        upcomingSchedules: schedulesRes.rows.map(enrichScheduleWithCalendar),
       },
     });
   } catch (err) {
@@ -349,6 +377,19 @@ export async function submitApplication(req, res, next) {
         `INSERT INTO application_events (application_id, event_type, notes)
          VALUES ($1, 'APPLICATION_SUBMITTED', $2)`,
         [createdApp.id, `Lamaran dikirim melalui metode ${payload.submissionMethod.toUpperCase()}`]
+      );
+
+      await txQuery(
+        `INSERT INTO application_status_logs
+           (application_id, company_id, actor_user_id, actor_name, from_status, to_status, reason_note)
+         VALUES ($1, $2, $3, $4, NULL, 'Interview Pending', $5)`,
+        [
+          createdApp.id,
+          job.company_id,
+          req.auth.userId,
+          b.fullName,
+          `Lamaran dikirim kandidat (${payload.submissionMethod.toUpperCase()}).`,
+        ]
       );
 
       if (payload.cvAnalysisId) {

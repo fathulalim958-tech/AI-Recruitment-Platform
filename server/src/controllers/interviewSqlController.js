@@ -184,6 +184,10 @@ async function persistAssessmentAndRoadmap({ interviewId, candidateId, applicati
     }
 
     if (applicationId) {
+      const prevAppRes = await txQuery(
+        `SELECT status, company_id FROM applications WHERE id = $1 LIMIT 1`,
+        [applicationId]
+      );
       await txQuery(
         `UPDATE applications SET status = 'Interview Completed', updated_at = NOW() WHERE id = $1`,
         [applicationId]
@@ -193,6 +197,19 @@ async function persistAssessmentAndRoadmap({ interviewId, candidateId, applicati
          VALUES ($1, 'INTERVIEW_COMPLETED', $2)`,
         [applicationId, `Wawancara AI selesai dengan skor ${report.score}/100`]
       );
+      if (prevAppRes.rows[0]?.company_id) {
+        await txQuery(
+          `INSERT INTO application_status_logs
+             (application_id, company_id, actor_user_id, actor_name, from_status, to_status, reason_note)
+           VALUES ($1, $2, NULL, 'Sistem Evaluasi Wawancara', $3, 'Interview Completed', $4)`,
+          [
+            applicationId,
+            prevAppRes.rows[0].company_id,
+            prevAppRes.rows[0].status,
+            `Wawancara adaptif diselesaikan kandidat (skor ${report.score}/100).`,
+          ]
+        );
+      }
     }
   });
 

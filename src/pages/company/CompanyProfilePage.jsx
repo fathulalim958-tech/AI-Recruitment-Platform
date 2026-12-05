@@ -7,6 +7,7 @@ import {
   Briefcase,
   ArrowRight,
   AlertCircle,
+  Mail,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -39,7 +40,7 @@ const DEFAULT_RUBRIC = {
 };
 
 export default function CompanyProfilePage({ onNavigate }) {
-  const { addToast, refreshMe } = useApp();
+  const { addToast, refreshMe, health } = useApp();
   const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -62,7 +63,7 @@ export default function CompanyProfilePage({ onNavigate }) {
   const [settings, setSettings] = useState({
     defaultInterviewLanguage: 'id',
     maxQuestions: 7,
-    emailNotifications: false,
+    emailNotifications: true,
     retentionDays: 365,
     rubricWeights: DEFAULT_RUBRIC,
   });
@@ -415,6 +416,44 @@ export default function CompanyProfilePage({ onNavigate }) {
                   }
                 />
               </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                  <Mail size={16} className="text-[var(--md-primary)]" aria-hidden="true" />
+                  <span>Notifikasi Email Transaksional Kandidat</span>
+                </div>
+                <span
+                  className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                    health?.emailConfigured
+                      ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                      : 'bg-[var(--md-surface-container-highest)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {health?.emailConfigured
+                    ? `Provider aktif: ${String(health.emailProvider || '').toUpperCase()}`
+                    : 'Mode Log Lokal (belum ada SMTP/API key)'}
+                </span>
+              </div>
+              <label
+                htmlFor="comp-email-notif"
+                className="flex items-start gap-3 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+              >
+                <input
+                  id="comp-email-notif"
+                  type="checkbox"
+                  checked={settings.emailNotifications}
+                  onChange={(e) => {
+                    haptics.tap();
+                    setSettings((prev) => ({ ...prev, emailNotifications: e.target.checked }));
+                  }}
+                  className="mt-0.5 w-4 h-4 shrink-0"
+                />
+                <span>
+                  Kirim email otomatis kepada kandidat saat status lamaran diperbarui atau jadwal wawancara lanjutan dibuat (termasuk lampiran kalender <code>.ics</code>).
+                </span>
+              </label>
             </div>
 
             <div className="p-4 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs leading-relaxed">

@@ -54,6 +54,15 @@ import {
   getCompanySettings,
   updateCompanySettings,
 } from '../controllers/companyController.js';
+import {
+  addApplicantInternalNote,
+  togglePinInternalNote,
+  deleteApplicantInternalNote,
+  listCompanySchedules,
+  createApplicantSchedule,
+  updateCompanySchedule,
+  downloadScheduleIcs,
+} from '../controllers/collaborationController.js';
 import { transcribeAudio } from '../controllers/speechController.js';
 
 const router = Router();
@@ -79,6 +88,8 @@ router.get('/health', async (_req, res) => {
       version: '2.0.0',
       database: db.engine,
       aiConfigured: env.HAS_GROQ_KEY,
+      emailConfigured: env.HAS_EMAIL_CONFIG,
+      emailProvider: env.EMAIL_PROVIDER,
       aiKeyPool: {
         totalKeys: poolStats.totalKeys,
         activeKeys: poolStats.activeKeys,
@@ -133,6 +144,13 @@ router.delete('/company/jobs/:id', requireAuth, requireRole('company'), deleteCo
 router.get('/company/applicants', requireAuth, requireRole('company'), listCompanyApplicants);
 router.get('/company/applicants/:applicationId', requireAuth, requireRole('company'), getCompanyApplicantDetail);
 router.put('/company/applicants/:applicationId/review', requireAuth, requireRole('company'), reviewCompanyApplicant);
+router.post('/company/applicants/:applicationId/notes', requireAuth, requireRole('company'), addApplicantInternalNote);
+router.patch('/company/applicants/:applicationId/notes/:noteId', requireAuth, requireRole('company'), togglePinInternalNote);
+router.delete('/company/applicants/:applicationId/notes/:noteId', requireAuth, requireRole('company'), deleteApplicantInternalNote);
+router.get('/company/schedules', requireAuth, requireRole('company'), listCompanySchedules);
+router.post('/company/applicants/:applicationId/schedules', requireAuth, requireRole('company'), createApplicantSchedule);
+router.put('/company/schedules/:scheduleId', requireAuth, requireRole('company'), updateCompanySchedule);
+router.get('/schedules/:scheduleId/ics', requireAuth, downloadScheduleIcs);
 router.get('/company/cv-screening', requireAuth, requireRole('company'), getCompanyCvScreening);
 router.get('/company/comparison', requireAuth, requireRole('company'), getCompanyCandidateComparison);
 router.get('/company/reports', requireAuth, requireRole('company'), getCompanyRecruitmentReports);

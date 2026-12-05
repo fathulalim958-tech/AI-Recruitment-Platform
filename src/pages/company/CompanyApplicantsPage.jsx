@@ -1,10 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Search,
   CheckCircle2,
   ArrowRight,
   ClipboardEdit,
+  CalendarPlus,
+  Calendar,
+  ExternalLink,
+  Download,
+  Pin,
+  Trash2,
+  ShieldAlert,
+  Video,
+  MapPin,
+  Mail,
+  History,
+  XCircle,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -36,9 +48,50 @@ const SORT_OPTIONS = [
   { value: 'newest', label: 'Urutkan: Terbaru' },
   { value: 'score', label: 'Urutkan: Skor Wawancara Tertinggi' },
 ];
+const MODE_OPTIONS = [
+  { value: 'online', label: 'Video Conference Daring (Meet / Zoom / Teams)' },
+  { value: 'onsite', label: 'Tatap Muka di Kantor' },
+];
+const TIMEZONE_OPTIONS = [
+  { value: 'Asia/Jakarta', label: 'WIB (Asia/Jakarta)' },
+  { value: 'Asia/Makassar', label: 'WITA (Asia/Makassar)' },
+  { value: 'Asia/Jayapura', label: 'WIT (Asia/Jayapura)' },
+];
+
+function toLocalInputValue(isoOrDate) {
+  const d = isoOrDate ? new Date(isoOrDate) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function createDefaultScheduleForm(defaultInterviewer = '') {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(10, 0, 0, 0);
+  const end = new Date(tomorrow.getTime() + 60 * 60 * 1000);
+
+  return {
+    editingId: null,
+    stageTitle: 'Wawancara Lanjutan HR & User',
+    interviewMode: 'online',
+    scheduledStart: toLocalInputValue(tomorrow),
+    scheduledEnd: toLocalInputValue(end),
+    timezone: 'Asia/Jakarta',
+    locationOrUrl: '',
+    interviewerName: defaultInterviewer,
+    candidateInstructions: 'Mohon hadir 5 menit sebelum jadwal dimulai dan siapkan portofolio proyek relevan.',
+    moveToShortlisted: true,
+    sendEmail: true,
+  };
+}
 
 export default function CompanyApplicantsPage({ selectedAppId = null, onSelectApp }) {
-  const { addToast } = useApp();
+  const { addToast, companyProfile } = useApp();
+  const defaultReviewerName = companyProfile?.company_name
+    ? `Tim HR ${companyProfile.company_name}`
+    : 'Tim HR';
+
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -48,26 +101,67 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [activeTab, setActiveTab] = useState('assessment');
+
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
-  const [reviewForm, setReviewForm] = useState({ status: 'HR Review', hrNotes: '', hrOverrideScore: '' });
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewForm, setReviewForm] = useState({
+    status: 'HR Review',
+    actorName: defaultReviewerName,
+    hrNotes: '',
+    publicCandidateMessage: '',
+    hrOverrideScore: '',
+    sendEmail: true,
+  });
+
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleForm, setScheduleForm] = useState(() =>
+    createDefaultScheduleForm(defaultReviewerName)
+  );
+
+  const [noteForm, setNoteForm] = useState({
+    authorName: defaultReviewerName,
+    body: '',
+    isPinned: false,
+  });
+  const [savingNote, setSavingNote] = useState(false);
 
   useBreadcrumbTitle(
     selectedAppId && detail?.application?.full_name ? detail.application.full_name : ''
   );
 
-  const loadList = () => {
+  const closeReviewModal = useCallback(() => setReviewModalOpen(false), []);
+  const closeScheduleModal = useCallback(() => setScheduleModalOpen(false), []);
+
+  const loadList = useCallback(() => {
     setLoading(true);
     api
       .listCompanyApplicants()
       .then(setApplicants)
       .catch((err) => addToast(err.message, 'error'))
       .finally(() => setLoading(false));
-  };
+  }, [addToast]);
+
+  const reloadDetail = useCallback(
+    async (appId) => {
+      const res = await api.getCompanyApplicantDetail(appId);
+      setDetail(res);
+      setReviewForm((prev) => ({
+        status: res.application.status,
+        actorName: prev.actorName || defaultReviewerName,
+        hrNotes: res.application.hr_notes || '',
+        publicCandidateMessage: '',
+        hrOverrideScore: res.assessment?.hr_override_score ?? '',
+        sendEmail: true,
+      }));
+      return res;
+    },
+    [defaultReviewerName]
+  );
 
   useEffect(() => {
     loadList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadList]);
 
   useEffect(() => {
     if (!selectedAppId) {
@@ -76,35 +170,163 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       return;
     }
     setLoadingDetail(true);
-    api
-      .getCompanyApplicantDetail(selectedAppId)
-      .then((res) => {
-        setDetail(res);
-        setReviewForm({
-          status: res.application.status,
-          hrNotes: res.application.hr_notes || '',
-          hrOverrideScore: res.assessment?.hr_override_score ?? '',
-        });
-      })
+    reloadDetail(selectedAppId)
       .catch((err) => addToast(err.message, 'error'))
       .finally(() => setLoadingDetail(false));
-  }, [selectedAppId, addToast]);
+  }, [selectedAppId, reloadDetail, addToast]);
 
   const handleSaveReview = async (e) => {
     e.preventDefault();
     haptics.confirm();
     try {
+      setSavingReview(true);
       await api.reviewCompanyApplicant(selectedAppId, {
         status: reviewForm.status,
+        actorName: reviewForm.actorName,
         hrNotes: reviewForm.hrNotes,
+        publicCandidateMessage: reviewForm.publicCandidateMessage,
+        sendEmail: reviewForm.sendEmail,
         hrOverrideScore:
           reviewForm.hrOverrideScore === '' ? null : Number(reviewForm.hrOverrideScore),
       });
-      addToast('Status pelamar dan tinjauan HR berhasil disimpan.', 'success');
+      addToast('Status pelamar dan catatan tinjauan HR berhasil disimpan.', 'success');
       setReviewModalOpen(false);
-      const refreshed = await api.getCompanyApplicantDetail(selectedAppId);
-      setDetail(refreshed);
+      await reloadDetail(selectedAppId);
       loadList();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
+  const openNewScheduleModal = () => {
+    haptics.tap();
+    setScheduleForm(createDefaultScheduleForm(defaultReviewerName));
+    setScheduleModalOpen(true);
+  };
+
+  const openEditScheduleModal = (sc) => {
+    haptics.tap();
+    setScheduleForm({
+      editingId: sc.id,
+      stageTitle: sc.stage_title,
+      interviewMode: sc.interview_mode,
+      scheduledStart: toLocalInputValue(sc.scheduled_start),
+      scheduledEnd: toLocalInputValue(sc.scheduled_end),
+      timezone: sc.timezone || 'Asia/Jakarta',
+      locationOrUrl: sc.location_or_url || '',
+      interviewerName: sc.interviewer_name || defaultReviewerName,
+      candidateInstructions: sc.candidate_instructions || '',
+      moveToShortlisted: false,
+      sendEmail: true,
+    });
+    setScheduleModalOpen(true);
+  };
+
+  const handleSaveSchedule = async (e) => {
+    e.preventDefault();
+    haptics.confirm();
+    const startDate = new Date(scheduleForm.scheduledStart);
+    const endDate = new Date(scheduleForm.scheduledEnd);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      addToast('Waktu selesai harus lebih akhir daripada waktu mulai wawancara.', 'error');
+      return;
+    }
+
+    try {
+      setSavingSchedule(true);
+      const body = {
+        stageTitle: scheduleForm.stageTitle,
+        interviewMode: scheduleForm.interviewMode,
+        scheduledStart: startDate.toISOString(),
+        scheduledEnd: endDate.toISOString(),
+        timezone: scheduleForm.timezone,
+        locationOrUrl: scheduleForm.locationOrUrl,
+        interviewerName: scheduleForm.interviewerName,
+        candidateInstructions: scheduleForm.candidateInstructions,
+        moveToShortlisted: scheduleForm.moveToShortlisted,
+        sendEmail: scheduleForm.sendEmail,
+      };
+
+      if (scheduleForm.editingId) {
+        await api.updateCompanySchedule(scheduleForm.editingId, body);
+        addToast('Jadwal wawancara berhasil diperbarui.', 'success');
+      } else {
+        await api.createApplicantSchedule(selectedAppId, body);
+        addToast('Jadwal wawancara lanjutan berhasil dibuat.', 'success');
+      }
+      setScheduleModalOpen(false);
+      await reloadDetail(selectedAppId);
+      loadList();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  const handleQuickScheduleStatus = async (scId, status) => {
+    haptics.confirm();
+    try {
+      await api.updateCompanySchedule(scId, {
+        status,
+        sendEmail: status === 'cancelled',
+      });
+      addToast(
+        status === 'completed'
+          ? 'Sesi wawancara lanjutan ditandai selesai.'
+          : 'Jadwal wawancara telah dibatalkan.',
+        'info'
+      );
+      await reloadDetail(selectedAppId);
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleAddInternalNote = async (e) => {
+    e.preventDefault();
+    if (!noteForm.body.trim()) return;
+    haptics.confirm();
+    try {
+      setSavingNote(true);
+      await api.addApplicantNote(selectedAppId, noteForm);
+      setNoteForm((prev) => ({ ...prev, body: '', isPinned: false }));
+      addToast('Catatan internal tim HR ditambahkan.', 'success');
+      await reloadDetail(selectedAppId);
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleTogglePinNote = async (noteId) => {
+    haptics.tap();
+    try {
+      await api.togglePinApplicantNote(selectedAppId, noteId);
+      await reloadDetail(selectedAppId);
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleDeleteNote = async (noteId) => {
+    haptics.confirm();
+    try {
+      await api.deleteApplicantNote(selectedAppId, noteId);
+      addToast('Catatan internal dihapus.', 'info');
+      await reloadDetail(selectedAppId);
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleDownloadIcs = async (scId) => {
+    haptics.tap();
+    try {
+      await api.downloadScheduleIcs(scId);
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -115,7 +337,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   }
 
   if (selectedAppId && detail) {
-    const { application: app, cvAnalysis, interview, assessment, questionsAndAnswers } = detail;
+    const {
+      application: app,
+      cvAnalysis,
+      interview,
+      assessment,
+      questionsAndAnswers,
+      internalNotes = [],
+      statusLogs = [],
+      schedules = [],
+      emailLogs = [],
+    } = detail;
     const effectiveScore = assessment?.hr_override_score ?? assessment?.overall_score ?? 0;
 
     return (
@@ -133,17 +365,23 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             <span>Kembali ke Daftar Pelamar</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              haptics.confirm();
-              setReviewModalOpen(true);
-            }}
-            className="btn-primary"
-          >
-            <ClipboardEdit size={16} aria-hidden="true" />
-            <span>Tinjau &amp; Perbarui Status</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={openNewScheduleModal} className="btn-tonal">
+              <CalendarPlus size={16} aria-hidden="true" />
+              <span>Jadwalkan Wawancara</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.confirm();
+                setReviewModalOpen(true);
+              }}
+              className="btn-primary"
+            >
+              <ClipboardEdit size={16} aria-hidden="true" />
+              <span>Perbarui Status</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -183,7 +421,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               </div>
               {interview && (
                 <div>
-                  <div className="text-[var(--text-muted)]">Sesi wawancara</div>
+                  <div className="text-[var(--text-muted)]">Sesi wawancara AI</div>
                   <div className="font-semibold text-[var(--text-primary)] mt-0.5">
                     {interview.completed_at
                       ? `${new Date(interview.completed_at).toLocaleDateString('id-ID')} (${Math.max(
@@ -194,9 +432,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   </div>
                 </div>
               )}
+              <div>
+                <div className="text-[var(--text-muted)]">Jadwal lanjutan aktif</div>
+                <div className="font-semibold text-[var(--text-primary)] mt-0.5">
+                  {schedules.filter((s) => s.status === 'scheduled' || s.status === 'rescheduled').length} sesi terjadwal
+                </div>
+              </div>
               {app.hr_notes && (
                 <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)]">
-                  <div className="font-semibold text-[var(--text-primary)] mb-1">Catatan HR</div>
+                  <div className="font-semibold text-[var(--text-primary)] mb-1">
+                    Ringkasan Catatan Keputusan Terakhir
+                  </div>
                   <div className="leading-relaxed">{app.hr_notes}</div>
                 </div>
               )}
@@ -206,13 +452,15 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-5">
             <div
               role="tablist"
-              aria-label="Detail evaluasi pelamar"
-              className="flex flex-wrap gap-2 p-1 rounded-full bg-[var(--md-surface-container)]"
+              aria-label="Detail evaluasi dan kolaborasi pelamar"
+              className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[var(--md-surface-container)]"
             >
               {[
                 { id: 'assessment', label: 'Hasil Evaluasi' },
                 { id: 'candidate', label: 'Profil & CV' },
-                { id: 'transcript', label: 'Transkrip Wawancara' },
+                { id: 'transcript', label: 'Transkrip AI' },
+                { id: 'schedules', label: `Jadwal Lanjutan (${schedules.length})` },
+                { id: 'notes', label: `Catatan HR (${internalNotes.length})` },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -223,9 +471,9 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     haptics.tap();
                     setActiveTab(t.id);
                   }}
-                  className={`flex-1 min-w-[8.5rem] min-h-[44px] px-4 rounded-full border-0 text-xs sm:text-sm font-semibold transition-colors ${
+                  className={`flex-1 min-w-[7.5rem] min-h-[42px] px-3.5 rounded-full border-0 text-xs font-semibold transition-colors ${
                     activeTab === t.id
-                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
+                      ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
                       : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -238,7 +486,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               <div className="space-y-6">
                 {!assessment ? (
                   <p className="text-sm text-[var(--text-secondary)] py-6 text-center m-0">
-                    Kandidat belum menyelesaikan sesi wawancara untuk lowongan ini.
+                    Kandidat belum menyelesaikan sesi wawancara AI untuk lowongan ini.
                   </p>
                 ) : (
                   <>
@@ -285,9 +533,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2">
-                        <div className="text-xs font-semibold">
-                          Kelebihan
-                        </div>
+                        <div className="text-xs font-semibold">Kelebihan</div>
                         <ul className="pl-4 m-0 space-y-1 text-xs">
                           {(assessment.strengths || []).map((s, i) => (
                             <li key={i}>{s}</li>
@@ -295,9 +541,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         </ul>
                       </div>
                       <div className="p-4 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] space-y-2">
-                        <div className="text-xs font-semibold">
-                          Area Peningkatan
-                        </div>
+                        <div className="text-xs font-semibold">Area Peningkatan</div>
                         <ul className="pl-4 m-0 space-y-1 text-xs">
                           {(assessment.improvement_areas || []).map((w, i) => (
                             <li key={i}>{w}</li>
@@ -367,22 +611,431 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 )}
               </div>
             )}
+
+            {activeTab === 'schedules' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-base sm:text-lg font-semibold m-0">
+                      Jadwal Wawancara Lanjutan
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                      Atur sesi wawancara video atau tatap muka beserta tautan Google Calendar dan undangan <code>.ics</code>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openNewScheduleModal}
+                    className="btn-primary text-xs"
+                  >
+                    <CalendarPlus size={15} aria-hidden="true" />
+                    <span>Tambah Jadwal</span>
+                  </button>
+                </div>
+
+                {schedules.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-[var(--md-surface-container)] text-center space-y-2">
+                    <Calendar
+                      size={24}
+                      className="mx-auto text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
+                      Belum ada jadwal wawancara lanjutan
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] m-0 max-w-md mx-auto leading-relaxed">
+                      Buat jadwal wawancara tatap muka atau video conference setelah kandidat lolos seleksi awal.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {schedules.map((sc) => {
+                      const isActive = sc.status === 'scheduled' || sc.status === 'rescheduled';
+                      return (
+                        <article
+                          key={sc.id}
+                          className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-semibold text-[var(--text-primary)]">
+                                {sc.stage_title}
+                              </div>
+                              <div className="text-[var(--text-secondary)] mt-0.5">
+                                {new Date(sc.scheduled_start).toLocaleString('id-ID', {
+                                  weekday: 'long',
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}{' '}
+                                -{' '}
+                                {new Date(sc.scheduled_end).toLocaleTimeString('id-ID', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}{' '}
+                                ({sc.timezone})
+                              </div>
+                            </div>
+                            <StatusBadge status={sc.status} />
+                          </div>
+
+                          <div className="space-y-1 text-[var(--text-secondary)]">
+                            <div className="flex items-center gap-1.5">
+                              {sc.interview_mode === 'onsite' ? (
+                                <MapPin size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                              ) : (
+                                <Video size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                              )}
+                              <span className="break-all">{sc.location_or_url}</span>
+                            </div>
+                            {sc.interviewer_name && (
+                              <div>
+                                <strong className="text-[var(--text-primary)]">Pewawancara:</strong>{' '}
+                                {sc.interviewer_name}
+                              </div>
+                            )}
+                            {sc.candidate_instructions && (
+                              <div>
+                                <strong className="text-[var(--text-primary)]">Instruksi kandidat:</strong>{' '}
+                                {sc.candidate_instructions}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--card-border)]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {sc.google_calendar_url && isActive && (
+                                <a
+                                  href={sc.google_calendar_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn-tonal text-xs px-3.5 min-h-[38px]"
+                                >
+                                  <ExternalLink size={13} aria-hidden="true" />
+                                  <span>Google Calendar</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadIcs(sc.id)}
+                                className="btn-secondary text-xs px-3.5 min-h-[38px]"
+                              >
+                                <Download size={13} aria-hidden="true" />
+                                <span>Unduh .ics</span>
+                              </button>
+                            </div>
+
+                            {isActive && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditScheduleModal(sc)}
+                                  className="btn-ghost text-xs px-3 min-h-[38px]"
+                                >
+                                  Ubah Jadwal
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickScheduleStatus(sc.id, 'completed')}
+                                  className="btn-ghost text-xs px-3 min-h-[38px]"
+                                >
+                                  Tandai Selesai
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickScheduleStatus(sc.id, 'cancelled')}
+                                  className="btn-ghost text-xs text-[var(--md-error)] px-3 min-h-[38px]"
+                                >
+                                  <XCircle size={14} aria-hidden="true" />
+                                  <span>Batalkan</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'notes' && (
+              <div className="space-y-6">
+                <div className="p-3.5 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-start gap-2.5 text-xs leading-relaxed">
+                  <ShieldAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong>Ruang Internal Tim HR:</strong> Seluruh catatan diskusi dan riwayat audit di tab ini bersifat rahasia untuk internal perusahaan dan tidak pernah ditampilkan kepada kandidat.
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={handleAddInternalNote}
+                  className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="note-author" className="field-label text-xs">
+                        Nama Peninjau / Anggota HR
+                      </label>
+                      <input
+                        id="note-author"
+                        type="text"
+                        className="input-field"
+                        value={noteForm.authorName}
+                        onChange={(e) =>
+                          setNoteForm((prev) => ({ ...prev, authorName: e.target.value }))
+                        }
+                        placeholder="Misalnya: Rina (HR Tech Recruiter)"
+                        required
+                      />
+                    </div>
+                    <div className="flex items-end pb-2">
+                      <label
+                        htmlFor="note-pinned"
+                        className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        <input
+                          id="note-pinned"
+                          type="checkbox"
+                          checked={noteForm.isPinned}
+                          onChange={(e) =>
+                            setNoteForm((prev) => ({ ...prev, isPinned: e.target.checked }))
+                          }
+                          className="w-4 h-4"
+                        />
+                        <span>Sematkan catatan penting di urutan teratas</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="note-body" className="field-label text-xs">
+                      Catatan Evaluasi Internal
+                    </label>
+                    <textarea
+                      id="note-body"
+                      rows={2}
+                      className="input-field"
+                      value={noteForm.body}
+                      onChange={(e) =>
+                        setNoteForm((prev) => ({ ...prev, body: e.target.value }))
+                      }
+                      placeholder="Tulis observasi wawancara, ekspektasi gaji, atau rekomendasi diskusi tim..."
+                      required
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="btn-primary text-xs"
+                      disabled={savingNote || !noteForm.body.trim()}
+                    >
+                      {savingNote ? 'Menyimpan...' : 'Tambah Catatan Internal'}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-semibold text-[var(--text-muted)] m-0">
+                    Daftar Catatan Tim HR ({internalNotes.length})
+                  </h3>
+                  {internalNotes.length === 0 ? (
+                    <p className="text-xs text-[var(--text-secondary)] m-0 py-2">
+                      Belum ada catatan internal pada pelamar ini.
+                    </p>
+                  ) : (
+                    internalNotes.map((note) => (
+                      <article
+                        key={note.id}
+                        className={`p-4 rounded-2xl border text-xs space-y-2 ${
+                          note.is_pinned
+                            ? 'bg-[var(--md-primary-container)]/55 border-[var(--md-primary)]'
+                            : 'bg-[var(--md-surface-container)] border-[var(--card-border)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {note.author_name}
+                            </span>
+                            {note.is_pinned && (
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-[10px] font-semibold">
+                                Disematkan
+                              </span>
+                            )}
+                            <span className="text-[var(--text-muted)]">
+                              {new Date(note.created_at).toLocaleString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePinNote(note.id)}
+                              className={`icon-btn w-9 h-9 ${
+                                note.is_pinned ? 'text-[var(--md-primary)]' : ''
+                              }`}
+                              title={note.is_pinned ? 'Lepas sematan' : 'Sematkan catatan'}
+                              aria-label={note.is_pinned ? 'Lepas sematan catatan' : 'Sematkan catatan'}
+                            >
+                              <Pin size={15} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteNote(note.id)}
+                              className="icon-btn w-9 h-9 text-[var(--md-error)]"
+                              title="Hapus catatan"
+                              aria-label="Hapus catatan internal"
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="m-0 text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
+                          {note.body}
+                        </p>
+                      </article>
+                    ))
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[var(--card-border)]">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                      <History size={15} className="text-[var(--md-primary)]" aria-hidden="true" />
+                      <span>Riwayat Audit Perubahan Status</span>
+                    </div>
+                    {statusLogs.length === 0 ? (
+                      <p className="text-xs text-[var(--text-secondary)] m-0">
+                        Belum ada riwayat perubahan status tercatat.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {statusLogs.map((log) => (
+                          <div
+                            key={log.id}
+                            className="p-3 rounded-xl bg-[var(--md-surface-container)] text-xs space-y-1"
+                          >
+                            <div className="font-semibold text-[var(--text-primary)]">
+                              {log.from_status ? `${log.from_status} -> ${log.to_status}` : log.to_status}
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                              Oleh {log.actor_name} ·{' '}
+                              {new Date(log.created_at).toLocaleString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
+                            {log.reason_note && (
+                              <div className="text-[var(--text-secondary)] leading-relaxed">
+                                {log.reason_note}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                      <Mail size={15} className="text-[var(--md-primary)]" aria-hidden="true" />
+                      <span>Log Pengiriman Email Kandidat</span>
+                    </div>
+                    {emailLogs.length === 0 ? (
+                      <p className="text-xs text-[var(--text-secondary)] m-0">
+                        Belum ada email transaksional yang dipicu pada lamaran ini.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {emailLogs.map((em) => (
+                          <div
+                            key={em.id}
+                            className="p-3 rounded-xl bg-[var(--md-surface-container)] text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text-primary)] truncate">
+                                {em.event_type}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                                  em.delivery_status === 'sent'
+                                    ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                                    : em.delivery_status === 'failed'
+                                      ? 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
+                                      : 'bg-[var(--md-surface-container-highest)] text-[var(--text-secondary)]'
+                                }`}
+                              >
+                                {em.delivery_status === 'sent'
+                                  ? 'Terkirim'
+                                  : em.delivery_status === 'failed'
+                                    ? 'Gagal'
+                                    : 'Mode Log'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">
+                              Ke: {em.recipient_email} ·{' '}
+                              {new Date(em.created_at).toLocaleString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
         <Modal
           open={reviewModalOpen}
           title="Tinjauan HR & Pembaruan Status"
-          onClose={() => setReviewModalOpen(false)}
+          onClose={closeReviewModal}
         >
           <form onSubmit={handleSaveReview} className="space-y-4">
-            <CustomSelect
-              id="hr-status"
-              label="Status Lamaran"
-              value={reviewForm.status}
-              onChange={(val) => setReviewForm({ ...reviewForm, status: val })}
-              options={STATUS_SELECT_OPTIONS}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <CustomSelect
+                id="hr-status"
+                label="Status Lamaran"
+                value={reviewForm.status}
+                onChange={(val) => setReviewForm((prev) => ({ ...prev, status: val }))}
+                options={STATUS_SELECT_OPTIONS}
+              />
+
+              <div>
+                <label htmlFor="hr-actor" className="field-label">
+                  Nama Peninjau HR
+                </label>
+                <input
+                  id="hr-actor"
+                  type="text"
+                  className="input-field"
+                  value={reviewForm.actorName}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, actorName: e.target.value }))
+                  }
+                  placeholder="Nama perekrut"
+                />
+              </div>
+            </div>
 
             <div>
               <label htmlFor="hr-score" className="field-label">
@@ -395,31 +1048,258 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 max={100}
                 className="input-field font-mono-num"
                 value={reviewForm.hrOverrideScore}
-                onChange={(e) => setReviewForm({ ...reviewForm, hrOverrideScore: e.target.value })}
+                onChange={(e) =>
+                  setReviewForm((prev) => ({ ...prev, hrOverrideScore: e.target.value }))
+                }
                 placeholder="Kosongkan untuk mempertahankan skor sistem"
               />
             </div>
 
             <div>
               <label htmlFor="hr-notes" className="field-label">
-                Catatan Evaluasi HR
+                Catatan Keputusan Internal HR (Hanya Internal)
               </label>
               <textarea
                 id="hr-notes"
-                rows={3}
+                rows={2}
                 className="input-field"
                 value={reviewForm.hrNotes}
-                onChange={(e) => setReviewForm({ ...reviewForm, hrNotes: e.target.value })}
-                placeholder="Tambahkan pertimbangan atau catatan keputusan tim rekrutmen..."
+                onChange={(e) => setReviewForm((prev) => ({ ...prev, hrNotes: e.target.value }))}
+                placeholder="Alasan perubahan status untuk audit internal tim HR..."
               />
             </div>
 
+            <div>
+              <label htmlFor="hr-public-msg" className="field-label">
+                Pesan Tambahan untuk Kandidat di Email (Opsional)
+              </label>
+              <textarea
+                id="hr-public-msg"
+                rows={2}
+                className="input-field"
+                value={reviewForm.publicCandidateMessage}
+                onChange={(e) =>
+                  setReviewForm((prev) => ({ ...prev, publicCandidateMessage: e.target.value }))
+                }
+                placeholder="Pesan sopan yang boleh dibaca kandidat apabila status berubah..."
+              />
+            </div>
+
+            <label
+              htmlFor="hr-send-email"
+              className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+            >
+              <input
+                id="hr-send-email"
+                type="checkbox"
+                checked={reviewForm.sendEmail}
+                onChange={(e) =>
+                  setReviewForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                }
+                className="w-4 h-4"
+              />
+              <span>Kirim email pemberitahuan otomatis ke kandidat jika status berubah</span>
+            </label>
+
             <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-              <button type="button" onClick={() => setReviewModalOpen(false)} className="btn-ghost">
+              <button type="button" onClick={closeReviewModal} className="btn-ghost">
                 Batal
               </button>
-              <button type="submit" className="btn-primary">
-                Simpan Keputusan HR
+              <button type="submit" className="btn-primary" disabled={savingReview}>
+                {savingReview ? 'Menyimpan...' : 'Simpan Keputusan HR'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+
+        <Modal
+          open={scheduleModalOpen}
+          title={
+            scheduleForm.editingId
+              ? 'Ubah Jadwal Wawancara Lanjutan'
+              : 'Buat Jadwal Wawancara Lanjutan'
+          }
+          onClose={closeScheduleModal}
+          maxWidth="max-w-2xl"
+        >
+          <form onSubmit={handleSaveSchedule} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label htmlFor="sched-title" className="field-label">
+                  Nama Tahap Wawancara
+                </label>
+                <input
+                  id="sched-title"
+                  type="text"
+                  className="input-field"
+                  value={scheduleForm.stageTitle}
+                  onChange={(e) =>
+                    setScheduleForm((prev) => ({ ...prev, stageTitle: e.target.value }))
+                  }
+                  placeholder="Misalnya: Wawancara User & Tech Lead"
+                  required
+                />
+              </div>
+
+              <CustomSelect
+                id="sched-mode"
+                label="Metode Pelaksanaan"
+                value={scheduleForm.interviewMode}
+                onChange={(val) =>
+                  setScheduleForm((prev) => ({ ...prev, interviewMode: val }))
+                }
+                options={MODE_OPTIONS}
+              />
+
+              <div>
+                <label htmlFor="sched-start" className="field-label">
+                  Waktu Mulai
+                </label>
+                <input
+                  id="sched-start"
+                  type="datetime-local"
+                  className="input-field font-mono-num"
+                  value={scheduleForm.scheduledStart}
+                  onChange={(e) =>
+                    setScheduleForm((prev) => ({ ...prev, scheduledStart: e.target.value }))
+                  }
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sched-end" className="field-label">
+                  Waktu Selesai
+                </label>
+                <input
+                  id="sched-end"
+                  type="datetime-local"
+                  className="input-field font-mono-num"
+                  value={scheduleForm.scheduledEnd}
+                  onChange={(e) =>
+                    setScheduleForm((prev) => ({ ...prev, scheduledEnd: e.target.value }))
+                  }
+                  required
+                />
+              </div>
+
+              <CustomSelect
+                id="sched-tz"
+                label="Zona Waktu"
+                value={scheduleForm.timezone}
+                onChange={(val) => setScheduleForm((prev) => ({ ...prev, timezone: val }))}
+                options={TIMEZONE_OPTIONS}
+              />
+
+              <div>
+                <label htmlFor="sched-interviewer" className="field-label">
+                  Pewawancara (PIC)
+                </label>
+                <input
+                  id="sched-interviewer"
+                  type="text"
+                  className="input-field"
+                  value={scheduleForm.interviewerName}
+                  onChange={(e) =>
+                    setScheduleForm((prev) => ({ ...prev, interviewerName: e.target.value }))
+                  }
+                  placeholder="Nama pewawancara atau panel"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="sched-loc" className="field-label">
+                {scheduleForm.interviewMode === 'onsite'
+                  ? 'Alamat Lengkap Kantor / Ruang Rapat'
+                  : 'Tautan Video Conference (Google Meet / Zoom / Teams)'}
+              </label>
+              <input
+                id="sched-loc"
+                type="text"
+                className="input-field"
+                value={scheduleForm.locationOrUrl}
+                onChange={(e) =>
+                  setScheduleForm((prev) => ({ ...prev, locationOrUrl: e.target.value }))
+                }
+                placeholder={
+                  scheduleForm.interviewMode === 'onsite'
+                    ? 'Gedung Menara Utama Lt. 12, Jakarta Selatan'
+                    : 'https://meet.google.com/...'
+                }
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sched-inst" className="field-label">
+                Instruksi Persiapan untuk Kandidat (Opsional)
+              </label>
+              <textarea
+                id="sched-inst"
+                rows={2}
+                className="input-field"
+                value={scheduleForm.candidateInstructions}
+                onChange={(e) =>
+                  setScheduleForm((prev) => ({
+                    ...prev,
+                    candidateInstructions: e.target.value,
+                  }))
+                }
+              />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              {!scheduleForm.editingId && (
+                <label
+                  htmlFor="sched-shortlist"
+                  className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  <input
+                    id="sched-shortlist"
+                    type="checkbox"
+                    checked={scheduleForm.moveToShortlisted}
+                    onChange={(e) =>
+                      setScheduleForm((prev) => ({
+                        ...prev,
+                        moveToShortlisted: e.target.checked,
+                      }))
+                    }
+                    className="w-4 h-4"
+                  />
+                  <span>Perbarui status lamaran kandidat menjadi Shortlisted secara otomatis</span>
+                </label>
+              )}
+
+              <label
+                htmlFor="sched-email"
+                className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                <input
+                  id="sched-email"
+                  type="checkbox"
+                  checked={scheduleForm.sendEmail}
+                  onChange={(e) =>
+                    setScheduleForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                  }
+                  className="w-4 h-4"
+                />
+                <span>
+                  Kirim email undangan beserta lampiran kalender (<code>.ics</code>) kepada kandidat
+                </span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              <button type="button" onClick={closeScheduleModal} className="btn-ghost">
+                Batal
+              </button>
+              <button type="submit" className="btn-primary" disabled={savingSchedule}>
+                {savingSchedule
+                  ? 'Menyimpan...'
+                  : scheduleForm.editingId
+                    ? 'Simpan Perubahan Jadwal'
+                    : 'Simpan & Undang Kandidat'}
               </button>
             </div>
           </form>
@@ -450,7 +1330,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     <div className="space-y-6">
       <PageHeader
         title="Daftar Pelamar"
-        subtitle="Kelola berkas lamaran, skor seleksi CV, dan hasil wawancara kandidat di perusahaan Anda."
+        subtitle="Kelola berkas lamaran, penjadwalan wawancara lanjutan, dan catatan kolaborasi internal tim HR."
       />
 
       {loading ? (

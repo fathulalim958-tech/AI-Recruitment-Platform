@@ -228,7 +228,90 @@ try {
   assert.strictEqual(repRes.status, 200);
   assert.strictEqual(repRes.json.data.summary.total_applications, 1);
 
-  console.log('ALL 10 END-TO-END SQL & RECRUITMENT PLATFORM TESTS PASSED!');
+  console.log('11. Testing HR Internal Notes, Status Audit Logs, Email Logs & Privacy Isolation...');
+  const addNote = await req(`/company/applicants/${applicationId}/notes`, {
+    token: tokenCompA,
+    method: 'POST',
+    body: {
+      authorName: 'Siti (HR Lead)',
+      body: 'Catatan rahasia HR: kandidat siap mulai bulan depan.',
+      isPinned: true,
+    },
+  });
+  assert.strictEqual(addNote.status, 201);
+  const noteId = addNote.json.data.id;
+
+  const compBTryNote = await req(`/company/applicants/${applicationId}/notes/${noteId}`, {
+    token: tokenCompB,
+    method: 'PATCH',
+  });
+  assert.strictEqual(compBTryNote.status, 404);
+
+  console.log('12. Testing Follow-up Interview Scheduling, Google Calendar URL & RFC 5545 .ics...');
+  const startDt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+  const endDt = new Date(Date.now() + 49 * 3600 * 1000).toISOString();
+  const schedCreate = await req(`/company/applicants/${applicationId}/schedules`, {
+    token: tokenCompA,
+    method: 'POST',
+    body: {
+      stageTitle: 'Wawancara User & Engineering Manager',
+      interviewMode: 'online',
+      scheduledStart: startDt,
+      scheduledEnd: endDt,
+      timezone: 'Asia/Jakarta',
+      locationOrUrl: 'https://meet.google.com/abc-defg-hij',
+      interviewerName: 'Budi Santoso (VP Engineering)',
+      candidateInstructions: 'Siapkan demo proyek React Anda.',
+      sendEmail: true,
+    },
+  });
+  assert.strictEqual(schedCreate.status, 201);
+  const scheduleId = schedCreate.json.data.schedule.id;
+  assert.ok(schedCreate.json.data.schedule.google_calendar_url.includes('calendar.google.com/calendar/render'));
+
+  // Reschedule & check sequence increment
+  const nextEndDt = new Date(Date.now() + 49.5 * 3600 * 1000).toISOString();
+  const schedUpdate = await req(`/company/schedules/${scheduleId}`, {
+    token: tokenCompA,
+    method: 'PUT',
+    body: { scheduledEnd: nextEndDt, sendEmail: true },
+  });
+  assert.strictEqual(schedUpdate.status, 200);
+  assert.strictEqual(schedUpdate.json.data.schedule.status, 'rescheduled');
+  assert.strictEqual(schedUpdate.json.data.schedule.sequence_num, 1);
+
+  // Verify .ics download for Candidate & 404 isolation for Company B
+  const icsCandRes = await fetch(`${baseUrl}/schedules/${scheduleId}/ics`, {
+    headers: { Authorization: `Bearer ${tokenUser}` },
+  });
+  assert.strictEqual(icsCandRes.status, 200);
+  const icsText = await icsCandRes.text();
+  assert.ok(icsText.includes('BEGIN:VCALENDAR'));
+  assert.ok(icsText.includes('BEGIN:VEVENT'));
+  assert.ok(icsText.includes('SEQUENCE:1'));
+
+  const icsCompBRes = await fetch(`${baseUrl}/schedules/${scheduleId}/ics`, {
+    headers: { Authorization: `Bearer ${tokenCompB}` },
+  });
+  assert.strictEqual(icsCompBRes.status, 404);
+
+  // Verify Company A detail has notes, statusLogs, schedules, emailLogs
+  const detailAfter = await req(`/company/applicants/${applicationId}`, { token: tokenCompA });
+  assert.strictEqual(detailAfter.status, 200);
+  assert.strictEqual(detailAfter.json.data.internalNotes.length, 1);
+  assert.ok(detailAfter.json.data.statusLogs.length >= 3);
+  assert.strictEqual(detailAfter.json.data.schedules.length, 1);
+  assert.ok(detailAfter.json.data.emailLogs.length >= 2);
+
+  // Verify Candidate Dashboard gets upcomingSchedules WITHOUT any internal HR notes leak
+  const candDash = await req('/candidate/dashboard', { token: tokenUser });
+  assert.strictEqual(candDash.status, 200);
+  assert.strictEqual(candDash.json.data.upcomingSchedules.length, 1);
+  const rawCandDashJson = JSON.stringify(candDash.json.data);
+  assert.ok(!rawCandDashJson.includes('Catatan rahasia HR'));
+  assert.ok(!rawCandDashJson.includes('hr_notes'));
+
+  console.log('ALL 12 END-TO-END SQL, COLLABORATION, SCHEDULING & PRIVACY TESTS PASSED!');
 } finally {
   server.close();
   await closeDb();

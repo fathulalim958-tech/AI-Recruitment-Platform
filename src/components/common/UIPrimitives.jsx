@@ -88,25 +88,27 @@ export function StatusBadge({ status }) {
   let cls = 'bg-[var(--md-surface-container-high)] text-[var(--text-secondary)]';
   let label = status || 'Menunggu';
 
-  if (['active', 'aktif', 'completed', 'selesai', 'accepted', 'shortlisted', 'interview completed'].includes(s)) {
+  if (['active', 'aktif', 'completed', 'selesai', 'accepted', 'shortlisted', 'interview completed', 'scheduled'].includes(s)) {
     cls = 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]';
     if (s === 'active') label = 'Aktif';
     if (s === 'completed') label = 'Selesai';
     if (s === 'accepted') label = 'Diterima';
     if (s === 'shortlisted') label = 'Shortlist';
     if (s === 'interview completed') label = 'Wawancara Selesai';
-  } else if (['in_progress', 'interview pending', 'cv screening', 'hr review', 'applied'].includes(s)) {
+    if (s === 'scheduled') label = 'Terjadwal';
+  } else if (['in_progress', 'interview pending', 'cv screening', 'hr review', 'applied', 'rescheduled'].includes(s)) {
     cls = 'bg-[var(--md-warning-container)] text-[var(--md-warning)]';
     if (s === 'in_progress') label = 'Berlangsung';
     if (s === 'applied') label = 'Melamar';
     if (s === 'cv screening') label = 'Seleksi CV';
     if (s === 'interview pending') label = 'Menunggu Wawancara';
     if (s === 'hr review') label = 'Tinjauan HR';
-  } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned'].includes(s)) {
+    if (s === 'rescheduled') label = 'Dijadwal Ulang';
+  } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned', 'cancelled'].includes(s)) {
     cls = 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]';
     if (s === 'inactive') label = 'Nonaktif';
     if (s === 'rejected') label = 'Ditolak';
-    if (s === 'abandoned') label = 'Dibatalkan';
+    if (s === 'abandoned' || s === 'cancelled') label = 'Dibatalkan';
   }
 
   return (

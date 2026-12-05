@@ -8,6 +8,9 @@ import {
   BookOpen,
   UserCheck,
   AlertCircle,
+  Calendar,
+  ExternalLink,
+  Download,
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
@@ -80,6 +83,17 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
   const firstName = (candidateProfile?.full_name || data?.profile?.full_name || 'Kandidat').split(' ')[0];
   const latest = data?.latestInterview;
+  const schedules = data?.upcomingSchedules || [];
+  const myApplications = data?.myApplications || [];
+
+  const handleDownloadIcs = async (scheduleId) => {
+    haptics.tap();
+    try {
+      await api.downloadScheduleIcs(scheduleId);
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -113,6 +127,128 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
           </>
         }
       />
+
+      {schedules.length > 0 && (
+        <section className="surface-card p-5 sm:p-6 space-y-4 border-[var(--md-primary)]/40">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="w-10 h-10 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <Calendar size={20} />
+              </span>
+              <div>
+                <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
+                  Undangan Wawancara Lanjutan
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                  Jadwal wawancara tatap muka atau video dari perusahaan yang Anda lamar.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {schedules.map((sc) => {
+              const isActive = sc.status === 'scheduled' || sc.status === 'rescheduled';
+              const isHttpUrl = /^https?:\/\//i.test(sc.location_or_url || '');
+              return (
+                <article
+                  key={sc.id}
+                  className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-col justify-between gap-3.5 text-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--md-primary)]">
+                          {sc.company_name} · {sc.job_title}
+                        </div>
+                        <h3 className="font-display text-base font-semibold text-[var(--text-primary)] m-0 mt-0.5">
+                          {sc.stage_title}
+                        </h3>
+                      </div>
+                      <StatusBadge status={sc.status} />
+                    </div>
+
+                    <div className="text-[var(--text-primary)] font-semibold">
+                      {new Date(sc.scheduled_start).toLocaleString('id-ID', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      -{' '}
+                      {new Date(sc.scheduled_end).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      ({sc.timezone})
+                    </div>
+
+                    <div className="text-[var(--text-secondary)] flex items-center gap-1.5">
+                      {sc.interview_mode === 'onsite' ? (
+                        <MapPin size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Video size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                      )}
+                      {isHttpUrl ? (
+                        <a
+                          href={sc.location_or_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--md-primary)] font-semibold underline break-all"
+                        >
+                          {sc.location_or_url}
+                        </a>
+                      ) : (
+                        <span>{sc.location_or_url}</span>
+                      )}
+                    </div>
+
+                    {sc.interviewer_name && (
+                      <div className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">Pewawancara:</strong>{' '}
+                        {sc.interviewer_name}
+                      </div>
+                    )}
+
+                    {sc.candidate_instructions && (
+                      <div className="p-3 rounded-xl bg-[var(--card-bg)] text-[var(--text-secondary)] leading-relaxed">
+                        {sc.candidate_instructions}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--card-border)]">
+                    {sc.google_calendar_url && isActive && (
+                      <a
+                        href={sc.google_calendar_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary text-xs px-4 min-h-[40px]"
+                      >
+                        <ExternalLink size={14} aria-hidden="true" />
+                        <span>Simpan ke Google Calendar</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadIcs(sc.id)}
+                      className="btn-tonal text-xs px-4 min-h-[40px]"
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      <span>Unduh Kalender (.ics)</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
         <div className="md:col-span-5 surface-card p-5 sm:p-6 flex flex-col items-center justify-center text-center">
@@ -174,6 +310,32 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">
+          {myApplications.length > 0 && (
+            <section className="surface-card p-5 sm:p-6 space-y-4">
+              <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
+                Status Lamaran Anda
+              </h2>
+              <div className="space-y-2.5">
+                {myApplications.map((appItem) => (
+                  <div
+                    key={appItem.application_id}
+                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                        {appItem.job_title}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        {appItem.company_name} · {appItem.location}
+                      </div>
+                    </div>
+                    <StatusBadge status={appItem.status} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="surface-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Lowongan Perusahaan Aktif</h2>
