@@ -12,19 +12,19 @@ import {
   Loader2,
   ShieldCheck,
   Clock,
-  Sparkles,
+  Video,
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { speakText, stopSpeaking } from '../services/speech/tts';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
+import { PageHeader } from '../components/common/UIPrimitives';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 
 export default function InterviewPage({ preselectedJob = null, onInterviewFinished }) {
   const { candidateProfile, addToast, refreshMe } = useApp();
 
-  // Application 4-step state
   const [step, setStep] = useState(1);
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(true);
@@ -32,7 +32,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const [selectedJobId, setSelectedJobId] = useState('');
   const [practiceRole, setPracticeRole] = useState('Frontend Developer');
 
-  // Step 2: Biodata method ('manual' | 'cv')
   const [bioMethod, setBioMethod] = useState('manual');
   const [uploadingCv, setUploadingCv] = useState(false);
   const [uploadedDocId, setUploadedDocId] = useState(null);
@@ -50,13 +49,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     githubUrl: candidateProfile?.github_url || '',
   });
 
-  // Step 3 & 4: Application & Prep
   const [applicationId, setApplicationId] = useState(null);
   const [interviewLang, setInterviewLang] = useState('id');
   const [consentGiven, setConsentGiven] = useState(true);
   const [submittingStep, setSubmittingStep] = useState(false);
 
-  // Active Dark Immersive Interview Session
   const [session, setSession] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -158,7 +155,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         linkedinUrl: f.linkedinUrl || prev.linkedinUrl,
         githubUrl: f.githubUrl || prev.githubUrl,
       }));
-      addToast('Informasi CV berhasil diekstrak! Silakan periksa & konfirmasi data di bawah.', 'success');
+      addToast('Informasi CV berhasil diekstrak. Periksa kembali data di bawah sebelum lanjut.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -169,7 +166,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const handleSubmitApplicationStep = async (e) => {
     e.preventDefault();
     if (!selectedJob) {
-      // Standalone practice mode when no company vacancy is selected
       setStep(4);
       return;
     }
@@ -191,7 +187,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       });
       setApplicationId(res.application.id);
       await refreshMe();
-      addToast('Lamaran berhasil dikirim! Silakan mulai sesi wawancara AI.', 'success');
+      addToast('Lamaran terkirim. Anda siap memulai sesi wawancara.', 'success');
       setStep(4);
     } catch (err) {
       if (err.code === 'DUPLICATE_APPLICATION' && err.applicationId) {
@@ -208,7 +204,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
   const handleLaunchInterview = async () => {
     if (!consentGiven) {
-      addToast('Mohon setujui informasi privasi pemrosesan AI terlebih dahulu.', 'info');
+      addToast('Setujui informasi privasi pemrosesan terlebih dahulu sebelum memulai.', 'info');
       return;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -266,7 +262,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
           if (res.text) {
             setAnswerInput((prev) => (prev ? `${prev} ${res.text}` : res.text));
           } else {
-            addToast('Suara tidak terdengar jelas. Silakan coba lagi atau ketik jawaban.', 'info');
+            addToast('Suara tidak terdengar jelas. Coba rekam ulang atau ketik jawaban.', 'info');
           }
         } catch (err) {
           addToast(err.message, 'error');
@@ -315,7 +311,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         const closing = res.closingMessage || 'Terima kasih, sesi wawancara telah selesai.';
         setTranscript((prev) => [...prev, { sender: 'ai', text: closing, stage: 'CLOSING' }]);
         speakCurrent(closing, session.language);
-        addToast('Wawancara selesai! Membuka laporan penilaian Anda.', 'success');
+        addToast('Wawancara selesai. Membuka laporan penilaian Anda.', 'success');
         setTimeout(() => {
           stopSpeaking();
           onInterviewFinished(session.interviewId);
@@ -361,9 +357,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     }
   };
 
-  // =========================================================
-  // ACTIVE DARK IMMERSIVE AI INTERVIEW ROOM
-  // =========================================================
   if (session) {
     const avatarStatus =
       isSubmitting || isTranscribing
@@ -378,86 +371,86 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     const stageName = STAGE_LABELS[session.stage]?.id || session.stage;
 
     return (
-      <div className="rounded-3xl bg-[#0b1324] text-white p-4 sm:p-6 shadow-2xl space-y-5 border border-slate-800">
-        {/* Top Dark Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-          <div>
-            <div className="text-xs font-bold text-blue-400 uppercase tracking-wider">
-              {session.companyName} • {STAGE_LABELS[session.stage]?.en || stageName}
+      <div className="rounded-2xl bg-[var(--bg-rail)] text-white p-4 sm:p-6 space-y-5 border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-[var(--primitive-pine-200)]">
+              {session.companyName} / {STAGE_LABELS[session.stage]?.en || stageName}
             </div>
-            <h2 className="text-lg font-extrabold text-white m-0">{session.targetPosition}</h2>
+            <h1 className="font-display text-xl font-semibold text-white m-0 truncate">
+              {session.targetPosition}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="px-3 py-1 rounded-full bg-slate-800 text-xs font-semibold text-slate-200">
-              Pertanyaan {session.questionNumber} / {session.maxQuestions}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono-num px-3 py-1.5 rounded-md bg-white/10 text-xs font-medium text-white">
+              Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 text-xs font-mono text-blue-300">
-              <Clock size={13} />
-              {mins}:{secs}
+            <span className="font-mono-num inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/10 text-xs text-[var(--primitive-pine-200)]">
+              <Clock size={13} aria-hidden="true" />
+              <span>
+                {mins}:{secs}
+              </span>
             </span>
             <button
               type="button"
               onClick={() => setConfirmEndOpen(true)}
-              className="btn-danger px-3.5 py-1.5 text-xs"
+              className="btn-danger text-xs px-3.5"
             >
-              <PhoneOff size={14} />
-              <span>Akhiri Wawancara</span>
+              <PhoneOff size={14} aria-hidden="true" />
+              <span>Akhiri Sesi</span>
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* 3D Interviewer Stage + Question Bubble + Voice/Text Dock */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="relative h-[340px] sm:h-[380px] rounded-2xl overflow-hidden border border-slate-800">
+            <div className="relative h-[320px] sm:h-[370px] rounded-xl overflow-hidden border border-white/10">
               <InterviewerAvatar3D status={avatarStatus} />
-              {/* Speech Bubble Overlay like Mockup Screen 4 */}
-              <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:max-w-md bg-white text-[#0f172a] p-4 rounded-2xl shadow-xl border border-blue-100">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-bold text-[#2563eb] uppercase">{stageName}</span>
+              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:max-w-md bg-[var(--bg-surface)] text-[var(--text-primary)] p-4 rounded-xl border border-[var(--border-subtle)] shadow-lg">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-semibold text-[var(--color-primary)]">
+                    {stageName}
+                  </span>
                   <button
                     type="button"
                     onClick={() => speakCurrent(session.question, session.language)}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-[#2563eb] bg-transparent border-0 cursor-pointer inline-flex items-center gap-1"
+                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--color-primary)] bg-transparent border-0 inline-flex items-center gap-1 min-h-[36px] px-1.5"
                   >
-                    <Volume2 size={13} />
-                    <span>Ulangi</span>
+                    <Volume2 size={14} aria-hidden="true" />
+                    <span>Putar ulang</span>
                   </button>
                 </div>
-                <p className="text-xs sm:text-sm font-medium leading-relaxed m-0">
-                  {isSubmitting ? 'Menganalisis jawaban Anda & menyiapkan pertanyaan adaptif...' : session.question}
+                <p className="text-sm font-medium leading-relaxed m-0">
+                  {isSubmitting
+                    ? 'Memproses jawaban Anda dan menyiapkan pertanyaan berikutnya...'
+                    : session.question}
                 </p>
               </div>
             </div>
 
-            {/* Primary Voice Control + Text Alternative */}
-            <div className="rounded-2xl bg-[#111c33] border border-slate-800 p-4 space-y-3">
+            <div className="rounded-xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={isRecording ? stopRecording : startRecording}
                     disabled={isSubmitting || isTranscribing}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border-0 cursor-pointer ${
-                      isRecording
-                        ? 'bg-rose-600 text-white animate-pulse'
-                        : 'bg-[#2563eb] hover:bg-blue-600 text-white'
-                    }`}
+                    className={isRecording ? 'btn-danger text-xs' : 'btn-primary text-xs'}
                   >
                     {isTranscribing ? (
-                      <Loader2 size={16} className="animate-spin" />
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                     ) : isRecording ? (
-                      <MicOff size={16} />
+                      <MicOff size={16} aria-hidden="true" />
                     ) : (
-                      <Mic size={16} />
+                      <Mic size={16} aria-hidden="true" />
                     )}
                     <span>
                       {isTranscribing
-                        ? 'Mentranskripsi Suara...'
+                        ? 'Mentranskripsi suara...'
                         : isRecording
-                          ? 'Berhenti Merekam'
-                          : 'Jawab via Mikrofon'}
+                          ? 'Hentikan Rekaman'
+                          : 'Jawab dengan Mikrofon'}
                     </span>
                   </button>
 
@@ -465,72 +458,86 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     type="button"
                     onClick={() => handleSendAnswer('skip', 'text')}
                     disabled={isSubmitting || isRecording}
-                    className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border-0 cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 inline-flex items-center gap-1.5"
                   >
-                    <SkipForward size={14} />
+                    <SkipForward size={14} aria-hidden="true" />
                     <span>Lewati</span>
                   </button>
                 </div>
 
-                <span className="text-[11px] text-slate-400">
-                  {isRecording ? 'Sedang merekam suara Anda...' : 'Rekam suara atau ketik teks di bawah'}
+                <span className="text-xs text-[var(--text-on-dark-muted)]">
+                  {isRecording
+                    ? 'Mikrofon aktif, silakan berbicara'
+                    : 'Rekam suara atau ketik jawaban di bawah'}
                 </span>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <label htmlFor="interview-answer" className="sr-only">
+                  Jawaban wawancara Anda
+                </label>
                 <textarea
+                  id="interview-answer"
                   rows={2}
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
-                  placeholder="Hasil transkripsi suara akan muncul di sini, atau ketik jawaban Anda..."
-                  className="flex-1 rounded-xl bg-[#0b1324] border border-slate-700 text-white text-xs p-3 outline-none focus:border-blue-500"
+                  placeholder="Hasil transkripsi suara akan tampil di sini, atau ketik jawaban Anda..."
+                  className="flex-1 rounded-lg bg-[var(--bg-rail)] border border-white/25 text-white placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3 focus-visible:outline-2 focus-visible:outline-[var(--primitive-pine-200)]"
                   disabled={isSubmitting}
                 />
                 <button
                   type="button"
-                  onClick={() => handleSendAnswer('answer', audioChunksRef.current.length ? 'voice' : 'text')}
+                  onClick={() =>
+                    handleSendAnswer('answer', audioChunksRef.current.length ? 'voice' : 'text')
+                  }
                   disabled={isSubmitting || isRecording || !answerInput.trim()}
-                  className="btn-primary px-4 self-end h-11"
+                  className="btn-accent sm:self-end"
                 >
-                  {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                  <span>Kirim</span>
+                  {isSubmitting ? (
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send size={16} aria-hidden="true" />
+                  )}
+                  <span>Kirim Jawaban</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Live Transcript Panel */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#111c33] border border-slate-800 p-4 flex flex-col max-h-[530px]">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              Transkrip Percakapan Langsung ({transcript.length})
+          <section
+            aria-label="Transkrip percakapan langsung"
+            className="lg:col-span-5 rounded-xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[520px]"
+          >
+            <div className="text-xs font-semibold text-[var(--text-on-dark-muted)] pb-3 mb-3 border-b border-white/10">
+              Transkrip Percakapan ({transcript.length})
             </div>
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
               {transcript.map((t, idx) => (
                 <div
                   key={idx}
-                  className={`p-3 rounded-xl text-xs leading-relaxed ${
+                  className={`p-3.5 rounded-xl text-xs leading-relaxed ${
                     t.sender === 'ai'
-                      ? 'bg-[#1a2947] text-slate-100 mr-4'
-                      : 'bg-[#2563eb] text-white ml-4'
+                      ? 'bg-[var(--bg-rail)] text-white border border-white/10 mr-4'
+                      : 'bg-[var(--color-primary)] text-white ml-4'
                   }`}
                 >
-                  <div className="font-bold text-[11px] opacity-75 mb-1">
-                    {t.sender === 'ai' ? 'AI Interviewer' : biodata.fullName || 'Anda'}
-                    {t.decision ? ` • ${t.decision}` : ''}
+                  <div className="font-semibold text-[11px] text-[var(--text-on-dark-muted)] mb-1">
+                    {t.sender === 'ai' ? 'Pewawancara' : biodata.fullName || 'Anda'}
+                    {t.decision ? ` / ${t.decision}` : ''}
                   </div>
                   <div>{t.text}</div>
                 </div>
               ))}
               <div ref={chatEndRef} />
             </div>
-          </div>
+          </section>
         </div>
 
         <ConfirmDialog
           open={confirmEndOpen}
-          title="Akhiri Wawancara Sekarang?"
-          description="Jawaban yang sudah Anda kirim tetap disimpan dan sistem akan menyusun laporan penilaian berdasarkan progres saat ini."
-          confirmLabel="Ya, Akhiri"
+          title="Akhiri wawancara sekarang?"
+          description="Jawaban yang sudah Anda kirim tetap disimpan dan laporan penilaian akan disusun berdasarkan progres saat ini."
+          confirmLabel="Akhiri Wawancara"
           onConfirm={handleEndEarly}
           onCancel={() => setConfirmEndOpen(false)}
         />
@@ -538,38 +545,34 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     );
   }
 
-  // =========================================================
-  // SETUP & 4-STEP APPLICATION FLOW (Matching Screen 4)
-  // =========================================================
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#0f172a] m-0">AI Interview</h1>
-        <p className="text-sm text-slate-500 mt-1 m-0">
-          Lamar ke lowongan aktif perusahaan dan ikuti wawancara kerja adaptif berbasis AI.
-        </p>
-      </div>
+      <PageHeader
+        title="Wawancara Kerja"
+        subtitle="Pilih lowongan perusahaan aktif atau mode simulasi mandiri, lengkapi data kandidat, lalu mulai sesi wawancara adaptif."
+      />
 
-      {/* Stepper Indicator */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5" role="list" aria-label="Tahapan pendaftaran wawancara">
         {[
-          { n: 1, label: '1. Pilih Perusahaan & Posisi' },
-          { n: 2, label: '2. Biodata / Upload CV' },
+          { n: 1, label: '1. Pilih Lowongan' },
+          { n: 2, label: '2. Data Kandidat' },
           { n: 3, label: '3. Konfirmasi Lamaran' },
-          { n: 4, label: '4. Mulai Wawancara AI' },
+          { n: 4, label: '4. Mulai Wawancara' },
         ].map((s) => (
           <button
             key={s.n}
             type="button"
+            disabled={s.n > step}
             onClick={() => {
               if (s.n < step) setStep(s.n);
             }}
-            className={`p-3 rounded-xl text-xs font-bold border text-left cursor-pointer ${
+            aria-current={step === s.n ? 'step' : undefined}
+            className={`min-h-[44px] px-3.5 py-2.5 rounded-lg text-xs font-semibold border text-left transition-colors ${
               step === s.n
-                ? 'bg-[#2563eb] text-white border-[#2563eb]'
+                ? 'bg-[var(--bg-rail)] text-white border-[var(--bg-rail)]'
                 : step > s.n
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-white text-slate-400 border-slate-200'
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] border-[var(--color-primary-border)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-subtle)]'
             }`}
           >
             {s.label}
@@ -578,35 +581,47 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Active Step Form */}
-        <div className="lg:col-span-6 space-y-4">
+        <div className="lg:col-span-6 space-y-5">
           {step === 1 && (
-            <div className="enterprise-card p-6 space-y-4">
-              <h2 className="text-base font-bold m-0">Langkah 1 — Pilih Perusahaan &amp; Lowongan</h2>
+            <div className="surface-card p-5 sm:p-6 space-y-4">
+              <h2 className="font-display text-lg font-semibold m-0">
+                Langkah 1: Pilih Perusahaan &amp; Lowongan
+              </h2>
 
               {loadingCompanies ? (
-                <p className="text-xs text-slate-500">Memuat daftar perusahaan terdaftar...</p>
+                <p className="text-sm text-[var(--text-secondary)] m-0">
+                  Memuat daftar perusahaan dan lowongan aktif...
+                </p>
               ) : companies.length === 0 ? (
-                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
-                  <div className="text-xs font-bold text-amber-800">
-                    Belum ada lowongan aktif yang dipublikasikan oleh akun Perusahaan.
+                <div className="p-4 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--primitive-amber-200)] space-y-3">
+                  <div className="text-sm font-semibold text-[var(--color-warning)]">
+                    Belum ada lowongan aktif dari perusahaan terdaftar.
                   </div>
-                  <p className="text-xs text-amber-700 m-0">
-                    Anda tetap dapat melanjutkan dalam <strong>Mode Latihan Mandiri</strong> dengan mengetik target posisi di bawah:
+                  <p className="text-xs text-[var(--text-primary)] m-0 leading-relaxed">
+                    Anda tetap dapat mengikuti <strong>Mode Simulasi Mandiri</strong> dengan menentukan posisi target di bawah ini:
                   </p>
-                  <input
-                    type="text"
-                    className="input-field"
-                    value={practiceRole}
-                    onChange={(e) => setPracticeRole(e.target.value)}
-                    placeholder="Contoh: Frontend Developer"
-                  />
+                  <div>
+                    <label htmlFor="practice-role" className="text-xs font-semibold block mb-1">
+                      Target Posisi Simulasi
+                    </label>
+                    <input
+                      id="practice-role"
+                      type="text"
+                      className="input-field"
+                      value={practiceRole}
+                      onChange={(e) => setPracticeRole(e.target.value)}
+                      placeholder="Misalnya: Frontend Developer"
+                    />
+                  </div>
                 </div>
               ) : (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Perusahaan</label>
+                    <label htmlFor="select-company" className="block text-sm font-medium mb-1.5">
+                      Pilih Perusahaan
+                    </label>
                     <select
+                      id="select-company"
                       className="input-field"
                       value={selectedCompanyId}
                       onChange={(e) => {
@@ -625,8 +640,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Posisi Lowongan</label>
+                    <label htmlFor="select-job" className="block text-sm font-medium mb-1.5">
+                      Pilih Posisi Lowongan
+                    </label>
                     <select
+                      id="select-job"
                       className="input-field"
                       value={selectedJobId}
                       onChange={(e) => {
@@ -637,24 +655,35 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     >
                       {(selectedCompany?.jobs || []).map((j) => (
                         <option key={j.id} value={j.id}>
-                          {j.title} — {j.location} ({j.employment_type})
+                          {j.title} ({j.location}, {j.employment_type})
                         </option>
                       ))}
                     </select>
                   </div>
 
                   {selectedJob && (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
-                      <div className="font-bold text-[#0f172a]">{selectedJob.title} • {selectedCompany.company_name}</div>
-                      {selectedCompany.description && (
-                        <p className="text-slate-500 m-0">{selectedCompany.description}</p>
+                    <div className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-secondary)]">
+                      <div className="text-sm font-semibold text-[var(--text-primary)]">
+                        {selectedJob.title} / {selectedCompany.company_name}
+                      </div>
+                      {selectedCompany.description && <p className="m-0">{selectedCompany.description}</p>}
+                      <div>
+                        <strong className="text-[var(--text-primary)]">Deskripsi:</strong>{' '}
+                        {selectedJob.description}
+                      </div>
+                      {selectedJob.min_education && (
+                        <div>
+                          <strong className="text-[var(--text-primary)]">Pendidikan minimal:</strong>{' '}
+                          {selectedJob.min_education}
+                        </div>
                       )}
-                      <div><strong>Deskripsi Pekerjaan:</strong> {selectedJob.description}</div>
-                      {selectedJob.min_education && <div><strong>Pendidikan Min:</strong> {selectedJob.min_education}</div>}
                       {selectedJob.technicalSkills?.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-1">
+                        <div className="flex flex-wrap gap-1.5 pt-1">
                           {selectedJob.technicalSkills.map((sk, i) => (
-                            <span key={i} className="px-2 py-0.5 rounded bg-blue-50 text-[#2563eb] font-semibold">
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-medium"
+                            >
                               {sk}
                             </span>
                           ))}
@@ -665,13 +694,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="btn-primary w-full py-2.5"
-              >
-                <span>Lanjut ke Informasi Kandidat</span>
-                <ArrowRight size={16} />
+              <button type="button" onClick={() => setStep(2)} className="btn-primary w-full">
+                <span>Lanjut ke Data Kandidat</span>
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -682,51 +707,76 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 e.preventDefault();
                 setStep(3);
               }}
-              className="enterprise-card p-6 space-y-4"
+              className="surface-card p-5 sm:p-6 space-y-4"
             >
-              <h2 className="text-base font-bold m-0">Langkah 2 — Lengkapi Informasi Kandidat</h2>
+              <h2 className="font-display text-lg font-semibold m-0">
+                Langkah 2: Lengkapi Informasi Kandidat
+              </h2>
 
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">
+              <div
+                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+                role="group"
+                aria-label="Metode pengisian biodata"
+              >
                 <button
                   type="button"
+                  aria-pressed={bioMethod === 'manual'}
                   onClick={() => setBioMethod('manual')}
-                  className={`py-2 rounded-lg text-xs font-bold border-0 cursor-pointer ${
-                    bioMethod === 'manual' ? 'bg-white text-[#2563eb] shadow-xs' : 'bg-transparent text-slate-600'
+                  className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                    bioMethod === 'manual'
+                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
+                      : 'bg-transparent text-[var(--text-secondary)] border-transparent'
                   }`}
                 >
-                  Opsi A: Biodata Manual
+                  Isi Manual
                 </button>
                 <button
                   type="button"
+                  aria-pressed={bioMethod === 'cv'}
                   onClick={() => setBioMethod('cv')}
-                  className={`py-2 rounded-lg text-xs font-bold border-0 cursor-pointer ${
-                    bioMethod === 'cv' ? 'bg-white text-[#2563eb] shadow-xs' : 'bg-transparent text-slate-600'
+                  className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                    bioMethod === 'cv'
+                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
+                      : 'bg-transparent text-[var(--text-secondary)] border-transparent'
                   }`}
                 >
-                  Opsi B: Upload CV (Otomatis)
+                  Unggah CV Otomatis
                 </button>
               </div>
 
               {bioMethod === 'cv' && (
-                <label className="block p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 text-center cursor-pointer">
-                  <UploadCloud size={22} className="mx-auto text-[#2563eb] mb-1" />
-                  <div className="text-xs font-bold text-[#2563eb]">
-                    {uploadingCv ? 'Mengekstrak data CV dengan AI...' : 'Klik untuk Upload CV (PDF / DOCX)'}
+                <label
+                  htmlFor="interview-cv-upload"
+                  className="block p-5 rounded-xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-page)] text-center"
+                >
+                  <UploadCloud
+                    size={22}
+                    className="mx-auto text-[var(--color-primary)] mb-1.5"
+                    aria-hidden="true"
+                  />
+                  <div className="text-sm font-semibold text-[var(--color-primary)]">
+                    {uploadingCv ? 'Mengekstrak data CV...' : 'Pilih file CV (PDF atau DOCX)'}
                   </div>
-                  <div className="text-[11px] text-slate-500">Data akan otomatis mengisi form di bawah untuk Anda konfirmasi</div>
+                  <div className="text-xs text-[var(--text-muted)] mt-1">
+                    Hasil ekstraksi akan mengisi formulir di bawah untuk Anda tinjau.
+                  </div>
                   <input
+                    id="interview-cv-upload"
                     type="file"
                     accept=".pdf,.docx"
                     onChange={(e) => handleCvAutoPopulate(e.target.files?.[0])}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-semibold block mb-1">Nama Lengkap *</label>
+                  <label htmlFor="bio-name" className="text-xs font-semibold block mb-1">
+                    Nama Lengkap
+                  </label>
                   <input
+                    id="bio-name"
                     className="input-field"
                     value={biodata.fullName}
                     onChange={(e) => setBiodata({ ...biodata, fullName: e.target.value })}
@@ -734,8 +784,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Email *</label>
+                  <label htmlFor="bio-email" className="text-xs font-semibold block mb-1">
+                    Email
+                  </label>
                   <input
+                    id="bio-email"
                     type="email"
                     className="input-field"
                     value={biodata.email}
@@ -744,32 +797,44 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">No. Telepon</label>
+                  <label htmlFor="bio-phone" className="text-xs font-semibold block mb-1">
+                    Nomor Telepon
+                  </label>
                   <input
+                    id="bio-phone"
                     className="input-field"
                     value={biodata.phone}
                     onChange={(e) => setBiodata({ ...biodata, phone: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Pendidikan Terakhir</label>
+                  <label htmlFor="bio-edu" className="text-xs font-semibold block mb-1">
+                    Pendidikan Terakhir
+                  </label>
                   <input
+                    id="bio-edu"
                     className="input-field"
                     value={biodata.education}
                     onChange={(e) => setBiodata({ ...biodata, education: e.target.value })}
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="font-semibold block mb-1">Keahlian Utama (Skills)</label>
+                  <label htmlFor="bio-skills" className="text-xs font-semibold block mb-1">
+                    Keahlian Utama
+                  </label>
                   <input
+                    id="bio-skills"
                     className="input-field"
                     value={biodata.skills}
                     onChange={(e) => setBiodata({ ...biodata, skills: e.target.value })}
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="font-semibold block mb-1">Ringkasan Pengalaman Kerja / Proyek</label>
+                  <label htmlFor="bio-exp" className="text-xs font-semibold block mb-1">
+                    Ringkasan Pengalaman Kerja / Proyek
+                  </label>
                   <textarea
+                    id="bio-exp"
                     rows={2}
                     className="input-field"
                     value={biodata.workExperience}
@@ -778,52 +843,79 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
               </div>
 
-              <div className="flex justify-between gap-3">
-                <button type="button" onClick={() => setStep(1)} className="btn-secondary">Kembali</button>
+              <div className="flex flex-wrap justify-between gap-3 pt-1">
+                <button type="button" onClick={() => setStep(1)} className="btn-secondary">
+                  Kembali
+                </button>
                 <button type="submit" className="btn-primary">
-                  <span>Tinjau &amp; Kirim Lamaran</span>
-                  <ArrowRight size={15} />
+                  <span>Tinjau Lamaran</span>
+                  <ArrowRight size={15} aria-hidden="true" />
                 </button>
               </div>
             </form>
           )}
 
           {step === 3 && (
-            <form onSubmit={handleSubmitApplicationStep} className="enterprise-card p-6 space-y-4">
-              <h2 className="text-base font-bold m-0">Langkah 3 — Konfirmasi &amp; Kirim Lamaran</h2>
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <div><strong>Perusahaan:</strong> {selectedCompany?.company_name || 'Latihan Mandiri'}</div>
-                <div><strong>Posisi:</strong> {selectedJob?.title || practiceRole}</div>
-                <div><strong>Kandidat:</strong> {biodata.fullName} ({biodata.email})</div>
-                <div><strong>Metode Data:</strong> {bioMethod === 'cv' ? 'Ekstraksi CV Terkonfirmasi' : 'Biodata Manual'}</div>
+            <form onSubmit={handleSubmitApplicationStep} className="surface-card p-5 sm:p-6 space-y-4">
+              <h2 className="font-display text-lg font-semibold m-0">
+                Langkah 3: Konfirmasi &amp; Kirim Lamaran
+              </h2>
+              <div className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] space-y-1.5">
+                <div>
+                  <strong className="text-[var(--text-primary)]">Perusahaan:</strong>{' '}
+                  {selectedCompany?.company_name || 'Simulasi Mandiri'}
+                </div>
+                <div>
+                  <strong className="text-[var(--text-primary)]">Posisi:</strong>{' '}
+                  {selectedJob?.title || practiceRole}
+                </div>
+                <div>
+                  <strong className="text-[var(--text-primary)]">Kandidat:</strong>{' '}
+                  {biodata.fullName} ({biodata.email})
+                </div>
+                <div>
+                  <strong className="text-[var(--text-primary)]">Sumber Data:</strong>{' '}
+                  {bioMethod === 'cv' ? 'Ekstraksi CV terkonfirmasi' : 'Biodata manual'}
+                </div>
               </div>
-              <div className="flex justify-between gap-3">
-                <button type="button" onClick={() => setStep(2)} className="btn-secondary">Ubah Data</button>
+              <div className="flex flex-wrap justify-between gap-3">
+                <button type="button" onClick={() => setStep(2)} className="btn-secondary">
+                  Ubah Data
+                </button>
                 <button type="submit" className="btn-primary" disabled={submittingStep}>
-                  {submittingStep && <Loader2 size={15} className="animate-spin" />}
-                  <span>Kirim Lamaran &amp; Lanjut Wawancara</span>
+                  {submittingStep && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
+                  <span>Kirim &amp; Lanjut ke Persiapan</span>
                 </button>
               </div>
             </form>
           )}
 
           {step === 4 && (
-            <div className="enterprise-card p-6 space-y-4">
-              <h2 className="text-base font-bold m-0">Langkah 4 — Persiapan Wawancara AI</h2>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50">
-                  <div className="text-slate-500">Format &amp; Durasi</div>
-                  <div className="font-bold mt-0.5">7 Pertanyaan Adaptif (~10–15 mnt)</div>
+            <div className="surface-card p-5 sm:p-6 space-y-4">
+              <h2 className="font-display text-lg font-semibold m-0">
+                Langkah 4: Persiapan Wawancara
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                  <div className="text-[var(--text-muted)]">Format &amp; Durasi</div>
+                  <div className="font-semibold text-[var(--text-primary)] mt-1">
+                    7 pertanyaan adaptif (sekitar 10 hingga 15 menit)
+                  </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50">
-                  <div className="text-slate-500">Metode Jawaban</div>
-                  <div className="font-bold mt-0.5">Suara (Mikrofon) + Teks</div>
+                <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                  <div className="text-[var(--text-muted)]">Metode Jawaban</div>
+                  <div className="font-semibold text-[var(--text-primary)] mt-1">
+                    Suara (mikrofon) atau teks
+                  </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Bahasa Wawancara</label>
+                <label htmlFor="interview-lang" className="block text-sm font-medium mb-1.5">
+                  Bahasa Wawancara
+                </label>
                 <select
+                  id="interview-lang"
                   className="input-field"
                   value={interviewLang}
                   onChange={(e) => setInterviewLang(e.target.value)}
@@ -833,15 +925,15 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </select>
               </div>
 
-              <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+              <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] p-3.5 rounded-xl bg-[var(--color-primary-soft)] border border-[var(--color-primary-border)] leading-relaxed">
                 <input
                   type="checkbox"
                   checked={consentGiven}
                   onChange={(e) => setConsentGiven(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-0.5 w-4 h-4 shrink-0"
                 />
                 <span>
-                  Saya memahami bahwa jawaban wawancara diproses secara aman oleh AI untuk evaluasi kompetensi posisi yang dilamar, dan audio mentah tidak disimpan permanen secara default.
+                  Saya memahami bahwa jawaban wawancara diproses untuk mengevaluasi kompetensi posisi yang dilamar, dan rekaman audio mentah tidak disimpan permanen secara default.
                 </span>
               </label>
 
@@ -849,40 +941,59 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 type="button"
                 onClick={handleLaunchInterview}
                 disabled={submittingStep}
-                className="btn-primary w-full py-3 text-sm"
+                className="btn-accent w-full"
               >
-                {submittingStep ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                <span>Mulai Wawancara Sekarang →</span>
+                {submittingStep ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Video size={16} aria-hidden="true" />
+                )}
+                <span>Mulai Sesi Wawancara</span>
               </button>
             </div>
           )}
 
-          {/* Tips Card like Screen 4 */}
-          <div className="enterprise-card p-5 space-y-2.5 bg-[#f8fbff]">
-            <div className="text-xs font-bold text-[#0f172a]">Tips Sebelum Wawancara</div>
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
-              <span>Pelajari deskripsi pekerjaan dan kompetensi utama posisi.</span>
+          <div className="surface-card p-5 space-y-2.5">
+            <div className="text-sm font-semibold text-[var(--text-primary)]">
+              Catatan Sebelum Memulai
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
-              <span>Gunakan metode STAR (Situation, Task, Action, Result) saat menjawab.</span>
+            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <CheckCircle2
+                size={15}
+                className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>Baca kembali deskripsi pekerjaan dan kompetensi utama posisi yang dilamar.</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <ShieldCheck size={15} className="text-[#2563eb] shrink-0" />
-              <span>Pastikan mikrofon aktif dan berada di ruangan yang kondusif.</span>
+            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <CheckCircle2
+                size={15}
+                className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>Gunakan struktur STAR (Situasi, Tugas, Tindakan, Hasil) agar jawaban terarah.</span>
+            </div>
+            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <ShieldCheck
+                size={15}
+                className="text-[var(--color-primary)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>Pastikan izin mikrofon aktif atau siapkan keyboard untuk menjawab via teks.</span>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Live Dark Preview Stage like Mockup Screen 4 */}
         <div className="lg:col-span-6">
-          <div className="rounded-3xl bg-[#0b1324] p-4 shadow-xl border border-slate-800">
-            <div className="h-[390px] relative rounded-2xl overflow-hidden">
+          <div className="rounded-2xl bg-[var(--bg-rail)] p-4 border border-white/10">
+            <div className="h-[360px] sm:h-[400px] relative rounded-xl overflow-hidden">
               <InterviewerAvatar3D status="idle" />
-              <div className="absolute bottom-4 right-4 max-w-xs bg-white text-[#0f172a] px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold">
-                Halo {biodata.fullName?.split(' ')[0] || 'Kandidat'}, siap untuk memulai wawancara untuk posisi{' '}
-                <span className="text-[#2563eb]">{selectedJob?.title || practiceRole}</span>?
+              <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:max-w-xs bg-[var(--bg-surface)] text-[var(--text-primary)] px-4 py-3 rounded-xl border border-[var(--border-subtle)] shadow-lg text-xs font-medium leading-relaxed">
+                Halo {biodata.fullName?.split(' ')[0] || 'Kandidat'}, siap memulai wawancara untuk posisi{' '}
+                <span className="font-semibold text-[var(--color-primary)]">
+                  {selectedJob?.title || practiceRole}
+                </span>
+                ?
               </div>
             </div>
           </div>

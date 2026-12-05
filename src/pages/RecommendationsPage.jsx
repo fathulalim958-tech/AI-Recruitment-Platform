@@ -4,6 +4,7 @@ import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
 import EmptyState from '../components/common/EmptyState';
+import SkeletonCard from '../components/common/SkeletonCard';
 
 export default function RecommendationsPage({ onStartInterview }) {
   const { addToast } = useApp();
@@ -29,7 +30,7 @@ export default function RecommendationsPage({ onStartInterview }) {
       setMaterials((prev) =>
         prev.map((m) => (m.id === materialId ? { ...m, progress_status: status } : m))
       );
-      addToast('Progres belajar diperbarui.', 'success');
+      addToast('Progres belajar berhasil diperbarui.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -42,89 +43,115 @@ export default function RecommendationsPage({ onStartInterview }) {
     <div className="space-y-6">
       <PageHeader
         title="Panduan Belajar Personal"
-        subtitle="Rekomendasi topik, materi penjelasan, dan latihan soal berdasarkan evaluasi wawancara Anda."
+        subtitle="Topik pendalaman dan soal latihan yang disusun berdasarkan hasil evaluasi wawancara Anda."
       />
 
-      {!loading && materials.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={4} />
+        </div>
+      ) : materials.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="Belum Ada Materi Belajar Personal"
-          description="Ikuti sesi wawancara AI terlebih dahulu agar sistem dapat menyusun kurikulum belajar spesifik sesuai kompetensi yang perlu Anda tingkatkan."
-          actionLabel="Mulai Wawancara AI"
+          title="Belum ada materi belajar tersusun"
+          description="Selesaikan satu sesi wawancara agar sistem dapat menyiapkan topik belajar dan soal latihan sesuai kompetensi yang perlu diperkuat."
+          actionLabel="Mulai Wawancara"
           onAction={onStartInterview}
         />
       ) : (
         <>
-          {/* Progress Bar Summary */}
-          <div className="enterprise-card p-6 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span>Progres Penyelesaian Materi Belajar</span>
-              <span className="text-[#2563eb]">{completedCount} dari {materials.length} selesai ({pct}%)</span>
+          <div className="surface-card p-5 sm:p-6 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Progres penyelesaian materi
+              </span>
+              <span className="font-mono-num text-xs font-semibold text-[var(--color-primary)]">
+                {completedCount} dari {materials.length} selesai ({pct}%)
+              </span>
             </div>
-            <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-              <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--color-primary)] transition-all"
+                style={{ width: `${pct}%` }}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {materials.map((mat) => (
-              <div key={mat.id} className="enterprise-card p-6 flex flex-col justify-between gap-4">
+              <article
+                key={mat.id}
+                className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4"
+              >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2563eb] text-[11px] font-bold">
-                      {mat.competency_tag} • {mat.timeframe}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-xs font-medium">
+                      {mat.competency_tag} / {mat.timeframe}
                     </span>
                     <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${
                         mat.priority === 'HIGH'
-                          ? 'bg-rose-50 text-rose-600'
-                          : 'bg-amber-50 text-amber-600'
+                          ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--primitive-crimson-200)]'
+                          : 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--primitive-amber-200)]'
                       }`}
                     >
                       Prioritas {mat.priority}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-bold m-0">{mat.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed m-0">{mat.explanation}</p>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)] m-0">
+                    {mat.title}
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
+                    {mat.explanation}
+                  </p>
 
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
-                    <div className="font-bold text-slate-700 mb-1">Soal Latihan Mandiri:</div>
-                    <div className="text-slate-600">{mat.practice_question}</div>
+                  <div className="p-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs">
+                    <div className="font-semibold text-[var(--text-primary)] mb-1">
+                      Latihan mandiri
+                    </div>
+                    <div className="text-[var(--text-secondary)] leading-relaxed">
+                      {mat.practice_question}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                     {mat.progress_status === 'completed' ? (
                       <>
-                        <CheckCircle2 size={15} className="text-emerald-500" />
-                        <span className="text-emerald-700">Selesai Dipelajari</span>
+                        <CheckCircle2 size={15} className="text-[var(--color-primary)]" aria-hidden="true" />
+                        <span className="text-[var(--color-primary)]">Selesai dipelajari</span>
                       </>
                     ) : mat.progress_status === 'in_progress' ? (
                       <>
-                        <PlayCircle size={15} className="text-blue-500" />
-                        <span className="text-blue-700">Sedang Dipelajari</span>
+                        <PlayCircle size={15} className="text-[var(--color-warning)]" aria-hidden="true" />
+                        <span className="text-[var(--color-warning)]">Sedang dipelajari</span>
                       </>
                     ) : (
                       <>
-                        <Clock size={15} />
-                        <span>Belum Dimulai</span>
+                        <Clock size={15} aria-hidden="true" />
+                        <span>Belum dimulai</span>
                       </>
                     )}
                   </span>
 
+                  <label className="sr-only" htmlFor={`progress-${mat.id}`}>
+                    Ubah status belajar untuk {mat.title}
+                  </label>
                   <select
-                    className="rounded-lg border border-slate-300 text-xs px-2.5 py-1.5 font-semibold bg-white"
+                    id={`progress-${mat.id}`}
+                    className="input-field sm:w-auto text-xs py-2"
                     value={mat.progress_status}
                     onChange={(e) => handleStatusChange(mat.id, e.target.value)}
                   >
-                    <option value="not_started">Belum Dimulai</option>
-                    <option value="in_progress">Sedang Dipelajari</option>
-                    <option value="completed">Tandai Selesai</option>
+                    <option value="not_started">Belum dimulai</option>
+                    <option value="in_progress">Sedang dipelajari</option>
+                    <option value="completed">Tandai selesai</option>
                   </select>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </>

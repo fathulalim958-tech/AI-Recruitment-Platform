@@ -5,6 +5,7 @@ import { useApp } from '../../contexts/AppContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
 import EmptyState from '../../components/common/EmptyState';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import SkeletonCard from '../../components/common/SkeletonCard';
 
 const EMPTY_JOB = {
   title: '',
@@ -111,7 +112,7 @@ export default function CompanyJobsPage() {
         addToast('Lowongan berhasil diperbarui.', 'success');
       } else {
         await api.createCompanyJob(payload);
-        addToast('Lowongan kerja baru berhasil dipublikasikan!', 'success');
+        addToast('Lowongan kerja baru berhasil dipublikasikan.', 'success');
       }
       setModalOpen(false);
       loadJobs();
@@ -139,7 +140,7 @@ export default function CompanyJobsPage() {
       await api.deleteCompanyJob(deleteId);
       setDeleteId(null);
       loadJobs();
-      addToast('Lowongan berhasil dihapus.', 'info');
+      addToast('Lowongan telah dihapus.', 'info');
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -156,137 +157,231 @@ export default function CompanyJobsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Manajemen Lowongan"
-        subtitle="Kelola lowongan pekerjaan di perusahaan Anda."
+        title="Lowongan Kerja"
+        subtitle="Publikasikan posisi baru, atur kompetensi wawancara, dan pantau jumlah pelamar per lowongan."
         action={
           <button type="button" onClick={openCreate} className="btn-primary">
-            <Plus size={16} />
+            <Plus size={16} aria-hidden="true" />
             <span>Buat Lowongan</span>
           </button>
         }
       />
 
-      {!loading && jobs.length === 0 ? (
+      {loading ? (
+        <SkeletonCard lines={5} />
+      ) : jobs.length === 0 ? (
         <EmptyState
-          title="Belum Ada Lowongan Kerja"
-          description="Publikasikan lowongan pertama perusahaan Anda agar pencari kerja dapat melamar dan mengikuti wawancara AI."
-          actionLabel="+ Buat Lowongan Pertama"
+          title="Belum ada lowongan kerja"
+          description="Publikasikan lowongan pertama perusahaan Anda agar pencari kerja dapat melamar dan mengikuti sesi wawancara."
+          actionLabel="Buat Lowongan Pertama"
           onAction={openCreate}
         />
       ) : (
-        <div className="enterprise-card p-6 space-y-4">
+        <div className="surface-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search size={15} className="absolute left-3.5 top-3 text-slate-400" />
+            <div className="relative flex-1 max-w-md">
+              <label htmlFor="jobs-search" className="sr-only">
+                Cari posisi atau departemen
+              </label>
+              <Search
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
               <input
-                className="input-field pl-9"
-                placeholder="Cari posisi atau departemen..."
+                id="jobs-search"
+                className="input-field pl-10"
+                placeholder="Cari posisi, departemen, atau lokasi..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <select
-              className="input-field sm:w-48"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="ALL">Semua Status</option>
-              <option value="active">Aktif</option>
-              <option value="inactive">Nonaktif</option>
-              <option value="archived">Diarsipkan</option>
-            </select>
+            <div>
+              <label htmlFor="jobs-status" className="sr-only">
+                Filter status lowongan
+              </label>
+              <select
+                id="jobs-status"
+                className="input-field sm:w-48"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="ALL">Semua Status</option>
+                <option value="active">Aktif</option>
+                <option value="inactive">Nonaktif</option>
+                <option value="archived">Diarsipkan</option>
+              </select>
+            </div>
           </div>
 
-          {/* Table Matching Screen 8 */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                  <th className="py-3 pr-4">Posisi</th>
-                  <th className="py-3 px-3">Departemen</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Pelamar</th>
-                  <th className="py-3 px-3">Tanggal Dibuat</th>
-                  <th className="py-3 pl-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+          {filtered.length === 0 ? (
+            <p className="text-sm text-[var(--text-secondary)] py-6 text-center m-0">
+              Tidak ada lowongan yang sesuai dengan pencarian saat ini.
+            </p>
+          ) : (
+            <>
+              <div className="space-y-3 md:hidden">
                 {filtered.map((job) => (
-                  <tr key={job.id} className="hover:bg-slate-50/70">
-                    <td className="py-3.5 pr-4">
-                      <div className="font-bold text-[#0f172a]">{job.title}</div>
-                      <div className="text-xs text-slate-500">{job.location} • {job.employment_type}</div>
-                    </td>
-                    <td className="py-3.5 px-3 text-slate-700">{job.department}</td>
-                    <td className="py-3.5 px-3">
-                      <StatusBadge status={job.status} />
-                    </td>
-                    <td className="py-3.5 px-3 font-bold text-[#0f172a]">{job.applicant_count || 0}</td>
-                    <td className="py-3.5 px-3 text-xs text-slate-500">
-                      {new Date(job.created_at).toLocaleDateString('id-ID', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    <td className="py-3.5 pl-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(job)}
-                          className="p-1.5 rounded-lg text-[#2563eb] hover:bg-blue-50 bg-transparent border-0 cursor-pointer"
-                          title="Edit Lowongan"
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(job)}
-                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 bg-transparent border-0 cursor-pointer"
-                          title={job.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}
-                        >
-                          <Power size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteId(job.id)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 bg-transparent border-0 cursor-pointer"
-                          title="Hapus Lowongan"
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                  <article
+                    key={job.id}
+                    className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                          {job.title}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {job.department} / {job.location} ({job.employment_type})
+                        </div>
                       </div>
-                    </td>
-                  </tr>
+                      <StatusBadge status={job.status} />
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                      <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                        {job.applicant_count || 0} pelamar
+                      </span>
+                      <span>
+                        {new Date(job.created_at).toLocaleDateString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(job)}
+                        className="btn-secondary flex-1 text-xs"
+                      >
+                        <Edit3 size={14} aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(job)}
+                        className="btn-secondary px-3 text-xs"
+                        aria-label={job.status === 'active' ? `Nonaktifkan ${job.title}` : `Aktifkan ${job.title}`}
+                      >
+                        <Power size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteId(job.id)}
+                        className="btn-secondary px-3 text-xs text-[var(--color-danger)]"
+                        aria-label={`Hapus ${job.title}`}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
+                      <th className="py-3 pr-4">Posisi</th>
+                      <th className="py-3 px-3">Departemen</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3">Pelamar</th>
+                      <th className="py-3 px-3">Tanggal Dibuat</th>
+                      <th className="py-3 pl-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {filtered.map((job) => (
+                      <tr key={job.id} className="hover:bg-[var(--bg-page)] transition-colors">
+                        <td className="py-3.5 pr-4">
+                          <div className="font-semibold text-[var(--text-primary)]">{job.title}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">
+                            {job.location} / {job.employment_type}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3 text-[var(--text-secondary)]">{job.department}</td>
+                        <td className="py-3.5 px-3">
+                          <StatusBadge status={job.status} />
+                        </td>
+                        <td className="py-3.5 px-3 font-mono-num font-semibold text-[var(--text-primary)]">
+                          {job.applicant_count || 0}
+                        </td>
+                        <td className="py-3.5 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                          {new Date(job.created_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-3.5 pl-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(job)}
+                              className="w-10 h-10 rounded-lg text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] bg-transparent border-0 inline-flex items-center justify-center"
+                              aria-label={`Edit lowongan ${job.title}`}
+                              title="Edit lowongan"
+                            >
+                              <Edit3 size={16} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(job)}
+                              className="w-10 h-10 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] bg-transparent border-0 inline-flex items-center justify-center"
+                              aria-label={job.status === 'active' ? `Nonaktifkan ${job.title}` : `Aktifkan ${job.title}`}
+                              title={job.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}
+                            >
+                              <Power size={16} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteId(job.id)}
+                              className="w-10 h-10 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] bg-transparent border-0 inline-flex items-center justify-center"
+                              aria-label={`Hapus lowongan ${job.title}`}
+                              title="Hapus lowongan"
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       )}
 
-      {/* Create / Edit Vacancy Modal */}
       <Modal
         open={modalOpen}
         title={editingJobId ? 'Edit Lowongan Kerja' : 'Buat Lowongan Kerja Baru'}
         onClose={() => setModalOpen(false)}
         maxWidth="max-w-3xl"
       >
-        <form onSubmit={handleSave} className="space-y-4 text-xs">
+        <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="font-semibold block mb-1">Judul Posisi *</label>
+              <label htmlFor="job-title" className="text-xs font-semibold block mb-1">
+                Judul Posisi
+              </label>
               <input
+                id="job-title"
                 className="input-field"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="Contoh: Frontend Developer"
+                placeholder="Misalnya: Frontend Developer"
                 required
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Departemen *</label>
+              <label htmlFor="job-dept" className="text-xs font-semibold block mb-1">
+                Departemen
+              </label>
               <input
+                id="job-dept"
                 className="input-field"
                 value={form.department}
                 onChange={(e) => setForm({ ...form, department: e.target.value })}
@@ -295,8 +390,11 @@ export default function CompanyJobsPage() {
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Tipe Pekerjaan</label>
+              <label htmlFor="job-type" className="text-xs font-semibold block mb-1">
+                Tipe Pekerjaan
+              </label>
               <select
+                id="job-type"
                 className="input-field"
                 value={form.employmentType}
                 onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
@@ -309,32 +407,44 @@ export default function CompanyJobsPage() {
               </select>
             </div>
             <div>
-              <label className="font-semibold block mb-1">Lokasi</label>
+              <label htmlFor="job-location" className="text-xs font-semibold block mb-1">
+                Lokasi
+              </label>
               <input
+                id="job-location"
                 className="input-field"
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Pendidikan Minimum</label>
+              <label htmlFor="job-edu" className="text-xs font-semibold block mb-1">
+                Pendidikan Minimum
+              </label>
               <input
+                id="job-edu"
                 className="input-field"
                 value={form.minEducation}
                 onChange={(e) => setForm({ ...form, minEducation: e.target.value })}
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Pengalaman Minimum</label>
+              <label htmlFor="job-exp" className="text-xs font-semibold block mb-1">
+                Pengalaman Minimum
+              </label>
               <input
+                id="job-exp"
                 className="input-field"
                 value={form.minExperience}
                 onChange={(e) => setForm({ ...form, minExperience: e.target.value })}
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Bahasa Wawancara AI</label>
+              <label htmlFor="job-lang" className="text-xs font-semibold block mb-1">
+                Bahasa Wawancara
+              </label>
               <select
+                id="job-lang"
                 className="input-field"
                 value={form.interviewLanguage}
                 onChange={(e) => setForm({ ...form, interviewLanguage: e.target.value })}
@@ -344,8 +454,11 @@ export default function CompanyJobsPage() {
               </select>
             </div>
             <div>
-              <label className="font-semibold block mb-1">Status Publikasi</label>
+              <label htmlFor="job-status" className="text-xs font-semibold block mb-1">
+                Status Publikasi
+              </label>
               <select
+                id="job-status"
                 className="input-field"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -358,8 +471,11 @@ export default function CompanyJobsPage() {
           </div>
 
           <div>
-            <label className="font-semibold block mb-1">Deskripsi Pekerjaan *</label>
+            <label htmlFor="job-desc" className="text-xs font-semibold block mb-1">
+              Deskripsi Pekerjaan
+            </label>
             <textarea
+              id="job-desc"
               rows={3}
               className="input-field"
               value={form.description}
@@ -370,8 +486,11 @@ export default function CompanyJobsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="font-semibold block mb-1">Keahlian Teknis Wajib (pisahkan koma)</label>
+              <label htmlFor="job-tech" className="text-xs font-semibold block mb-1">
+                Keahlian Teknis Wajib (pisahkan koma)
+              </label>
               <input
+                id="job-tech"
                 className="input-field"
                 value={form.technicalSkillsText}
                 onChange={(e) => setForm({ ...form, technicalSkillsText: e.target.value })}
@@ -379,8 +498,11 @@ export default function CompanyJobsPage() {
               />
             </div>
             <div>
-              <label className="font-semibold block mb-1">Soft Skills (pisahkan koma)</label>
+              <label htmlFor="job-soft" className="text-xs font-semibold block mb-1">
+                Soft Skills (pisahkan koma)
+              </label>
               <input
+                id="job-soft"
                 className="input-field"
                 value={form.softSkillsText}
                 onChange={(e) => setForm({ ...form, softSkillsText: e.target.value })}
@@ -390,8 +512,11 @@ export default function CompanyJobsPage() {
           </div>
 
           <div>
-            <label className="font-semibold block mb-1">Kompetensi yang Dievaluasi Pewawancara AI (pisahkan koma)</label>
+            <label htmlFor="job-comp" className="text-xs font-semibold block mb-1">
+              Kompetensi Wawancara (pisahkan koma)
+            </label>
             <input
+              id="job-comp"
               className="input-field"
               value={form.competenciesText}
               onChange={(e) => setForm({ ...form, competenciesText: e.target.value })}
@@ -399,8 +524,11 @@ export default function CompanyJobsPage() {
           </div>
 
           <div>
-            <label className="font-semibold block mb-1">Kualifikasi Tambahan (1 baris per poin)</label>
+            <label htmlFor="job-req" className="text-xs font-semibold block mb-1">
+              Kualifikasi Tambahan (1 baris per poin)
+            </label>
             <textarea
+              id="job-req"
               rows={2}
               className="input-field"
               value={form.requirementsText}
@@ -408,8 +536,10 @@ export default function CompanyJobsPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Batal</button>
+          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+            <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
+              Batal
+            </button>
             <button type="submit" className="btn-primary" disabled={saving}>
               {saving ? 'Menyimpan...' : editingJobId ? 'Simpan Perubahan' : 'Publikasikan Lowongan'}
             </button>
@@ -419,9 +549,9 @@ export default function CompanyJobsPage() {
 
       <ConfirmDialog
         open={Boolean(deleteId)}
-        title="Hapus Lowongan Kerja?"
-        description="Seluruh data lowongan ini akan dihapus dari perusahaan Anda."
-        confirmLabel="Hapus"
+        title="Hapus lowongan kerja?"
+        description="Seluruh data lowongan ini akan dihapus dari daftar perusahaan Anda."
+        confirmLabel="Hapus Lowongan"
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />

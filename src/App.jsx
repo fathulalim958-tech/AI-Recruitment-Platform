@@ -3,11 +3,9 @@ import { AppProvider, useApp } from './contexts/AppContext';
 import AppLayout from './layouts/AppLayout';
 import ToastContainer from './components/common/ToastContainer';
 
-// Public & Auth
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 
-// User Role Pages
 import DashboardPage from './pages/DashboardPage';
 import CvAnalyzerPage from './pages/CvAnalyzerPage';
 import InterviewPage from './pages/InterviewPage';
@@ -16,7 +14,6 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import RecommendationsPage from './pages/RecommendationsPage';
 import ProfilePage from './pages/ProfilePage';
 
-// Company Role Pages
 import CompanyDashboardPage from './pages/company/CompanyDashboardPage';
 import CompanyProfilePage from './pages/company/CompanyProfilePage';
 import CompanyJobsPage from './pages/company/CompanyJobsPage';
@@ -30,17 +27,14 @@ import CompanySettingsPage from './pages/company/CompanySettingsPage';
 function MainRouter() {
   const { user, authLoading } = useApp();
 
-  // Public navigation state ('landing' | 'auth')
   const [publicView, setPublicView] = useState('landing');
   const [authConfig, setAuthConfig] = useState({ mode: 'login', role: 'user' });
 
-  // Authenticated route state
   const [route, setRoute] = useState('dashboard');
   const [preselectedJob, setPreselectedJob] = useState(null);
   const [selectedHistoryId, setSelectedHistoryId] = useState(null);
   const [selectedApplicantId, setSelectedApplicantId] = useState(null);
 
-  // Sync default dashboard route whenever logged-in user role changes
   useEffect(() => {
     if (user?.role === 'company') {
       setRoute((prev) => (prev.startsWith('company-') ? prev : 'company-dashboard'));
@@ -51,13 +45,15 @@ function MainRouter() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f7fb] text-sm font-semibold text-slate-500">
-        Memuat AI Recruitment...
+      <div
+        className="min-h-screen flex items-center justify-center bg-[var(--bg-page)] text-sm font-medium text-[var(--text-secondary)]"
+        role="status"
+      >
+        Memuat sesi AI Recruitment...
       </div>
     );
   }
 
-  // 1. PUBLIC LANDING & AUTH VIEWS (Public Landing Page is ALWAYS shown first!)
   if (!user) {
     if (publicView === 'auth') {
       return (
@@ -98,7 +94,6 @@ function MainRouter() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // 2. COMPANY ROLE DASHBOARD & MODULES
   if (user.role === 'company') {
     const openApplicantDetail = (appId) => {
       setSelectedApplicantId(appId);
@@ -135,7 +130,6 @@ function MainRouter() {
     );
   }
 
-  // 3. USER (JOB SEEKER) ROLE DASHBOARD & MODULES
   return (
     <AppLayout activeRoute={route} onNavigate={handleNavigate}>
       {route === 'dashboard' && (

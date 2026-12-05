@@ -54,7 +54,7 @@ export default function CompanySettingsPage() {
     try {
       setSaving(true);
       await api.updateCompanySettings(settings);
-      addToast('Pengaturan wawancara & rubrik perusahaan berhasil disimpan.', 'success');
+      addToast('Pengaturan wawancara dan rubrik berhasil disimpan.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -68,7 +68,7 @@ export default function CompanySettingsPage() {
       setSavingPwd(true);
       await api.changePassword(pwd);
       setPwd({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      addToast('Password akun perusahaan diperbarui.', 'success');
+      addToast('Kata sandi akun perusahaan berhasil diperbarui.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -76,20 +76,32 @@ export default function CompanySettingsPage() {
     }
   };
 
+  const totalWeight =
+    Number(settings.rubricWeights.technical_accuracy) +
+    Number(settings.rubricWeights.conceptual_understanding) +
+    Number(settings.rubricWeights.answer_relevance) +
+    Number(settings.rubricWeights.problem_solving) +
+    Number(settings.rubricWeights.communication);
+
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Pengaturan Perusahaan"
-        subtitle="Konfigurasi bahasa wawancara AI, bobot rubrik penilaian, preferensi retensi data, dan keamanan akun."
+        subtitle="Atur bahasa wawancara bawaan, bobot rubrik evaluasi, retensi data pelamar, dan keamanan akun."
       />
 
-      <form onSubmit={handleSaveSettings} className="enterprise-card p-6 sm:p-8 space-y-5 text-xs">
-        <h2 className="text-base font-bold m-0">Konfigurasi Wawancara AI &amp; Rubrik Penilaian</h2>
+      <form onSubmit={handleSaveSettings} className="surface-card p-5 sm:p-7 space-y-5">
+        <h2 className="font-display text-lg font-semibold m-0">
+          Konfigurasi Wawancara &amp; Rubrik Penilaian
+        </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="font-semibold block mb-1.5">Bahasa Wawancara Default</label>
+            <label htmlFor="set-lang" className="text-sm font-medium block mb-1.5">
+              Bahasa Wawancara Default
+            </label>
             <select
+              id="set-lang"
               className="input-field"
               value={settings.defaultInterviewLanguage}
               onChange={(e) => setSettings({ ...settings, defaultInterviewLanguage: e.target.value })}
@@ -99,31 +111,50 @@ export default function CompanySettingsPage() {
             </select>
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Jumlah Pertanyaan Wawancara</label>
+            <label htmlFor="set-maxq" className="text-sm font-medium block mb-1.5">
+              Jumlah Pertanyaan
+            </label>
             <input
+              id="set-maxq"
               type="number"
               min={4}
               max={12}
-              className="input-field"
+              className="input-field font-mono-num"
               value={settings.maxQuestions}
               onChange={(e) => setSettings({ ...settings, maxQuestions: Number(e.target.value) })}
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Retensi Data Pelamar (Hari)</label>
+            <label htmlFor="set-retention" className="text-sm font-medium block mb-1.5">
+              Retensi Data (Hari)
+            </label>
             <input
+              id="set-retention"
               type="number"
               min={30}
               max={1825}
-              className="input-field"
+              className="input-field font-mono-num"
               value={settings.retentionDays}
               onChange={(e) => setSettings({ ...settings, retentionDays: Number(e.target.value) })}
             />
           </div>
         </div>
 
-        <div className="space-y-2.5 pt-2">
-          <div className="font-bold text-slate-700">Bobot Rubrik Penilaian AI (Total 100%)</div>
+        <div className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-[var(--text-primary)]">
+              Bobot Rubrik Penilaian (Total harus 100%)
+            </span>
+            <span
+              className={`font-mono-num text-xs font-semibold px-2.5 py-0.5 rounded-md ${
+                totalWeight === 100
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  : 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+              }`}
+            >
+              Total: {totalWeight}%
+            </span>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[
               ['technical_accuracy', 'Teknis (%)'],
@@ -133,12 +164,18 @@ export default function CompanySettingsPage() {
               ['communication', 'Komunikasi (%)'],
             ].map(([key, lbl]) => (
               <div key={key}>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{lbl}</label>
+                <label
+                  htmlFor={`weight-${key}`}
+                  className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+                >
+                  {lbl}
+                </label>
                 <input
+                  id={`weight-${key}`}
                   type="number"
                   min={0}
                   max={100}
-                  className="input-field"
+                  className="input-field font-mono-num"
                   value={settings.rubricWeights[key]}
                   onChange={(e) =>
                     setSettings({
@@ -155,59 +192,76 @@ export default function CompanySettingsPage() {
           </div>
         </div>
 
-        <label className="flex items-center gap-2 cursor-pointer pt-1">
+        <label className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)] pt-1">
           <input
             type="checkbox"
             checked={settings.emailNotifications}
             onChange={(e) => setSettings({ ...settings, emailNotifications: e.target.checked })}
+            className="mt-1 w-4 h-4 shrink-0"
           />
-          <span>Aktifkan notifikasi otomatis saat pelamar menyelesaikan wawancara AI</span>
+          <span>Aktifkan notifikasi otomatis saat pelamar menyelesaikan sesi wawancara</span>
         </label>
 
-        <div className="flex justify-end">
-          <button type="submit" className="btn-primary" disabled={saving}>
-            <Save size={15} />
+        <div className="flex justify-end pt-2">
+          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
+            <Save size={16} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
           </button>
         </div>
       </form>
 
-      <form onSubmit={handleChangePassword} className="enterprise-card p-6 space-y-4 text-xs">
+      <form onSubmit={handleChangePassword} className="surface-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <Lock size={16} className="text-[#2563eb]" />
-          <h2 className="text-base font-bold m-0">Ubah Password Akun Perusahaan</h2>
+          <Lock size={17} className="text-[var(--color-primary)]" aria-hidden="true" />
+          <h2 className="font-display text-lg font-semibold m-0">Ubah Kata Sandi Akun Perusahaan</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            type="password"
-            className="input-field"
-            placeholder="Password Saat Ini"
-            value={pwd.currentPassword}
-            onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })}
-            required
-          />
-          <input
-            type="password"
-            className="input-field"
-            placeholder="Password Baru (min. 8 karakter)"
-            value={pwd.newPassword}
-            onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })}
-            minLength={8}
-            required
-          />
-          <input
-            type="password"
-            className="input-field"
-            placeholder="Konfirmasi Password Baru"
-            value={pwd.confirmPassword}
-            onChange={(e) => setPwd({ ...pwd, confirmPassword: e.target.value })}
-            minLength={8}
-            required
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label htmlFor="comp-pwd-current" className="text-sm font-medium block mb-1.5">
+              Kata Sandi Saat Ini
+            </label>
+            <input
+              id="comp-pwd-current"
+              type="password"
+              className="input-field"
+              value={pwd.currentPassword}
+              onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="comp-pwd-new" className="text-sm font-medium block mb-1.5">
+              Kata Sandi Baru
+            </label>
+            <input
+              id="comp-pwd-new"
+              type="password"
+              className="input-field"
+              placeholder="Minimal 8 karakter"
+              value={pwd.newPassword}
+              onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })}
+              minLength={8}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="comp-pwd-confirm" className="text-sm font-medium block mb-1.5">
+              Konfirmasi Kata Sandi Baru
+            </label>
+            <input
+              id="comp-pwd-confirm"
+              type="password"
+              className="input-field"
+              value={pwd.confirmPassword}
+              onChange={(e) => setPwd({ ...pwd, confirmPassword: e.target.value })}
+              minLength={8}
+              required
+            />
+          </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="btn-secondary" disabled={savingPwd}>
-            {savingPwd ? 'Memperbarui...' : 'Perbarui Password'}
+          <button type="submit" className="btn-secondary w-full sm:w-auto" disabled={savingPwd}>
+            {savingPwd ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
           </button>
         </div>
       </form>

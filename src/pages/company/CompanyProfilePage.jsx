@@ -46,7 +46,7 @@ export default function CompanyProfilePage() {
       setSaving(true);
       await api.updateCompanyProfile(form);
       await refreshMe();
-      addToast('Profil perusahaan berhasil diperbarui.', 'success');
+      addToast('Profil perusahaan berhasil disimpan.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -58,14 +58,17 @@ export default function CompanyProfilePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Profil Perusahaan"
-        subtitle="Informasi profil perusahaan ini akan tampil kepada kandidat saat melamar lowongan."
+        subtitle="Informasi ini ditampilkan kepada pencari kerja saat meninjau lowongan perusahaan Anda."
       />
 
-      <form onSubmit={handleSubmit} className="enterprise-card p-6 sm:p-8 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+      <form onSubmit={handleSubmit} className="surface-card p-5 sm:p-7 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="font-semibold block mb-1.5">Nama Perusahaan *</label>
+            <label htmlFor="comp-name" className="text-sm font-medium block mb-1.5">
+              Nama Perusahaan
+            </label>
             <input
+              id="comp-name"
               className="input-field"
               value={form.companyName}
               onChange={(e) => setForm({ ...form, companyName: e.target.value })}
@@ -73,34 +76,48 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Bidang Industri</label>
+            <label htmlFor="comp-industry" className="text-sm font-medium block mb-1.5">
+              Bidang Industri
+            </label>
             <input
+              id="comp-industry"
               className="input-field"
               value={form.industry}
               onChange={(e) => setForm({ ...form, industry: e.target.value })}
-              placeholder="Contoh: Teknologi Informasi, Finansial, Manufaktur"
+              placeholder="Teknologi, Keuangan, Manufaktur, dll."
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Email Kontak Rekrutmen</label>
+            <label htmlFor="comp-email" className="text-sm font-medium block mb-1.5">
+              Email Kontak Rekrutmen
+            </label>
             <input
+              id="comp-email"
               type="email"
               className="input-field"
               value={form.contactEmail}
               onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+              placeholder="rekrutmen@perusahaan.co.id"
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Nomor Telepon</label>
+            <label htmlFor="comp-phone" className="text-sm font-medium block mb-1.5">
+              Nomor Telepon
+            </label>
             <input
+              id="comp-phone"
               className="input-field"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="Nomor telepon kantor"
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Website Resmi</label>
+            <label htmlFor="comp-website" className="text-sm font-medium block mb-1.5">
+              Website Resmi
+            </label>
             <input
+              id="comp-website"
               className="input-field"
               value={form.website}
               onChange={(e) => setForm({ ...form, website: e.target.value })}
@@ -108,8 +125,11 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Status Profil Perusahaan</label>
+            <label htmlFor="comp-status" className="text-sm font-medium block mb-1.5">
+              Status Profil Perusahaan
+            </label>
             <select
+              id="comp-status"
               className="input-field"
               value={form.profileStatus}
               onChange={(e) => setForm({ ...form, profileStatus: e.target.value })}
@@ -119,26 +139,36 @@ export default function CompanyProfilePage() {
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Alamat Kantor</label>
+            <label htmlFor="comp-address" className="text-sm font-medium block mb-1.5">
+              Alamat Kantor
+            </label>
             <input
+              id="comp-address"
               className="input-field"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Alamat lengkap kantor pusat atau cabang"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Deskripsi Perusahaan</label>
+            <label htmlFor="comp-desc" className="text-sm font-medium block mb-1.5">
+              Deskripsi Perusahaan
+            </label>
             <textarea
+              id="comp-desc"
               rows={3}
               className="input-field"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Jelaskan profil singkat dan budaya kerja perusahaan..."
+              placeholder="Ringkasan bidang usaha dan cara kerja tim di perusahaan Anda"
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Visi Perusahaan</label>
+            <label htmlFor="comp-vision" className="text-sm font-medium block mb-1.5">
+              Visi Perusahaan
+            </label>
             <textarea
+              id="comp-vision"
               rows={2}
               className="input-field"
               value={form.vision}
@@ -146,8 +176,11 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Misi Perusahaan</label>
+            <label htmlFor="comp-mission" className="text-sm font-medium block mb-1.5">
+              Misi Perusahaan
+            </label>
             <textarea
+              id="comp-mission"
               rows={2}
               className="input-field"
               value={form.mission}
@@ -156,9 +189,9 @@ export default function CompanyProfilePage() {
           </div>
         </div>
 
-        <div className="flex justify-end">
-          <button type="submit" className="btn-primary" disabled={saving}>
-            <Save size={16} />
+        <div className="flex justify-end pt-2">
+          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
+            <Save size={16} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Profil Perusahaan'}</span>
           </button>
         </div>

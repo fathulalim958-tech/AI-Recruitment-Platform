@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   FileSearch,
@@ -23,26 +23,54 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
 
-const USER_NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'cv-analyzer', label: 'AI CV Analyzer', icon: FileSearch },
-  { id: 'interview', label: 'AI Interview', icon: Video },
-  { id: 'history', label: 'Riwayat Wawancara', icon: History },
-  { id: 'analytics', label: 'Analisis Performa', icon: BarChart3 },
-  { id: 'learning', label: 'Panduan Belajar', icon: BookOpen },
-  { id: 'profile', label: 'Profile', icon: User },
+const USER_NAV_GROUPS = [
+  {
+    group: 'Utama',
+    items: [
+      { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
+      { id: 'cv-analyzer', label: 'Analisis CV', icon: FileSearch },
+      { id: 'interview', label: 'Wawancara', icon: Video },
+    ],
+  },
+  {
+    group: 'Evaluasi & Progres',
+    items: [
+      { id: 'history', label: 'Riwayat Wawancara', icon: History },
+      { id: 'analytics', label: 'Analisis Performa', icon: BarChart3 },
+      { id: 'learning', label: 'Panduan Belajar', icon: BookOpen },
+    ],
+  },
+  {
+    group: 'Akun',
+    items: [{ id: 'profile', label: 'Profil Kandidat', icon: User }],
+  },
 ];
 
-const COMPANY_NAV = [
-  { id: 'company-dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'company-profile', label: 'Profil Perusahaan', icon: Building2 },
-  { id: 'company-jobs', label: 'Manajemen Lowongan', icon: Briefcase },
-  { id: 'company-applicants', label: 'Manajemen Pelamar', icon: Users },
-  { id: 'company-cv-screening', label: 'AI CV Screening', icon: FileCheck2 },
-  { id: 'company-interviews', label: 'Hasil Wawancara AI', icon: ClipboardCheck },
-  { id: 'company-comparison', label: 'Analisis Kandidat', icon: GitCompare },
-  { id: 'company-reports', label: 'Laporan Rekrutmen', icon: FileSpreadsheet },
-  { id: 'company-settings', label: 'Pengaturan', icon: Settings },
+const COMPANY_NAV_GROUPS = [
+  {
+    group: 'Ringkasan',
+    items: [
+      { id: 'company-dashboard', label: 'Dashboard HR', icon: LayoutDashboard },
+      { id: 'company-jobs', label: 'Lowongan Kerja', icon: Briefcase },
+    ],
+  },
+  {
+    group: 'Evaluasi Kandidat',
+    items: [
+      { id: 'company-applicants', label: 'Daftar Pelamar', icon: Users },
+      { id: 'company-cv-screening', label: 'Seleksi CV', icon: FileCheck2 },
+      { id: 'company-interviews', label: 'Hasil Wawancara', icon: ClipboardCheck },
+      { id: 'company-comparison', label: 'Perbandingan Kandidat', icon: GitCompare },
+      { id: 'company-reports', label: 'Laporan Rekrutmen', icon: FileSpreadsheet },
+    ],
+  },
+  {
+    group: 'Organisasi',
+    items: [
+      { id: 'company-profile', label: 'Profil Perusahaan', icon: Building2 },
+      { id: 'company-settings', label: 'Pengaturan', icon: Settings },
+    ],
+  },
 ];
 
 export default function AppLayout({ activeRoute, onNavigate, children }) {
@@ -51,124 +79,185 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
   const [notifOpen, setNotifOpen] = useState(false);
 
   const isCompany = user?.role === 'company';
-  const navItems = isCompany ? COMPANY_NAV : USER_NAV;
+  const navGroups = isCompany ? COMPANY_NAV_GROUPS : USER_NAV_GROUPS;
+  const flatItems = navGroups.flatMap((g) => g.items);
 
   const displayName = isCompany
     ? companyProfile?.company_name || user?.email
     : candidateProfile?.full_name || user?.email;
-  const roleLabel = isCompany ? 'Perusahaan' : 'Pencari Kerja';
+  const roleLabel = isCompany ? 'Akun Perusahaan' : 'Pencari Kerja';
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  useEffect(() => {
+    if (!mobileOpen && !notifOpen) return;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, notifOpen]);
 
   const handleSelect = (id) => {
     onNavigate(id);
     setMobileOpen(false);
+    setNotifOpen(false);
   };
 
+  const activeLabel = flatItems.find((n) => n.id === activeRoute)?.label || 'AI Recruitment';
+
   return (
-    <div className="min-h-screen flex bg-[#f4f7fb] text-[#0f172a]">
+    <div className="min-h-screen flex bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <a href="#main-content" className="skip-link">
+        Langsung ke konten utama
+      </a>
+
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#111c1a]/55 lg:hidden"
           onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Deep Navy Enterprise Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 flex flex-col bg-[#0f2143] text-white transition-transform duration-200 ${
+        aria-label="Navigasi utama"
+        className={`fixed lg:sticky top-0 left-0 z-50 h-dvh w-68 shrink-0 flex flex-col bg-[var(--bg-rail)] text-white transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
           <BrandLogo dark />
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="lg:hidden bg-transparent border-0 text-slate-300 p-1 cursor-pointer"
+            className="lg:hidden w-11 h-11 -mr-2 rounded-lg bg-transparent border-0 text-[var(--text-on-dark-muted)] hover:bg-[var(--bg-rail-hover)] hover:text-white inline-flex items-center justify-center"
+            aria-label="Tutup menu navigasi"
           >
-            <X size={18} />
+            <X size={19} aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeRoute === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium border-0 cursor-pointer transition-colors text-left ${
-                  active
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'bg-transparent text-slate-300 hover:bg-[#172e59] hover:text-white'
-                }`}
-              >
-                <Icon size={18} />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navGroups.map((section) => (
+            <div key={section.group}>
+              <div className="px-3 mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--text-on-dark-muted)]/75">
+                {section.group}
+              </div>
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeRoute === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelect(item.id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm border-0 transition-colors text-left ${
+                        active
+                          ? 'bg-[var(--bg-rail-active)] text-white font-semibold'
+                          : 'bg-transparent text-[var(--text-on-dark-muted)] font-normal hover:bg-[var(--bg-rail-hover)] hover:text-white'
+                      }`}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-[var(--primitive-pine-200)]"
+                        />
+                      )}
+                      <Icon size={17} className="shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/10 shrink-0">
           <button
             type="button"
             onClick={logout}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-transparent border-0 text-slate-300 hover:bg-rose-500/20 hover:text-rose-200 cursor-pointer text-left"
+            className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium bg-transparent border-0 text-[var(--text-on-dark-muted)] hover:bg-[var(--color-danger)]/20 hover:text-white text-left transition-colors"
           >
-            <LogOut size={18} />
-            <span>Logout</span>
+            <LogOut size={17} aria-hidden="true" />
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content Wrapper */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Clean White Enterprise Topbar */}
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-8 bg-white border-b border-[#e5eaf2] flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer"
+              aria-expanded={mobileOpen}
+              aria-label="Buka menu navigasi"
+              className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--bg-subtle)]"
             >
-              <Menu size={18} />
+              <Menu size={18} aria-hidden="true" />
+              <span>Menu</span>
             </button>
-            <span className="text-sm font-semibold text-slate-500 hidden sm:inline">
-              {navItems.find((n) => n.id === activeRoute)?.label || 'AI Recruitment'}
+            <span className="text-sm font-semibold text-[var(--text-secondary)] truncate">
+              {activeLabel}
             </span>
           </div>
 
-          <div className="flex items-center gap-4 relative">
-            {/* Notification Bell */}
+          <div className="flex items-center gap-2.5 sm:gap-3 relative shrink-0">
             <button
               type="button"
               onClick={() => {
                 setNotifOpen((o) => !o);
                 if (unreadCount > 0) markNotificationsRead();
               }}
-              className="relative p-2 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 cursor-pointer"
-              aria-label="Notifikasi"
+              aria-expanded={notifOpen}
+              aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
+              className="relative w-11 h-11 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center transition-colors"
             >
-              <Bell size={17} />
+              <Bell size={18} aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-white" />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--color-accent)]"
+                />
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 w-80 enterprise-card p-4 shadow-xl z-50">
-                <div className="text-xs font-bold uppercase text-slate-400 mb-2">Notifikasi</div>
+              <div
+                className="absolute right-0 top-13 w-[min(20rem,calc(100vw-2rem))] surface-floating p-4 z-50"
+                role="region"
+                aria-label="Daftar notifikasi"
+              >
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--border-subtle)]">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Notifikasi
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-transparent border-0 p-1"
+                  >
+                    Tutup
+                  </button>
+                </div>
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-slate-500 m-0 py-3">Belum ada notifikasi baru.</p>
+                  <p className="text-xs text-[var(--text-secondary)] m-0 py-3">
+                    Belum ada notifikasi baru saat ini.
+                  </p>
                 ) : (
-                  <div className="space-y-2.5 max-h-64 overflow-y-auto">
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
                     {notifications.map((n) => (
-                      <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 text-xs">
-                        <div className="font-bold text-slate-800">{n.title}</div>
-                        <div className="text-slate-600 mt-0.5">{n.message}</div>
+                      <div key={n.id} className="p-2.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs">
+                        <div className="font-semibold text-[var(--text-primary)]">{n.title}</div>
+                        <div className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                          {n.message}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -176,26 +265,29 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
               </div>
             )}
 
-            {/* Profile Chip */}
             <button
               type="button"
               onClick={() => handleSelect(isCompany ? 'company-profile' : 'profile')}
-              className="flex items-center gap-2.5 bg-transparent border-0 cursor-pointer text-left p-1 rounded-xl hover:bg-slate-50"
+              className="flex items-center gap-2.5 min-h-[44px] bg-transparent border border-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-left px-2 py-1 rounded-lg transition-colors"
+              aria-label={`Buka profil ${displayName || 'pengguna'}`}
             >
-              <div className="w-9 h-9 rounded-full bg-[#0f2143] text-white flex items-center justify-center font-bold text-sm shrink-0">
+              <div
+                aria-hidden="true"
+                className="w-8 h-8 rounded-lg bg-[var(--bg-rail)] text-white flex items-center justify-center font-semibold text-xs shrink-0"
+              >
                 {(displayName || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="hidden sm:block">
-                <div className="text-sm font-bold text-[#0f172a] leading-tight max-w-36 truncate">
+                <div className="text-sm font-semibold text-[var(--text-primary)] leading-tight max-w-36 truncate">
                   {displayName}
                 </div>
-                <div className="text-[11px] text-slate-500">{roleLabel}</div>
+                <div className="text-xs text-[var(--text-muted)]">{roleLabel}</div>
               </div>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>

@@ -59,7 +59,7 @@ export default function ProfilePage() {
       setSaving(true);
       await api.updateCandidateProfile(form);
       await refreshMe();
-      addToast('Profil kandidat berhasil diperbarui.', 'success');
+      addToast('Profil kandidat berhasil disimpan.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -73,7 +73,7 @@ export default function ProfilePage() {
       setSavingPwd(true);
       await api.changePassword(pwd);
       setPwd({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      addToast('Password berhasil diperbarui.', 'success');
+      addToast('Kata sandi berhasil diperbarui.', 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -85,7 +85,7 @@ export default function ProfilePage() {
     try {
       await api.deleteCvDocument(docId);
       load();
-      addToast('Dokumen CV dihapus.', 'info');
+      addToast('Dokumen CV telah dihapus.', 'info');
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -95,16 +95,19 @@ export default function ProfilePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Profil Kandidat"
-        subtitle="Kelola informasi biodata, keahlian, tautan portofolio, dokumen CV, dan keamanan akun."
+        subtitle="Kelola biodata, pengalaman, tautan portofolio, dokumen CV, dan keamanan akun Anda."
       />
 
-      <form onSubmit={handleSaveProfile} className="enterprise-card p-6 sm:p-8 space-y-5">
-        <h2 className="text-base font-bold m-0">Informasi Biodata &amp; Karier</h2>
+      <form onSubmit={handleSaveProfile} className="surface-card p-5 sm:p-7 space-y-5">
+        <h2 className="font-display text-lg font-semibold m-0">Informasi Biodata &amp; Karier</h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="font-semibold block mb-1.5">Nama Lengkap *</label>
+            <label htmlFor="prof-name" className="text-sm font-medium block mb-1.5">
+              Nama Lengkap
+            </label>
             <input
+              id="prof-name"
               className="input-field"
               value={form.fullName}
               onChange={(e) => setForm({ ...form, fullName: e.target.value })}
@@ -112,72 +115,103 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Email Akun</label>
-            <input className="input-field bg-slate-50" value={form.email} disabled />
+            <label htmlFor="prof-email" className="text-sm font-medium block mb-1.5">
+              Email Akun
+            </label>
+            <input id="prof-email" className="input-field" value={form.email} disabled />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Nomor Telepon</label>
+            <label htmlFor="prof-phone" className="text-sm font-medium block mb-1.5">
+              Nomor Telepon
+            </label>
             <input
+              id="prof-phone"
               className="input-field"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="Nomor telepon aktif"
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">Target Posisi Karier</label>
+            <label htmlFor="prof-target" className="text-sm font-medium block mb-1.5">
+              Target Posisi Karier
+            </label>
             <input
+              id="prof-target"
               className="input-field"
               value={form.targetPosition}
               onChange={(e) => setForm({ ...form, targetPosition: e.target.value })}
-              placeholder="Contoh: Frontend Developer"
+              placeholder="Misalnya: Frontend Developer"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Alamat Domisili</label>
+            <label htmlFor="prof-address" className="text-sm font-medium block mb-1.5">
+              Alamat Domisili
+            </label>
             <input
+              id="prof-address"
               className="input-field"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Kota atau alamat domisili"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Pendidikan</label>
+            <label htmlFor="prof-edu" className="text-sm font-medium block mb-1.5">
+              Pendidikan
+            </label>
             <textarea
+              id="prof-edu"
               rows={2}
               className="input-field"
               value={form.education}
               onChange={(e) => setForm({ ...form, education: e.target.value })}
+              placeholder="Gelar, jurusan, dan institusi pendidikan"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Keahlian (Skills)</label>
+            <label htmlFor="prof-skills" className="text-sm font-medium block mb-1.5">
+              Keahlian (Skills)
+            </label>
             <input
+              id="prof-skills"
               className="input-field"
               value={form.skills}
               onChange={(e) => setForm({ ...form, skills: e.target.value })}
-              placeholder="React, Node.js, PostgreSQL, Komunikasi..."
+              placeholder="Pisahkan dengan koma"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Pengalaman Kerja</label>
+            <label htmlFor="prof-exp" className="text-sm font-medium block mb-1.5">
+              Pengalaman Kerja
+            </label>
             <textarea
+              id="prof-exp"
               rows={3}
               className="input-field"
               value={form.workExperience}
               onChange={(e) => setForm({ ...form, workExperience: e.target.value })}
+              placeholder="Ringkasan pengalaman kerja atau proyek utama"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">Sertifikasi</label>
+            <label htmlFor="prof-cert" className="text-sm font-medium block mb-1.5">
+              Sertifikasi
+            </label>
             <input
+              id="prof-cert"
               className="input-field"
               value={form.certifications}
               onChange={(e) => setForm({ ...form, certifications: e.target.value })}
+              placeholder="Sertifikasi relevan yang dimiliki"
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">URL Portofolio</label>
+            <label htmlFor="prof-portfolio" className="text-sm font-medium block mb-1.5">
+              URL Portofolio
+            </label>
             <input
+              id="prof-portfolio"
               className="input-field"
               value={form.portfolioUrl}
               onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
@@ -185,8 +219,11 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1.5">URL LinkedIn</label>
+            <label htmlFor="prof-linkedin" className="text-sm font-medium block mb-1.5">
+              URL LinkedIn
+            </label>
             <input
+              id="prof-linkedin"
               className="input-field"
               value={form.linkedinUrl}
               onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
@@ -194,8 +231,11 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold block mb-1.5">URL GitHub</label>
+            <label htmlFor="prof-github" className="text-sm font-medium block mb-1.5">
+              URL GitHub
+            </label>
             <input
+              id="prof-github"
               className="input-field"
               value={form.githubUrl}
               onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
@@ -204,51 +244,57 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex justify-end">
-          <button type="submit" className="btn-primary" disabled={saving}>
-            <Save size={16} />
+        <div className="flex justify-end pt-2">
+          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={saving}>
+            <Save size={16} aria-hidden="true" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Profil'}</span>
           </button>
         </div>
       </form>
 
-      {/* Uploaded CV Documents */}
-      <div className="enterprise-card p-6 space-y-3">
-        <h2 className="text-base font-bold m-0">Dokumen CV Tersimpan</h2>
+      <section className="surface-card p-5 sm:p-6 space-y-3">
+        <h2 className="font-display text-lg font-semibold m-0">Dokumen CV Tersimpan</h2>
         {documents.length === 0 ? (
-          <p className="text-xs text-slate-500 m-0">Belum ada dokumen CV yang diunggah.</p>
+          <p className="text-sm text-[var(--text-secondary)] m-0">
+            Belum ada dokumen CV yang diunggah. Unggah CV melalui menu Analisis CV.
+          </p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {documents.map((d) => (
-              <div key={d.id} className="py-2.5 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <FileText size={15} className="text-[#2563eb]" />
-                  <span className="font-semibold">{d.file_name}</span>
-                  <span className="text-slate-400">({Math.round(d.file_size / 1024)} KB)</span>
+              <div key={d.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileText size={16} className="text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-[var(--text-primary)] truncate">{d.file_name}</span>
+                  <span className="font-mono-num text-xs text-[var(--text-muted)] shrink-0">
+                    ({Math.round(d.file_size / 1024)} KB)
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleDeleteCv(d.id)}
-                  className="text-rose-600 bg-transparent border-0 cursor-pointer p-1"
+                  className="w-11 h-11 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] bg-transparent border-0 inline-flex items-center justify-center shrink-0"
+                  aria-label={`Hapus dokumen ${d.file_name}`}
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Password Management */}
-      <form onSubmit={handleChangePassword} className="enterprise-card p-6 space-y-4">
+      <form onSubmit={handleChangePassword} className="surface-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <Lock size={16} className="text-[#2563eb]" />
-          <h2 className="text-base font-bold m-0">Ubah Password</h2>
+          <Lock size={17} className="text-[var(--color-primary)]" aria-hidden="true" />
+          <h2 className="font-display text-lg font-semibold m-0">Ubah Kata Sandi</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
-            <label className="font-semibold block mb-1">Password Saat Ini</label>
+            <label htmlFor="pwd-current" className="text-sm font-medium block mb-1.5">
+              Kata Sandi Saat Ini
+            </label>
             <input
+              id="pwd-current"
               type="password"
               className="input-field"
               value={pwd.currentPassword}
@@ -257,8 +303,11 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1">Password Baru</label>
+            <label htmlFor="pwd-new" className="text-sm font-medium block mb-1.5">
+              Kata Sandi Baru
+            </label>
             <input
+              id="pwd-new"
               type="password"
               className="input-field"
               value={pwd.newPassword}
@@ -268,8 +317,11 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="font-semibold block mb-1">Konfirmasi Password Baru</label>
+            <label htmlFor="pwd-confirm" className="text-sm font-medium block mb-1.5">
+              Konfirmasi Kata Sandi
+            </label>
             <input
+              id="pwd-confirm"
               type="password"
               className="input-field"
               value={pwd.confirmPassword}
@@ -280,8 +332,8 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="btn-secondary" disabled={savingPwd}>
-            {savingPwd ? 'Memperbarui...' : 'Perbarui Password'}
+          <button type="submit" className="btn-secondary w-full sm:w-auto" disabled={savingPwd}>
+            {savingPwd ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
           </button>
         </div>
       </form>

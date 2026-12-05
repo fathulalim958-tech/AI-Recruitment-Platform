@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
-import { ArrowLeft, User, Building2, Loader2 } from 'lucide-react';
+import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
 
-export default function AuthPage({ initialMode = 'login', initialRole = 'user', onBackToLanding, onSuccess }) {
+export default function AuthPage({
+  initialMode = 'login',
+  initialRole = 'user',
+  onBackToLanding,
+  onSuccess,
+}) {
   const { login, register, addToast } = useApp();
   const [mode, setMode] = useState(initialMode);
   const [role, setRole] = useState(initialRole);
@@ -11,6 +16,7 @@ export default function AuthPage({ initialMode = 'login', initialRole = 'user', 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -19,7 +25,7 @@ export default function AuthPage({ initialMode = 'login', initialRole = 'user', 
     setErrorMsg('');
 
     if (mode === 'register' && password !== passwordConfirmation) {
-      setErrorMsg('Konfirmasi password tidak cocok.');
+      setErrorMsg('Konfirmasi kata sandi tidak cocok. Periksa kembali isian Anda.');
       return;
     }
 
@@ -27,7 +33,7 @@ export default function AuthPage({ initialMode = 'login', initialRole = 'user', 
       setSubmitting(true);
       if (mode === 'login') {
         const loggedUser = await login({ email, password });
-        addToast('Berhasil masuk!', 'success');
+        addToast('Anda berhasil masuk ke akun.', 'success');
         onSuccess(loggedUser);
       } else {
         const createdUser = await register({
@@ -37,7 +43,7 @@ export default function AuthPage({ initialMode = 'login', initialRole = 'user', 
           password,
           passwordConfirmation,
         });
-        addToast('Pendaftaran berhasil! Selamat datang di AI Recruitment.', 'success');
+        addToast('Akun berhasil dibuat. Selamat datang di AI Recruitment.', 'success');
         onSuccess(createdUser);
       }
     } catch (err) {
@@ -48,167 +54,229 @@ export default function AuthPage({ initialMode = 'login', initialRole = 'user', 
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-[var(--bg-page)] flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl w-full mx-auto space-y-6">
+        <div className="flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBackToLanding}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#2563eb] bg-transparent border-0 cursor-pointer"
+            className="btn-ghost px-2.5 text-sm"
           >
-            <ArrowLeft size={15} />
+            <ArrowLeft size={16} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
           </button>
           <BrandLogo />
         </div>
 
-        <div className="enterprise-card p-7 sm:p-8 space-y-5">
-          <div className="text-center space-y-1">
-            <h1 className="text-2xl font-extrabold m-0">
-              {mode === 'login' ? 'Masuk ke Akun Anda' : 'Buat Akun Baru'}
-            </h1>
-            <p className="text-xs text-slate-500 m-0">
-              {mode === 'login'
-                ? 'Masukkan email dan password terdaftar untuk mengakses dashboard.'
-                : 'Pilih peran akun Anda untuk memulai.'}
-            </p>
-          </div>
-
-          {mode === 'register' && (
-            <div className="grid grid-cols-2 gap-2.5 p-1 rounded-xl bg-slate-100">
-              <button
-                type="button"
-                onClick={() => setRole('user')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold border-0 cursor-pointer transition-all ${
-                  role === 'user'
-                    ? 'bg-white text-[#2563eb] shadow-xs'
-                    : 'bg-transparent text-slate-600'
-                }`}
-              >
-                <User size={15} />
-                <span>User (Pencari Kerja)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('company')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold border-0 cursor-pointer transition-all ${
-                  role === 'company'
-                    ? 'bg-white text-[#0f2143] shadow-xs'
-                    : 'bg-transparent text-slate-600'
-                }`}
-              >
-                <Building2 size={15} />
-                <span>Perusahaan</span>
-              </button>
-            </div>
-          )}
-
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-              {errorMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  {role === 'company' ? 'Nama Perusahaan *' : 'Nama Lengkap *'}
-                </label>
-                <input
-                  type="text"
-                  className="input-field"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={role === 'company' ? 'Contoh: PT Teknologi Maju' : 'Contoh: Andi Pratama'}
-                  required
-                />
+        <div className="grid grid-cols-1 lg:grid-cols-12 surface-card overflow-hidden">
+          <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 bg-[var(--bg-rail)] text-white">
+            <div className="space-y-4">
+              <div className="text-xs font-semibold text-[var(--primitive-pine-200)]">
+                {mode === 'login' ? 'Akses Ruang Kerja' : 'Pendaftaran Akun'}
               </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                {mode === 'register' && role === 'company' ? 'Email Perusahaan *' : 'Alamat Email *'}
-              </label>
-              <input
-                type="email"
-                className="input-field"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
-                required
-              />
+              <h2 className="font-display text-3xl font-semibold text-white leading-tight m-0">
+                {mode === 'login'
+                  ? 'Lanjutkan proses rekrutmen dan evaluasi Anda.'
+                  : role === 'company'
+                    ? 'Siapkan portal rekrutmen untuk tim HR Anda.'
+                    : 'Mulai evaluasi CV dan latihan wawancara terstruktur.'}
+              </h2>
+              <p className="text-sm text-[var(--text-on-dark-muted)] leading-relaxed m-0">
+                {role === 'company'
+                  ? 'Kelola lowongan aktif, seleksi CV berbasis fakta dokumen, dan tinjau hasil wawancara pelamar di satu tempat.'
+                  : 'Unggah CV, lamar lowongan perusahaan terdaftar, dan dapatkan umpan balik kompetensi setelah setiap sesi.'}
+              </p>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Password *
-              </label>
-              <input
-                type="password"
-                className="input-field"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                minLength={mode === 'register' ? 8 : 1}
-                required
-              />
+            <div className="pt-6 border-t border-white/10 text-xs text-[var(--text-on-dark-muted)]">
+              Data profil dan riwayat wawancara Anda tersimpan aman pada akun masing-masing.
+            </div>
+          </aside>
+
+          <main className="lg:col-span-7 p-6 sm:p-8 space-y-5">
+            <div className="space-y-1">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] m-0">
+                {mode === 'login' ? 'Masuk ke Akun' : 'Buat Akun Baru'}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] m-0">
+                {mode === 'login'
+                  ? 'Gunakan email dan kata sandi yang sudah terdaftar.'
+                  : 'Pilih peran akun Anda terlebih dahulu sebelum mengisi formulir.'}
+              </p>
             </div>
 
             {mode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Konfirmasi Password *
-                </label>
-                <input
-                  type="password"
-                  className="input-field"
-                  value={passwordConfirmation}
-                  onChange={(e) => setPasswordConfirmation(e.target.value)}
-                  placeholder="Ulangi password Anda"
-                  minLength={8}
-                  required
-                />
+              <div
+                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+                role="group"
+                aria-label="Pilih peran akun"
+              >
+                <button
+                  type="button"
+                  aria-pressed={role === 'user'}
+                  onClick={() => setRole('user')}
+                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold border transition-colors ${
+                    role === 'user'
+                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
+                      : 'bg-transparent text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <User size={16} aria-hidden="true" />
+                  <span>Pencari Kerja</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={role === 'company'}
+                  onClick={() => setRole('company')}
+                  className={`min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold border transition-colors ${
+                    role === 'company'
+                      ? 'bg-[var(--bg-surface)] text-[var(--color-primary)] border-[var(--border-subtle)]'
+                      : 'bg-transparent text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Building2 size={16} aria-hidden="true" />
+                  <span>Perusahaan</span>
+                </button>
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
-              {submitting && <Loader2 size={16} className="animate-spin" />}
-              <span>{mode === 'login' ? 'Masuk' : 'Daftar Sekarang'}</span>
-            </button>
-          </form>
-
-          <div className="text-center text-xs text-slate-600 pt-2 border-t border-slate-100">
-            {mode === 'login' ? (
-              <>
-                Belum memiliki akun?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('register');
-                    setErrorMsg('');
-                  }}
-                  className="font-bold text-[#2563eb] bg-transparent border-0 cursor-pointer"
-                >
-                  Daftar di sini
-                </button>
-              </>
-            ) : (
-              <>
-                Sudah punya akun?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setErrorMsg('');
-                  }}
-                  className="font-bold text-[#2563eb] bg-transparent border-0 cursor-pointer"
-                >
-                  Masuk di sini
-                </button>
-              </>
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-lg bg-[var(--color-danger-soft)] border border-[var(--primitive-crimson-200)] text-[var(--color-danger)] text-sm flex items-start gap-2.5"
+              >
+                <AlertCircle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{errorMsg}</span>
+              </div>
             )}
-          </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'register' && (
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
+                  >
+                    {role === 'company' ? 'Nama Perusahaan' : 'Nama Lengkap'}
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    className="input-field"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={
+                      role === 'company' ? 'Nama resmi perusahaan' : 'Nama lengkap sesuai CV'
+                    }
+                    autoComplete={role === 'company' ? 'organization' : 'name'}
+                    required
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
+                >
+                  {mode === 'register' && role === 'company' ? 'Email Perusahaan' : 'Alamat Email'}
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  className="input-field"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@domain.com"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="auth-password"
+                  className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
+                >
+                  Kata Sandi
+                </label>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="input-field pr-12"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'register' ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    minLength={mode === 'register' ? 8 : 1}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-md bg-transparent border-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center"
+                  >
+                    {showPassword ? (
+                      <EyeOff size={17} aria-hidden="true" />
+                    ) : (
+                      <Eye size={17} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {mode === 'register' && (
+                <div>
+                  <label
+                    htmlFor="auth-password-confirm"
+                    className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
+                  >
+                    Konfirmasi Kata Sandi
+                  </label>
+                  <input
+                    id="auth-password-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    className="input-field"
+                    value={passwordConfirmation}
+                    onChange={(e) => setPasswordConfirmation(e.target.value)}
+                    placeholder="Ketik ulang kata sandi"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                </div>
+              )}
+
+              <button type="submit" className="btn-primary w-full" disabled={submitting}>
+                {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                <span>
+                  {submitting
+                    ? 'Memproses...'
+                    : mode === 'login'
+                      ? 'Masuk ke Dashboard'
+                      : role === 'company'
+                        ? 'Daftarkan Perusahaan'
+                        : 'Buat Akun Pencari Kerja'}
+                </span>
+              </button>
+            </form>
+
+            <div className="text-sm text-[var(--text-secondary)] pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <span>{mode === 'login' ? 'Belum punya akun?' : 'Sudah memiliki akun?'}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login');
+                  setErrorMsg('');
+                }}
+                className="font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 p-1 min-h-[44px]"
+              >
+                {mode === 'login' ? 'Daftar akun baru' : 'Masuk ke akun yang ada'}
+              </button>
+            </div>
+          </main>
         </div>
       </div>
     </div>

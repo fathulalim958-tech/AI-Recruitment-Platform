@@ -4,6 +4,7 @@ import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { PageHeader, StatusBadge } from '../../components/common/UIPrimitives';
 import EmptyState from '../../components/common/EmptyState';
+import SkeletonCard from '../../components/common/SkeletonCard';
 
 export default function CompanyInterviewsPage({ onOpenApplicant }) {
   const { addToast } = useApp();
@@ -21,59 +22,106 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Hasil Wawancara AI"
-        subtitle="Tinjau hasil evaluasi kompetensi dan transkrip lengkap wawancara AI para kandidat."
+        title="Hasil Wawancara Kandidat"
+        subtitle="Tinjau skor evaluasi kompetensi dan transkrip lengkap wawancara para pelamar."
       />
 
-      {!loading && applicants.length === 0 ? (
+      {loading ? (
+        <SkeletonCard lines={5} />
+      ) : applicants.length === 0 ? (
         <EmptyState
-          title="Belum Ada Wawancara Selesai"
-          description="Kandidat yang telah mengikuti wawancara AI pada lowongan Anda akan muncul di daftar ini."
+          title="Belum ada wawancara selesai"
+          description="Kandidat yang telah menyelesaikan sesi wawancara pada lowongan perusahaan Anda akan tampil di daftar ini."
         />
       ) : (
-        <div className="enterprise-card p-6 overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="py-3 pr-4">Kandidat</th>
-                <th className="py-3 px-3">Posisi Lowongan</th>
-                <th className="py-3 px-3">Durasi</th>
-                <th className="py-3 px-3">Skor Wawancara</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 pl-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {applicants.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50/70">
-                  <td className="py-3.5 pr-4">
-                    <div className="font-bold text-[#0f172a]">{row.candidate_name}</div>
-                    <div className="text-xs text-slate-500">{row.candidate_email}</div>
-                  </td>
-                  <td className="py-3.5 px-3 font-medium">{row.job_title}</td>
-                  <td className="py-3.5 px-3 text-xs text-slate-500">
+        <div className="surface-card p-5 sm:p-6">
+          <div className="space-y-3 md:hidden">
+            {applicants.map((row) => (
+              <article
+                key={row.id}
+                className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                      {row.candidate_name}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)] truncate">
+                      {row.job_title}
+                    </div>
+                  </div>
+                  <StatusBadge status={row.interview_status} />
+                </div>
+                <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                  <span className="font-mono-num">
                     {Math.max(1, Math.round((row.duration_seconds || 60) / 60))} mnt
-                  </td>
-                  <td className="py-3.5 px-3 font-extrabold text-[#2563eb]">
-                    {row.interview_score != null ? `${row.interview_score}/100` : '-'}
-                  </td>
-                  <td className="py-3.5 px-3">
-                    <StatusBadge status={row.interview_status} />
-                  </td>
-                  <td className="py-3.5 pl-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onOpenApplicant(row.id)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#2563eb] bg-transparent border-0 cursor-pointer"
-                    >
-                      <span>Buka Transkrip &amp; Skor</span>
-                      <ArrowRight size={13} />
-                    </button>
-                  </td>
+                  </span>
+                  <span className="font-mono-num font-semibold text-[var(--color-primary)]">
+                    Skor: {row.interview_score != null ? `${row.interview_score}/100` : '-'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenApplicant(row.id)}
+                  className="btn-secondary w-full text-xs"
+                >
+                  <span>Buka Transkrip &amp; Skor</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </article>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
+                  <th className="py-3 pr-4">Kandidat</th>
+                  <th className="py-3 px-3">Posisi Lowongan</th>
+                  <th className="py-3 px-3">Durasi</th>
+                  <th className="py-3 px-3">Skor Wawancara</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 pl-3 text-right">Aksi</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {applicants.map((row) => (
+                  <tr key={row.id} className="hover:bg-[var(--bg-page)] transition-colors">
+                    <td className="py-3.5 pr-4">
+                      <div className="font-semibold text-[var(--text-primary)]">
+                        {row.candidate_name}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)]">
+                        {row.candidate_email}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-3 font-medium text-[var(--text-primary)]">
+                      {row.job_title}
+                    </td>
+                    <td className="py-3.5 px-3 font-mono-num text-xs text-[var(--text-secondary)]">
+                      {Math.max(1, Math.round((row.duration_seconds || 60) / 60))} mnt
+                    </td>
+                    <td className="py-3.5 px-3 font-mono-num font-semibold text-[var(--color-primary)]">
+                      {row.interview_score != null ? `${row.interview_score}/100` : '-'}
+                    </td>
+                    <td className="py-3.5 px-3">
+                      <StatusBadge status={row.interview_status} />
+                    </td>
+                    <td className="py-3.5 pl-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onOpenApplicant(row.id)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline bg-transparent border-0 min-h-[44px] px-2"
+                      >
+                        <span>Buka Transkrip &amp; Skor</span>
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

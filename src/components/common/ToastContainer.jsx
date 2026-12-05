@@ -7,7 +7,10 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0">
+    <div
+      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-full"
+      aria-live="polite"
+    >
       {toasts.map((toast) => {
         const Icon =
           toast.type === 'success'
@@ -15,31 +18,30 @@ export default function ToastContainer() {
             : toast.type === 'error'
               ? AlertCircle
               : Info;
-        const accent =
+        const tone =
           toast.type === 'success'
-            ? 'text-emerald-500 border-emerald-500/30'
+            ? 'border-[var(--color-primary-border)] text-[var(--color-primary)]'
             : toast.type === 'error'
-              ? 'text-rose-500 border-rose-500/30'
-              : 'text-blue-500 border-blue-500/30';
+              ? 'border-[var(--primitive-crimson-200)] text-[var(--color-danger)]'
+              : 'border-[var(--border-subtle)] text-[var(--text-secondary)]';
 
         return (
           <div
             key={toast.id}
-            className={`surface-card flex items-start gap-3 p-3.5 shadow-lg border ${accent}`}
+            className={`surface-floating flex items-start gap-3 p-3.5 border ${tone}`}
             role="status"
           >
-            <Icon size={18} className="shrink-0 mt-0.5" />
-            <p className="text-sm flex-1 m-0" style={{ color: 'var(--text-primary)' }}>
+            <Icon size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm flex-1 m-0 text-[var(--text-primary)] leading-snug">
               {toast.message}
             </p>
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="opacity-60 hover:opacity-100 cursor-pointer bg-transparent border-0 p-0"
-              style={{ color: 'var(--text-secondary)' }}
-              aria-label="Close notification"
+              className="w-8 h-8 -my-1.5 -mr-1.5 rounded-md bg-transparent border-0 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0"
+              aria-label="Tutup notifikasi"
             >
-              <X size={16} />
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
         );

@@ -2,7 +2,7 @@ import React, { useRef, useEffect, Suspense, Component } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { Bot } from 'lucide-react';
+import { Mic } from 'lucide-react';
 
 class AvatarErrorBoundary extends Component {
   constructor(props) {
@@ -18,13 +18,16 @@ class AvatarErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="w-20 h-20 rounded-full bg-blue-500/15 text-blue-500 flex items-center justify-center">
-            <Bot size={36} />
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[var(--bg-rail)] text-white">
+          <div
+            className="w-16 h-16 rounded-xl bg-white/10 text-[var(--primitive-pine-200)] flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <Mic size={28} />
           </div>
-          <div className="text-sm font-semibold">Pewawancara Virtual AI</div>
-          <div className="text-xs max-w-xs" style={{ color: 'var(--text-secondary)' }}>
-            Rendering 3D tidak tersedia pada perangkat ini. Kontrol audio dan wawancara adaptif tetap berjalan penuh.
+          <div className="text-sm font-semibold">Pewawancara Virtual</div>
+          <div className="text-xs max-w-xs text-[var(--text-on-dark-muted)]">
+            Tampilan 3D tidak tersedia pada perangkat ini. Audio dan alur wawancara tetap berjalan normal.
           </div>
         </div>
       );
@@ -50,7 +53,6 @@ function AvatarModel({ status }) {
   useFrame((state) => {
     const time = state.clock.getElapsedTime();
 
-    // Lip synchronization during speech
     let targetMouth = 0;
     if (status === 'speaking') {
       const w1 = Math.sin(time * 14.0);
@@ -112,26 +114,26 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
     status === 'speaking'
       ? 'Berbicara'
       : status === 'thinking'
-        ? 'Mengevaluasi & Menyesuaikan'
+        ? 'Menyiapkan pertanyaan'
         : status === 'listening'
           ? 'Menyimak'
           : 'Siap';
 
   const statusColor =
     status === 'speaking'
-      ? 'bg-blue-500'
+      ? 'bg-[var(--primitive-pine-200)]'
       : status === 'thinking'
-        ? 'bg-amber-500'
+        ? 'bg-[var(--primitive-amber-200)]'
         : status === 'listening'
-          ? 'bg-emerald-500'
-          : 'bg-slate-400';
+          ? 'bg-[var(--primitive-terracotta-200)]'
+          : 'bg-white/50';
 
   return (
     <div
-      className="relative w-full h-full min-h-[300px] rounded-2xl overflow-hidden border"
+      className="relative w-full h-full min-h-[280px] rounded-xl overflow-hidden border border-white/15"
       style={{
-        borderColor: 'var(--border-subtle)',
-        backgroundImage: 'linear-gradient(180deg, rgba(15,23,42,0.55), rgba(15,23,42,0.85)), url(/office-background.jpg)',
+        backgroundImage:
+          'linear-gradient(180deg, rgba(17,28,26,0.58), rgba(17,28,26,0.88)), url(/office-background.jpg)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
@@ -145,11 +147,11 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
         >
           <ambientLight intensity={1.7} color="#ffffff" />
           <directionalLight position={[2.4, 3.0, 2.4]} intensity={2.1} color="#fffaf0" />
-          <directionalLight position={[-2.4, 1.8, 2.0]} intensity={1.4} color="#e0f2fe" />
+          <directionalLight position={[-2.4, 1.8, 2.0]} intensity={1.4} color="#e7f3f0" />
           <directionalLight
             position={[0, 2.6, -2.4]}
-            intensity={status === 'speaking' ? 2.2 : 1.4}
-            color={status === 'speaking' ? '#93c5fd' : '#60a5fa'}
+            intensity={status === 'speaking' ? 2.0 : 1.3}
+            color="#b7dbd2"
           />
           <pointLight position={[0, 0.2, 1.0]} intensity={0.75} color="#fff8f0" />
 
@@ -170,17 +172,17 @@ export default function InterviewerAvatar3D({ status = 'idle' }) {
         </Canvas>
       </AvatarErrorBoundary>
 
-      {/* Top status badge */}
-      <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/75 text-white text-xs font-medium backdrop-blur-md border border-white/10">
-        <span className={`w-2 h-2 rounded-full ${statusColor}`} />
+      <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#111c1a]/90 text-white text-xs font-medium border border-white/15">
+        <span className={`w-2 h-2 rounded-full ${statusColor}`} aria-hidden="true" />
         <span>{statusLabel}</span>
       </div>
 
-      {/* Bottom fictional representation notice */}
       <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between pointer-events-none">
-        <div className="px-3 py-1.5 rounded-xl bg-slate-950/75 text-white backdrop-blur-md border border-white/10">
-          <div className="text-xs font-bold leading-tight">Pewawancara Virtual AI</div>
-          <div className="text-[10px] text-slate-300">Persona 3D fiktif bergaya eksekutif</div>
+        <div className="px-3 py-2 rounded-lg bg-[#111c1a]/90 text-white border border-white/15">
+          <div className="text-xs font-semibold leading-tight">Pewawancara Virtual</div>
+          <div className="text-[11px] text-[var(--text-on-dark-muted)]">
+            Avatar 3D simulasi wawancara
+          </div>
         </div>
       </div>
     </div>
