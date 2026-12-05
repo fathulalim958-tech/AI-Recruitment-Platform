@@ -122,7 +122,7 @@ export default function AnalyticsPage({ onStartInterview }) {
 
           <svg
             viewBox={`0 0 ${W} ${H}`}
-            className="w-full h-56 overflow-visible"
+            className="w-full h-56 block"
             role="img"
             aria-label="Grafik perkembangan skor wawancara"
           >

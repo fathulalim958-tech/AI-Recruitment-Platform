@@ -93,6 +93,7 @@ function getInitialRailCollapsed() {
 export default function AppLayout({ activeRoute, onNavigate, children }) {
   const { user, candidateProfile, companyProfile, notifications, markNotificationsRead, logout } = useApp();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
+  const [railTip, setRailTip] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const moreTriggerRef = useRef(null);
@@ -115,6 +116,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
   const toggleRail = () => {
     haptics.tap();
+    setRailTip(null);
     setRailCollapsed((prev) => {
       const next = !prev;
       try {
@@ -158,10 +160,18 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
   const handleSelect = (id) => {
     haptics.tap();
+    setRailTip(null);
     onNavigate(id);
     setMobileOpen(false);
     setNotifOpen(false);
   };
+
+  const showRailTip = (event, label) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setRailTip({ label, top: rect.top + rect.height / 2 });
+  };
+
+  const hideRailTip = () => setRailTip(null);
 
   const handleLogout = () => {
     haptics.confirm();
@@ -172,7 +182,11 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
   const renderRailIcons = () => (
     <>
-      <nav aria-label="Navigasi ikon utama" className="flex-1 overflow-y-auto overflow-x-visible py-3 px-2 space-y-1.5">
+      <nav
+        aria-label="Navigasi ikon utama"
+        onScroll={hideRailTip}
+        className="flex-1 w-full overflow-y-auto overflow-x-hidden py-3 px-2 space-y-1.5"
+      >
         {flatItems.map((item) => {
           const Icon = item.icon;
           const active = activeRoute === item.id;
@@ -181,9 +195,13 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
+              onPointerEnter={(e) => showRailTip(e, item.label)}
+              onPointerLeave={hideRailTip}
+              onFocus={(e) => showRailTip(e, item.label)}
+              onBlur={hideRailTip}
               aria-current={active ? 'page' : undefined}
               aria-label={item.label}
-              className="rail-item relative w-full min-h-[48px] py-1 flex flex-col items-center justify-center gap-1 rounded-2xl bg-transparent border-0 text-[var(--nav-label)] hover:text-[var(--text-primary)]"
+              className="w-full min-h-[48px] py-1 flex flex-col items-center justify-center gap-1 rounded-2xl bg-transparent border-0 text-[var(--nav-label)] hover:text-[var(--text-primary)]"
             >
               <span
                 className={`w-14 h-8 rounded-full flex items-center justify-center transition-colors ${
@@ -195,14 +213,11 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
                 <Icon size={20} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" />
               </span>
               <span
-                className={`text-[11px] leading-tight max-w-[68px] truncate ${
+                className={`text-[11px] leading-tight max-w-[64px] truncate ${
                   active ? 'font-semibold text-[var(--text-primary)]' : 'font-medium text-[var(--nav-label)]'
                 }`}
               >
                 {item.shortLabel}
-              </span>
-              <span className="rail-tooltip" role="tooltip">
-                {item.label}
               </span>
             </button>
           );
@@ -214,20 +229,21 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
         <button
           type="button"
           onClick={handleLogout}
+          onPointerEnter={(e) => showRailTip(e, 'Keluar')}
+          onPointerLeave={hideRailTip}
+          onFocus={(e) => showRailTip(e, 'Keluar')}
+          onBlur={hideRailTip}
           aria-label="Keluar dari akun"
-          className="rail-item relative icon-btn text-[var(--text-secondary)] hover:text-[var(--md-error)]"
+          className="icon-btn text-[var(--text-secondary)] hover:text-[var(--md-error)]"
         >
           <LogOut size={19} aria-hidden="true" />
-          <span className="rail-tooltip" role="tooltip">
-            Keluar
-          </span>
         </button>
       </div>
     </>
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex bg-[var(--bg-page)] text-[var(--text-primary)]">
       <a href="#main-content" className="skip-link">
         Langsung ke konten utama
       </a>
@@ -235,7 +251,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
       {/* Tablet permanent icon rail (600px - 1023px) */}
       <aside
         aria-label="Bilah navigasi tablet"
-        className="hidden min-[600px]:flex lg:hidden sticky top-0 left-0 z-40 h-dvh w-20 shrink-0 flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)]"
+        className="hidden min-[600px]:flex lg:hidden sticky top-0 left-0 z-40 h-dvh w-20 shrink-0 overflow-x-hidden flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)]"
       >
         <div className="h-16 flex items-center justify-center border-b border-[var(--card-border)] shrink-0">
           <BrandLogo compact />
@@ -246,7 +262,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
       {/* Desktop collapsible sidebar / icon rail (>= 1024px) */}
       <aside
         aria-label="Navigasi utama"
-        className={`hidden lg:flex sticky top-0 left-0 z-40 h-dvh shrink-0 flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)] transition-[width] duration-200 ease-[var(--ease-emphasized)] ${
+        className={`hidden lg:flex sticky top-0 left-0 z-40 h-dvh shrink-0 overflow-x-hidden flex-col bg-[var(--nav-bg)] border-r border-[var(--card-border)] transition-[width] duration-200 ease-[var(--ease-emphasized)] ${
           railCollapsed ? 'w-20' : 'w-[272px]'
         }`}
       >
@@ -256,14 +272,15 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
               <button
                 type="button"
                 onClick={toggleRail}
+                onPointerEnter={(e) => showRailTip(e, 'Bentangkan menu')}
+                onPointerLeave={hideRailTip}
+                onFocus={(e) => showRailTip(e, 'Bentangkan menu')}
+                onBlur={hideRailTip}
                 aria-expanded="false"
                 aria-label="Bentangkan bilah navigasi"
-                className="rail-item relative icon-btn"
+                className="icon-btn"
               >
                 <PanelLeftOpen size={20} aria-hidden="true" />
-                <span className="rail-tooltip" role="tooltip">
-                  Bentangkan menu
-                </span>
               </button>
             </div>
             {renderRailIcons()}
@@ -331,8 +348,18 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
         )}
       </aside>
 
+      {railTip && (
+        <div
+          role="tooltip"
+          className="rail-tooltip-floating hidden min-[600px]:block"
+          style={{ top: `${railTip.top}px` }}
+        >
+          {railTip.label}
+        </div>
+      )}
+
       {/* Main workspace column */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip">
         <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 bg-[var(--bg-page)]/92 backdrop-blur-md border-b border-[var(--card-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="min-[600px]:hidden shrink-0">
@@ -428,7 +455,7 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
 
         <main
           id="main-content"
-          className="flex-1 p-4 sm:p-6 lg:p-8 pb-bottom-nav max-w-[1440px] w-full mx-auto"
+          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip p-4 sm:p-6 lg:p-8 pb-bottom-nav"
         >
           {children}
         </main>

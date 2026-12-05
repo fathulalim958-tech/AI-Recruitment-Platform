@@ -66,7 +66,7 @@ export default function ScoreGauge({ score = 0, size = 'md', label, caption, cla
       role="img"
       aria-label={`Skor ${target} dari 100, kategori ${categoryLabel}`}
     >
-      <svg viewBox="0 0 200 160" width="100%" aria-hidden="true" className="overflow-visible">
+      <svg viewBox="0 0 200 160" width="100%" aria-hidden="true" className="block">
         {BANDS.map((b, i) => {
           const from = b.from + (i === 0 ? 0 : gapUnits / 2);
           const to = b.to - (i === BANDS.length - 1 ? 0 : gapUnits / 2);
