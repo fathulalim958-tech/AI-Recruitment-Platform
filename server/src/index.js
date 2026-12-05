@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
+import { groqKeyPool } from './services/ai/groqKeyPool.js';
 import { getDb } from './db/pool.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
@@ -81,6 +82,12 @@ if (isMain) {
   const app = await createApp();
   app.listen(env.PORT, () => {
     console.log(`[DevInterview AI 2.0 Server] Running on http://localhost:${env.PORT}`);
-    console.log(`[DevInterview AI 2.0 Server] Groq AI configured: ${env.HAS_GROQ_KEY ? 'YES' : 'NO (fallback mode active)'}`);
+    console.log(
+      `[DevInterview AI 2.0 Server] Groq AI configured: ${
+        env.HAS_GROQ_KEY
+          ? `YES (${groqKeyPool.size()} active key(s) in rotation pool)`
+          : 'NO (fallback mode active)'
+      }`
+    );
   });
 }

@@ -25,7 +25,7 @@ export async function transcribeAudio(req, res, next) {
           code: result.reason,
           message:
             result.reason === 'NO_API_KEY'
-              ? 'Server GROQ_API_KEY is not configured. Please use text input or configure server/.env.'
+              ? 'Server Groq API key (GROQ_API_KEYS / GROQ_API_KEY) is not configured. Please use text input or configure server/.env.'
               : result.error,
         },
       });

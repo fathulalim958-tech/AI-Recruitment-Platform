@@ -1,4 +1,5 @@
 process.env.PGLITE_DATA_DIR = 'memory://';
+process.env.GROQ_API_KEYS = '';
 process.env.GROQ_API_KEY = '';
 
 import assert from 'assert';

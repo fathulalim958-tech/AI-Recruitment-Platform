@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { groqKeyPool } from './groqKeyPool.js';
 
 function stripReasoningAndFences(rawText) {
   if (!rawText) return '';
@@ -35,7 +36,8 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 
 /**
  * Request structured JSON from Groq API and validate strictly with Zod.
- * Implements limited retries, model fallback, and request timeout.
+ * Implements Round-Robin Multi-API Key Rotation with automatic failover,
+ * limited schema retries, model fallback, and request timeout.
  */
 export async function requestStructuredJSON({
   systemPrompt,
@@ -44,9 +46,14 @@ export async function requestStructuredJSON({
   temperature = 0.4,
   maxTokens = 1800,
   maxRetries = 2,
+  keyPool = groqKeyPool,
 }) {
-  if (!env.HAS_GROQ_KEY) {
-    return { ok: false, reason: 'NO_API_KEY', error: 'GROQ_API_KEY is not configured on the server.' };
+  if (!keyPool.hasKeys()) {
+    return {
+      ok: false,
+      reason: 'NO_API_KEY',
+      error: 'GROQ_API_KEYS / GROQ_API_KEY is not configured on the server.',
+    };
   }
 
   let lastError = 'Unknown AI error';
@@ -65,45 +72,58 @@ export async function requestStructuredJSON({
           },
         ];
 
-        const body = {
+        const serializedBody = JSON.stringify({
           model,
           messages,
           temperature,
           max_tokens: maxTokens,
           response_format: { type: 'json_object' },
-        };
+        });
 
-        const response = await fetchWithTimeout(
-          env.GROQ_CHAT_ENDPOINT,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${env.GROQ_API_KEY}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(body),
-          },
-          env.AI_REQUEST_TIMEOUT_MS
-        );
+        const rotResult = await keyPool.fetchWithRotation({
+          context: `chat:${model}`,
+          requestFn: (apiKey) =>
+            fetchWithTimeout(
+              env.GROQ_CHAT_ENDPOINT,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                  'Content-Type': 'application/json',
+                },
+                body: serializedBody,
+              },
+              env.AI_REQUEST_TIMEOUT_MS
+            ),
+        });
 
-        if (!response.ok) {
-          const errPayload = await response.json().catch(() => ({}));
-          const errMsg = errPayload?.error?.message || response.statusText;
-          lastError = `${model} (${response.status}): ${errMsg}`;
+        if (!rotResult.ok) {
+          if (rotResult.reason === 'NO_API_KEY') {
+            return { ok: false, reason: 'NO_API_KEY', error: rotResult.error };
+          }
 
-          // Switch immediately to next fallback model if model is missing/decommissioned/rate-limited
+          const errMsg = rotResult.errMsg || 'Groq API error';
+          lastError = `${model} (${rotResult.status}): ${errMsg}`;
+
+          // Stop trying fallback models if every configured API key failed authentication
+          if (rotResult.lastFailureReason === 'AUTH_ERROR') {
+            return { ok: false, reason: 'AI_FAILED', error: lastError };
+          }
+
+          // Switch immediately to next fallback model if model is missing/decommissioned or all keys hit rate-limit on this model
           if (
-            response.status === 404 ||
-            response.status === 429 ||
-            response.status === 400 ||
-            /does not exist|decommissioned|not found|rate limit/i.test(errMsg)
+            rotResult.status === 404 ||
+            rotResult.status === 429 ||
+            rotResult.status === 402 ||
+            rotResult.status === 400 ||
+            /does not exist|decommissioned|not found|rate limit|quota/i.test(errMsg)
           ) {
             break;
           }
           continue;
         }
 
-        const data = await response.json();
+        const data = await rotResult.response.json();
         const content = data?.choices?.[0]?.message?.content;
         if (!content) {
           lastError = 'Empty completion content from Groq.';
@@ -130,42 +150,61 @@ export async function requestStructuredJSON({
 }
 
 /**
- * Transcribe audio buffer via Groq Whisper.
+ * Transcribe audio buffer via Groq Whisper with Multi-API Key Rotation & Auto-Fallback.
  */
-export async function transcribeAudioBuffer({ buffer, filename = 'answer.webm', mimeType = 'audio/webm', language = 'id' }) {
-  if (!env.HAS_GROQ_KEY) {
-    return { ok: false, reason: 'NO_API_KEY', error: 'GROQ_API_KEY is not configured on the server.' };
+export async function transcribeAudioBuffer({
+  buffer,
+  filename = 'answer.webm',
+  mimeType = 'audio/webm',
+  language = 'id',
+  keyPool = groqKeyPool,
+}) {
+  if (!keyPool.hasKeys()) {
+    return {
+      ok: false,
+      reason: 'NO_API_KEY',
+      error: 'GROQ_API_KEYS / GROQ_API_KEY is not configured on the server.',
+    };
   }
 
   try {
-    const formData = new FormData();
-    const blob = new Blob([buffer], { type: mimeType });
-    formData.append('file', blob, filename);
-    formData.append('model', env.GROQ_TRANSCRIPTION_MODEL);
-    formData.append('language', language === 'en' ? 'en' : 'id');
+    const normalizedLang = language === 'en' ? 'en' : 'id';
 
-    const response = await fetchWithTimeout(
-      env.GROQ_TRANSCRIPTION_ENDPOINT,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.GROQ_API_KEY}`,
-        },
-        body: formData,
+    const rotResult = await keyPool.fetchWithRotation({
+      context: `whisper:${env.GROQ_TRANSCRIPTION_MODEL}`,
+      requestFn: (apiKey) => {
+        const formData = new FormData();
+        const blob = new Blob([buffer], { type: mimeType });
+        formData.append('file', blob, filename);
+        formData.append('model', env.GROQ_TRANSCRIPTION_MODEL);
+        formData.append('language', normalizedLang);
+
+        return fetchWithTimeout(
+          env.GROQ_TRANSCRIPTION_ENDPOINT,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: formData,
+          },
+          env.AI_REQUEST_TIMEOUT_MS
+        );
       },
-      env.AI_REQUEST_TIMEOUT_MS
-    );
+    });
 
-    if (!response.ok) {
-      const errPayload = await response.json().catch(() => ({}));
+    if (!rotResult.ok) {
+      if (rotResult.reason === 'NO_API_KEY') {
+        return { ok: false, reason: 'NO_API_KEY', error: rotResult.error };
+      }
       return {
         ok: false,
         reason: 'WHISPER_ERROR',
-        error: errPayload?.error?.message || `Whisper API error (${response.status})`,
+        error: rotResult.errMsg || `Whisper API error (${rotResult.status})`,
       };
     }
 
-    const data = await response.json();
+    const data = await rotResult.response.json();
     return { ok: true, text: (data?.text || '').trim() };
   } catch (err) {
     return {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { env } from '../config/env.js';
+import { groqKeyPool } from '../services/ai/groqKeyPool.js';
 import { getDb } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
@@ -70,6 +71,7 @@ const audioUpload = multer({
 // Public Health
 router.get('/health', async (_req, res) => {
   const db = await getDb();
+  const poolStats = groqKeyPool.getStats();
   res.json({
     success: true,
     data: {
@@ -77,6 +79,11 @@ router.get('/health', async (_req, res) => {
       version: '2.0.0',
       database: db.engine,
       aiConfigured: env.HAS_GROQ_KEY,
+      aiKeyPool: {
+        totalKeys: poolStats.totalKeys,
+        activeKeys: poolStats.activeKeys,
+        coolingDownKeys: poolStats.coolingDownKeys,
+      },
     },
   });
 });
