@@ -319,7 +319,7 @@ export default function LandingPage({ onOpenAuth }) {
                   key={step.code}
                   className="surface-card p-6 space-y-3"
                 >
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] font-mono-num text-xs font-semibold">
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-mono-num text-xs font-semibold">
                     {step.code}
                   </span>
                   <h3 className="font-display text-lg font-semibold text-[var(--text-primary)] m-0">
@@ -425,7 +425,7 @@ export default function LandingPage({ onOpenAuth }) {
                 <button
                   type="button"
                   onClick={() => openAuthWithHaptic('register', 'company')}
-                  className="btn-accent w-full sm:w-auto"
+                  className="btn-primary w-full sm:w-auto"
                 >
                   Buat Akun Perusahaan
                 </button>

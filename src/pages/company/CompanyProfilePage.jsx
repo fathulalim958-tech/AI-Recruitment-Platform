@@ -163,7 +163,7 @@ export default function CompanyProfilePage({ onNavigate }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Profil & Pengaturan Perusahaan"
         subtitle="Kelola identitas organisasi, preferensi wawancara umum, dan keamanan akun HR."
@@ -219,8 +219,8 @@ export default function CompanyProfilePage({ onNavigate }) {
         </div>
       ) : activeTab === 'profile' ? (
         <div id="comp-panel-profile" role="tabpanel" aria-labelledby="comp-tab-profile">
-          <form onSubmit={handleSaveProfile} className="surface-card p-5 sm:p-7 space-y-5">
-            <div className="space-y-1">
+          <form onSubmit={handleSaveProfile} className="surface-card p-6 sm:p-8 space-y-6">
+            <div className="space-y-1 pb-4 border-b border-[var(--card-border)]">
               <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
                 Informasi Publik Perusahaan
               </h2>
@@ -229,7 +229,7 @@ export default function CompanyProfilePage({ onNavigate }) {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <label htmlFor="comp-name" className="field-label">
                   Nama Perusahaan
@@ -349,7 +349,7 @@ export default function CompanyProfilePage({ onNavigate }) {
               </div>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-4 border-t border-[var(--card-border)]">
               <button type="submit" className="btn-primary w-full sm:w-auto" disabled={savingProfile}>
                 <Save size={17} aria-hidden="true" />
                 <span>{savingProfile ? 'Menyimpan...' : 'Simpan Profil Perusahaan'}</span>

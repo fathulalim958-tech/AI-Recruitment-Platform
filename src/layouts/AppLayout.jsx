@@ -422,13 +422,17 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
           </div>
         </header>
 
-        <div className="max-w-[1440px] w-full mx-auto min-w-0 overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3.5">
-          <Breadcrumb items={breadcrumbItems} />
-        </div>
+        {!isCompany && (
+          <div className="max-w-[1440px] w-full mx-auto min-w-0 overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3.5">
+            <Breadcrumb items={breadcrumbItems} />
+          </div>
+        )}
 
         <main
           id="main-content"
-          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3 pb-bottom-nav"
+          className={`flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pb-bottom-nav ${
+            isCompany ? 'pt-6' : 'pt-3'
+          }`}
         >
           {children}
           <div aria-hidden="true" className="min-[600px]:hidden h-4 shrink-0" />

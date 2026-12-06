@@ -695,9 +695,9 @@ export default function CompanyJobsPage() {
             />
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   Bobot Penilaian Wawancara Lowongan Ini
                 </div>
@@ -705,17 +705,17 @@ export default function CompanyJobsPage() {
                   Atur persentase lima aspek evaluasi kandidat khusus posisi ini. Total seluruh bobot wajib 100%.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={resetWeights}
-                  className="btn-ghost text-xs px-3 min-h-[36px]"
+                  className="btn-ghost text-xs px-3 min-h-[34px]"
                 >
                   <RotateCcw size={14} aria-hidden="true" />
                   <span>Reset Default</span>
                 </button>
                 <span
-                  className={`font-mono-num text-xs font-semibold px-3 py-1 rounded-full ${
+                  className={`font-mono-num text-xs font-semibold px-3 py-1.5 rounded-full whitespace-nowrap ${
                     totalWeight === 100
                       ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
                       : 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
@@ -726,10 +726,13 @@ export default function CompanyJobsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {RUBRIC_FIELDS.map(({ key, label }) => (
-                <div key={key}>
-                  <label htmlFor={`job-weight-${key}`} className="field-label text-xs">
+                <div key={key} className="flex flex-col justify-between gap-1.5">
+                  <label
+                    htmlFor={`job-weight-${key}`}
+                    className="text-xs font-medium text-[var(--text-secondary)] leading-snug m-0"
+                  >
                     {label}
                   </label>
                   <input
@@ -737,7 +740,7 @@ export default function CompanyJobsPage() {
                     type="number"
                     min={0}
                     max={100}
-                    className="input-field font-mono-num"
+                    className="input-field font-mono-num text-center"
                     value={form.rubricWeights[key]}
                     onChange={(e) => updateWeight(key, e.target.value)}
                   />
