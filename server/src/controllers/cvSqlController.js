@@ -227,6 +227,31 @@ export async function listCandidateCvAnalyses(req, res, next) {
   }
 }
 
+export async function deleteCandidateCvAnalysis(req, res, next) {
+  try {
+    const analysisId = Number(req.params.analysisId);
+    const { rowCount } = await query(
+      `DELETE FROM cv_analyses WHERE id = $1 AND candidate_id = $2`,
+      [analysisId, req.auth.candidateId]
+    );
+    if (rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'ANALYSIS_NOT_FOUND', message: 'Riwayat analisis CV tidak ditemukan.' },
+      });
+    }
+    await recordAuditLog({
+      actorUserId: req.auth.userId,
+      action: 'CV_ANALYSIS_DELETED',
+      entityType: 'cv_analysis',
+      entityId: analysisId,
+    });
+    return res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function deleteCandidateDocument(req, res, next) {
   try {
     const docId = Number(req.params.docId);

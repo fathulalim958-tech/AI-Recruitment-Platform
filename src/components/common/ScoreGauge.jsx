@@ -85,7 +85,7 @@ export function InterviewScoreGuide({ score = null, perspective = 'candidate', c
     >
       <div className="space-y-1">
         <div className="text-xs font-semibold text-[var(--md-primary)]">
-          Cara Membaca Skor Wawancara
+          Kategori Skor Wawancara
         </div>
         <p className="text-xs text-[var(--text-secondary)] leading-relaxed m-0">
           Skor dihitung pada skala 0 sampai 100 berdasarkan empat pilar utama: <strong>relevansi jawaban</strong> terhadap posisi, <strong>kejelasan komunikasi</strong>, <strong>pemahaman teknis dan konsep</strong>, serta <strong>struktur penyampaian solusi</strong>.

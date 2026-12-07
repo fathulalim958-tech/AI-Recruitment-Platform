@@ -402,6 +402,13 @@ export async function submitApplication(req, res, next) {
       return createdApp;
     });
 
+    await query(
+      `INSERT INTO application_status_logs
+         (application_id, company_id, actor_user_id, actor_name, from_status, to_status, reason_note)
+       VALUES ($1, $2, $3, $4, NULL, 'Applied', 'Lamaran dikirim oleh kandidat')`,
+      [application.id, job.company_id, req.auth.userId, b.fullName || 'Kandidat']
+    );
+
     await createNotification({
       userId: job.company_user_id,
       title: `Pelamar Baru: ${b.fullName}`,
@@ -426,6 +433,121 @@ export async function submitApplication(req, res, next) {
     });
   } catch (err) {
     next(err);
+  }
+}
+
+export async function listCandidateApplications(req, res, next) {
+  try {
+    const candidateId = req.auth.candidateId;
+    const appsRes = await query(
+      `SELECT a.id, a.job_id, a.company_id, a.status, a.submission_method,
+              a.created_at, a.updated_at,
+              j.title AS job_title, j.location AS job_location, j.employment_type,
+              comp.company_name, comp.industry AS company_industry,
+              (SELECT ia.overall_score
+               FROM interviews i
+               JOIN interview_assessments ia ON ia.interview_id = i.id
+               WHERE i.application_id = a.id
+               ORDER BY i.started_at DESC
+               LIMIT 1) AS interview_score
+       FROM applications a
+       JOIN jobs j ON j.id = a.job_id
+       JOIN company_profiles comp ON comp.id = a.company_id
+       WHERE a.candidate_id = $1
+       ORDER BY a.updated_at DESC, a.created_at DESC`,
+      [candidateId]
+    );
+
+    const appIds = appsRes.rows.map((r) => r.id);
+    let logsByApp = {};
+
+    if (appIds.length > 0) {
+      const logsRes = await query(
+        `SELECT id, application_id, actor_name, from_status, to_status, reason_note, created_at
+         FROM application_status_logs
+         WHERE application_id = ANY($1::int[])
+         ORDER BY created_at DESC, id DESC`,
+        [appIds]
+      );
+
+      for (const log of logsRes.rows) {
+        if (!logsByApp[log.application_id]) logsByApp[log.application_id] = [];
+        logsByApp[log.application_id].push(log);
+      }
+    }
+
+    const items = appsRes.rows.map((app) => {
+      const logs = logsByApp[app.id] || [];
+      const hasInitial = logs.some((l) => l.from_status === null && l.to_status === 'Applied');
+      const statusHistory = hasInitial
+        ? logs
+        : [
+            ...logs,
+            {
+              id: `init-${app.id}`,
+              application_id: app.id,
+              actor_name: 'Sistem',
+              from_status: null,
+              to_status: 'Applied',
+              reason_note: 'Lamaran berhasil dikirim.',
+              created_at: app.created_at,
+            },
+          ];
+
+      return {
+        ...app,
+        statusHistory,
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: items,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteCandidateApplication(req, res, next) {
+  try {
+    const applicationId = Number(req.params.id);
+    const candidateId = req.auth.candidateId;
+
+    const checkRes = await query(
+      `SELECT id, status FROM applications WHERE id = $1 AND candidate_id = $2 LIMIT 1`,
+      [applicationId, candidateId]
+    );
+
+    if (checkRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'APPLICATION_NOT_FOUND', message: 'Data lamaran tidak ditemukan.' },
+      });
+    }
+
+    const { status } = checkRes.rows[0];
+    if (status !== 'Accepted' && status !== 'Rejected') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'APPLICATION_NOT_FINAL',
+          message: 'Hanya lamaran yang sudah berstatus Diterima atau Ditolak yang dapat dihapus.',
+        },
+      });
+    }
+
+    await query(`DELETE FROM applications WHERE id = $1 AND candidate_id = $2`, [
+      applicationId,
+      candidateId,
+    ]);
+
+    return res.json({
+      success: true,
+      data: { deletedId: applicationId },
+    });
+  } catch (err) {
+    return next(err);
   }
 }
 

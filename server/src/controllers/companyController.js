@@ -668,10 +668,22 @@ export async function reviewCompanyApplicant(req, res, next) {
       }
     });
 
+    const STATUS_LABELS_ID = {
+      Applied: 'Lamaran Terkirim',
+      'CV Screening': 'Sedang Ditinjau',
+      'Interview Pending': 'Sedang Ditinjau',
+      'Interview Completed': 'Sedang Ditinjau',
+      'HR Review': 'Sedang Ditinjau',
+      Shortlisted: 'Seleksi Lanjutan',
+      Accepted: 'Diterima',
+      Rejected: 'Ditolak',
+    };
+    const readableStatus = STATUS_LABELS_ID[payload.status] || payload.status;
+
     await createNotification({
       userId: currentApp.candidate_user_id,
-      title: `Pembaruan Status Lamaran (${currentApp.title})`,
-      message: `Status lamaran Anda kini: ${payload.status}.`,
+      title: `Status Lamaran: ${readableStatus} (${currentApp.title})`,
+      message: `Perusahaan ${currentApp.company_name} memperbarui status lamaran Anda untuk posisi ${currentApp.title} menjadi "${readableStatus}".`,
     });
 
     let emailDelivery = null;

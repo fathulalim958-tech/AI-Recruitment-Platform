@@ -11,9 +11,9 @@ import DashboardPage from './pages/DashboardPage';
 import CvBuilderPage from './pages/CvBuilderPage';
 import CvAnalyzerPage from './pages/CvAnalyzerPage';
 import InterviewPage from './pages/InterviewPage';
+import ApplicationsPage from './pages/ApplicationsPage';
 import HistoryPage from './pages/HistoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
-import RecommendationsPage from './pages/RecommendationsPage';
 import ProfilePage from './pages/ProfilePage';
 
 import CompanyDashboardPage from './pages/company/CompanyDashboardPage';
@@ -188,6 +188,9 @@ function MainRouter() {
           }}
         />
       )}
+      {route === 'applications' && (
+        <ApplicationsPage onBrowseJobs={() => handleNavigate('interview')} />
+      )}
       {route === 'history' && (
         <HistoryPage
           selectedDetailId={selectedHistoryId}
@@ -197,9 +200,6 @@ function MainRouter() {
       )}
       {route === 'analytics' && (
         <AnalyticsPage onStartInterview={() => handleNavigate('interview')} />
-      )}
-      {route === 'learning' && (
-        <RecommendationsPage onStartInterview={() => handleNavigate('interview')} />
       )}
       {route === 'profile' && <ProfilePage />}
       <ToastContainer />

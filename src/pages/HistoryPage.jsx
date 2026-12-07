@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   AlertCircle,
   BookOpen,
+  Trash2,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
@@ -14,9 +15,10 @@ import { useApp } from '../contexts/AppContext';
 import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
-import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
+import ScoreGauge from '../components/common/ScoreGauge';
 import EmptyState from '../components/common/EmptyState';
 import SkeletonCard from '../components/common/SkeletonCard';
+import ConfirmDialog from '../components/common/ConfirmDialog';
 import haptics from '../utils/haptics';
 
 const STATUS_FILTER_OPTIONS = [
@@ -35,6 +37,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [deleteId, setDeleteId] = useState(null);
 
   useBreadcrumbTitle(
     selectedDetailId && detail?.interview?.target_position
@@ -70,6 +73,23 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
       ...names.map((c) => ({ value: c, label: c })),
     ];
   }, [items]);
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    const targetId = deleteId;
+    setDeleteId(null);
+    try {
+      await api.deleteInterview(targetId);
+      setItems((prev) => prev.filter((item) => item.id !== targetId));
+      if (selectedDetailId === targetId) {
+        onSelectDetail(null);
+        setDetail(null);
+      }
+      addToast('Sesi wawancara berhasil dihapus.', 'success');
+    } catch (err) {
+      addToast(err.message || 'Gagal menghapus sesi wawancara.', 'error');
+    }
+  };
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
@@ -168,12 +188,26 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
             <ArrowLeft size={17} aria-hidden="true" />
             <span>Kembali ke Riwayat</span>
           </button>
-          {assessment && (
-            <button type="button" onClick={exportPdf} className="btn-primary text-xs">
-              <Download size={15} aria-hidden="true" />
-              <span>Unduh Laporan PDF</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {assessment && (
+              <button type="button" onClick={exportPdf} className="btn-primary text-xs">
+                <Download size={15} aria-hidden="true" />
+                <span>Unduh Laporan PDF</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.warning();
+                setDeleteId(interview.id);
+              }}
+              className="btn-secondary text-xs text-[var(--md-error)] border-[var(--md-error)]/40 px-3.5"
+              aria-label="Hapus sesi wawancara ini"
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              <span>Hapus Sesi</span>
             </button>
-          )}
+          </div>
         </div>
 
         <section className="surface-card p-5 sm:p-7 space-y-6">
@@ -223,8 +257,6 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               )}
             </div>
           </div>
-
-          {assessment && <InterviewScoreGuide score={assessment.overall_score || 0} />}
         </section>
 
         {assessment && (
@@ -232,9 +264,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
             <section className="surface-card p-5 sm:p-6 space-y-2.5">
               <div className="text-xs font-semibold text-[var(--md-primary)] flex items-center gap-1.5">
                 <CheckCircle2 size={16} aria-hidden="true" />
-                <span>Kekuatan Utama</span>
+                <span>Kelebihan</span>
               </div>
-              <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
+              <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
                 {(assessment.strengths || []).map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -244,9 +276,9 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
             <section className="surface-card p-5 sm:p-6 space-y-2.5">
               <div className="text-xs font-semibold text-[var(--md-warning)] flex items-center gap-1.5">
                 <AlertCircle size={16} aria-hidden="true" />
-                <span>Area Peningkatan</span>
+                <span>Kekurangan</span>
               </div>
-              <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
+              <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
                 {(assessment.improvement_areas || []).map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -258,7 +290,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                 <BookOpen size={16} aria-hidden="true" />
                 <span>Rekomendasi Belajar</span>
               </div>
-              <ul className="pl-4 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
+              <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
                 {(assessment.recommendations || []).map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -306,6 +338,14 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
             ))}
           </div>
         </section>
+        <ConfirmDialog
+          open={Boolean(deleteId)}
+          title="Hapus sesi wawancara?"
+          description="Riwayat sesi wawancara beserta transkrip dan hasil evaluasinya akan dihapus permanen."
+          confirmLabel="Hapus Sesi"
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteId(null)}
+        />
       </div>
     );
   }
@@ -323,8 +363,6 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
         <EmptyState
           title="Belum ada riwayat wawancara"
           description="Selesaikan sesi wawancara pertama Anda agar skor dan transkrip evaluasi tercatat di halaman ini."
-          actionLabel="Mulai Wawancara"
-          onAction={onStartInterview}
         />
       ) : (
         <div className="surface-card p-5 sm:p-6 space-y-5">
@@ -410,17 +448,30 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                         {row.overall_score}/100
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptics.tap();
-                        onSelectDetail(row.id);
-                      }}
-                      className="btn-tonal w-full text-xs"
-                    >
-                      <span>Lihat Evaluasi</span>
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptics.tap();
+                          onSelectDetail(row.id);
+                        }}
+                        className="btn-tonal flex-1 text-xs"
+                      >
+                        <span>Lihat Evaluasi</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptics.warning();
+                          setDeleteId(row.id);
+                        }}
+                        className="min-h-[40px] px-3 rounded-full border border-[var(--md-error)]/40 text-[var(--md-error)] hover:bg-[var(--md-error-container)] inline-flex items-center justify-center cursor-pointer bg-transparent"
+                        aria-label={`Hapus sesi ${row.target_position}`}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -464,17 +515,31 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
                           <StatusBadge status={row.status} />
                         </td>
                         <td className="py-3.5 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              haptics.tap();
-                              onSelectDetail(row.id);
-                            }}
-                            className="btn-ghost text-xs px-3"
-                          >
-                            <span>Lihat</span>
-                            <ArrowRight size={14} aria-hidden="true" />
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                haptics.tap();
+                                onSelectDetail(row.id);
+                              }}
+                              className="btn-ghost text-xs px-3"
+                            >
+                              <span>Lihat</span>
+                              <ArrowRight size={14} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                haptics.warning();
+                                setDeleteId(row.id);
+                              }}
+                              className="min-h-[36px] w-[36px] rounded-full border border-[var(--md-error)]/40 text-[var(--md-error)] hover:bg-[var(--md-error-container)] inline-flex items-center justify-center cursor-pointer bg-transparent"
+                              aria-label={`Hapus sesi ${row.target_position}`}
+                              title="Hapus sesi"
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -508,6 +573,15 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        title="Hapus sesi wawancara?"
+        description="Riwayat sesi wawancara beserta transkrip dan hasil evaluasinya akan dihapus permanen."
+        confirmLabel="Hapus Sesi"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteId(null)}
+      />
     </div>
   );
 }

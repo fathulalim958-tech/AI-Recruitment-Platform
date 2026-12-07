@@ -28,18 +28,13 @@ import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
 import haptics from '../../utils/haptics';
 
-const STATUS_OPTIONS = [
-  'Applied',
-  'CV Screening',
-  'Interview Pending',
-  'Interview Completed',
-  'HR Review',
-  'Shortlisted',
-  'Accepted',
-  'Rejected',
+const STATUS_SELECT_OPTIONS = [
+  { value: 'Applied', label: 'Lamaran Terkirim' },
+  { value: 'HR Review', label: 'Sedang Ditinjau' },
+  { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
+  { value: 'Accepted', label: 'Diterima' },
+  { value: 'Rejected', label: 'Ditolak' },
 ];
-
-const STATUS_SELECT_OPTIONS = STATUS_OPTIONS.map((st) => ({ value: st, label: st }));
 const FILTER_STATUS_OPTIONS = [
   { value: 'ALL', label: 'Semua Status Lamaran' },
   ...STATUS_SELECT_OPTIONS,

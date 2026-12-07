@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   UploadCloud,
-  FileText,
   CheckCircle2,
   AlertCircle,
   Download,
   FileSearch,
   Trash2,
   Loader2,
-  Edit3,
-  Save,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
@@ -23,7 +20,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import haptics from '../utils/haptics';
 
 export default function CvAnalyzerPage() {
-  const { addToast, refreshMe } = useApp();
+  const { addToast } = useApp();
   const [analyses, setAnalyses] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
@@ -32,10 +29,8 @@ export default function CvAnalyzerPage() {
   const [processing, setProcessing] = useState(false);
 
   const [current, setCurrent] = useState(null);
-  const [previewText, setPreviewText] = useState('');
-  const [editingFacts, setEditingFacts] = useState(false);
-  const [factsDraft, setFactsDraft] = useState(null);
   const [deleteDocId, setDeleteDocId] = useState(null);
+  const [deleteAnalysisId, setDeleteAnalysisId] = useState(null);
 
   useBreadcrumbTitle(current?.target_position ? `Hasil: ${current.target_position}` : '');
 
@@ -56,7 +51,6 @@ export default function CvAnalyzerPage() {
       setAnalyses(list);
       if (list.length > 0 && !current) {
         setCurrent(list[0]);
-        setPreviewText(list[0].previewText || '');
       }
     } catch {
       // Initial empty history is expected for new users.
@@ -95,16 +89,14 @@ export default function CvAnalyzerPage() {
       setUploadProgress(35);
       const up = await api.uploadCv(selectedFile);
       setUploadProgress(70);
-      setPreviewText(up.previewText || '');
 
       const res = await api.analyzeCv({
         documentId: up.document.id,
         targetPosition,
       });
       setUploadProgress(100);
-      const enriched = { ...res.analysis, file_name: res.fileName, previewText: up.previewText };
+      const enriched = { ...res.analysis, file_name: res.fileName };
       setCurrent(enriched);
-      setFactsDraft(enriched.extracted_facts);
       setSelectedFile(null);
       await loadHistory();
       addToast('Analisis CV selesai.', 'success');
@@ -113,20 +105,6 @@ export default function CvAnalyzerPage() {
     } finally {
       setProcessing(false);
       setTimeout(() => setUploadProgress(0), 800);
-    }
-  };
-
-  const handleSaveFacts = async () => {
-    if (!current || !factsDraft) return;
-    haptics.confirm();
-    try {
-      const updated = await api.confirmCvFacts(current.id, factsDraft, true);
-      setCurrent((prev) => ({ ...prev, extracted_facts: updated.extracted_facts }));
-      setEditingFacts(false);
-      await refreshMe();
-      addToast('Data CV berhasil dikonfirmasi dan disinkronkan ke profil Anda.', 'success');
-    } catch (err) {
-      addToast(err.message, 'error');
     }
   };
 
@@ -173,23 +151,39 @@ export default function CvAnalyzerPage() {
     if (!deleteDocId) return;
     try {
       await api.deleteCvDocument(deleteDocId);
-      if (current?.document_id === deleteDocId) setCurrent(null);
+      const deletedCurrent = current?.document_id === deleteDocId;
       setDeleteDocId(null);
-      await loadHistory();
+      const list = await api.listCvAnalyses();
+      setAnalyses(list);
+      if (deletedCurrent) setCurrent(list[0] || null);
       addToast('Dokumen CV telah dihapus.', 'info');
     } catch (err) {
       addToast(err.message, 'error');
     }
   };
 
-  const facts = current?.extracted_facts || {};
+  const handleDeleteAnalysis = async () => {
+    if (!deleteAnalysisId) return;
+    try {
+      await api.deleteCvAnalysis(deleteAnalysisId);
+      const deletedCurrent = current?.id === deleteAnalysisId;
+      const list = await api.listCvAnalyses();
+      setAnalyses(list);
+      if (deletedCurrent) setCurrent(list[0] || null);
+      setDeleteAnalysisId(null);
+      addToast('Riwayat analisis CV telah dihapus.', 'info');
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
   const skillsInfo = current?.skills_analysis || {};
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Analisis CV"
-        subtitle="Unggah CV format PDF atau DOCX untuk mengekstrak fakta pengalaman dan mengukur kecocokan terhadap posisi target."
+        subtitle="Unggah CV format PDF atau DOCX untuk mengevaluasi kecocokan terhadap posisi target."
       />
 
       <form onSubmit={handleAnalyze} className="surface-card p-5 sm:p-7 space-y-5">
@@ -339,147 +333,7 @@ export default function CvAnalyzerPage() {
             </div>
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="surface-card p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-[var(--md-primary)]">
-                    Fakta Eksplisit dari CV
-                  </div>
-                  <h3 className="font-display text-lg font-semibold m-0">
-                    Informasi Kandidat Terekstrak
-                  </h3>
-                </div>
-                {editingFacts ? (
-                  <button type="button" onClick={handleSaveFacts} className="btn-primary text-xs">
-                    <Save size={14} aria-hidden="true" />
-                    <span>Simpan &amp; Sinkronkan</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.tap();
-                      setFactsDraft(facts);
-                      setEditingFacts(true);
-                    }}
-                    className="btn-tonal text-xs"
-                  >
-                    <Edit3 size={14} aria-hidden="true" />
-                    <span>Koreksi Data</span>
-                  </button>
-                )}
-              </div>
-
-              {editingFacts && factsDraft ? (
-                <div className="space-y-3.5">
-                  <div>
-                    <label htmlFor="fact-name" className="field-label">
-                      Nama Lengkap
-                    </label>
-                    <input
-                      id="fact-name"
-                      className="input-field"
-                      value={factsDraft.name || ''}
-                      onChange={(e) => setFactsDraft({ ...factsDraft, name: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fact-skills" className="field-label">
-                      Keahlian Teknis (pisahkan dengan koma)
-                    </label>
-                    <input
-                      id="fact-skills"
-                      className="input-field"
-                      value={(factsDraft.technicalSkills || []).join(', ')}
-                      onChange={(e) =>
-                        setFactsDraft({
-                          ...factsDraft,
-                          technicalSkills: e.target.value
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fact-summary" className="field-label">
-                      Ringkasan Karier
-                    </label>
-                    <textarea
-                      id="fact-summary"
-                      rows={3}
-                      className="input-field"
-                      value={factsDraft.summary || ''}
-                      onChange={(e) => setFactsDraft({ ...factsDraft, summary: e.target.value })}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3 text-sm text-[var(--text-secondary)]">
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Nama / Kontak:</strong>{' '}
-                    {facts.name || '-'} {facts.email ? `(${facts.email})` : ''}{' '}
-                    {facts.phone ? `/ ${facts.phone}` : ''}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Ringkasan:</strong>{' '}
-                    {facts.summary || '-'}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Pendidikan:</strong>{' '}
-                    {(facts.education || []).join(' | ') || 'Belum tertulis'}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Pengalaman:</strong>{' '}
-                    {(facts.experience || []).join(' / ') || 'Belum tertulis'}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)] block mb-1.5">
-                      Keahlian Teknis:
-                    </strong>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(facts.technicalSkills || []).length > 0 ? (
-                        facts.technicalSkills.map((sk, i) => (
-                          <span
-                            key={i}
-                            className="px-3 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium"
-                          >
-                            {sk}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">Belum terdeteksi</span>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Proyek &amp; Sertifikasi:</strong>{' '}
-                    {[...(facts.projects || []), ...(facts.certifications || [])].join(' / ') ||
-                      'Belum tertulis'}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-primary)]">Bahasa:</strong>{' '}
-                    {(facts.languages || []).join(', ') || '-'}
-                  </div>
-                </div>
-              )}
-
-              {(previewText || current.previewText) && (
-                <details className="pt-3 border-t border-[var(--card-border)] text-xs">
-                  <summary className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 py-2">
-                    <FileText size={15} aria-hidden="true" />
-                    <span>Lihat pratinjau teks CV asli</span>
-                  </summary>
-                  <pre className="mt-2 p-4 rounded-2xl bg-[var(--md-surface-container)] text-xs text-[var(--text-secondary)] whitespace-pre-wrap max-h-44 overflow-y-auto font-mono-num">
-                    {previewText || current.previewText}
-                  </pre>
-                </details>
-              )}
-            </section>
-
-            <section className="surface-card p-5 sm:p-6 space-y-4">
+          <section className="surface-card p-5 sm:p-6 space-y-4">
               <div>
                 <div className="text-xs font-semibold text-[var(--md-tertiary)]">
                   Evaluasi &amp; Saran Perbaikan
@@ -489,27 +343,27 @@ export default function CvAnalyzerPage() {
                 </h3>
               </div>
 
-              <div className="space-y-2.5 text-sm text-[var(--text-secondary)] bg-[var(--md-surface-container)] p-4 rounded-2xl">
+              <div className="space-y-3 text-sm text-[var(--text-secondary)] bg-[var(--md-surface-container)] p-4 sm:p-5 rounded-2xl leading-relaxed">
                 <div>
-                  <strong className="text-[var(--text-primary)]">Keahlian:</strong>{' '}
+                  <strong className="text-[var(--text-primary)]">1. Keahlian:</strong>{' '}
                   {skillsInfo.skillsMatchExplanation || '-'}
                 </div>
                 <div>
-                  <strong className="text-[var(--text-primary)]">Pengalaman:</strong>{' '}
+                  <strong className="text-[var(--text-primary)]">2. Pengalaman:</strong>{' '}
                   {skillsInfo.experienceMatchExplanation || '-'}
                 </div>
                 <div>
-                  <strong className="text-[var(--text-primary)]">Pendidikan:</strong>{' '}
+                  <strong className="text-[var(--text-primary)]">3. Pendidikan:</strong>{' '}
                   {skillsInfo.educationMatchExplanation || '-'}
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-[var(--md-warning)] mb-2 flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[var(--md-warning)] mb-2.5 flex items-center gap-1.5">
                   <AlertCircle size={15} aria-hidden="true" />
                   <span>Informasi atau Kualifikasi yang Belum Tercantum</span>
                 </div>
-                <ul className="pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
+                <ul className="list-disc pl-5 m-0 space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
                   {(current.missing_qualifications || []).length > 0 ? (
                     current.missing_qualifications.map((m, i) => <li key={i}>{m}</li>)
                   ) : (
@@ -519,39 +373,52 @@ export default function CvAnalyzerPage() {
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-[var(--md-primary)] mb-2">
+                <div className="text-xs font-semibold text-[var(--md-primary)] mb-2.5">
                   Langkah Perbaikan CV
                 </div>
-                <ul className="pl-5 m-0 space-y-1.5 text-sm text-[var(--text-secondary)]">
+                <ol className="list-decimal pl-5 m-0 space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
                   {(current.recommendations || []).map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}
-                </ul>
+                </ol>
               </div>
-            </section>
-          </div>
+          </section>
         </div>
       )}
 
-      {analyses.length > 1 && (
+      {analyses.length > 0 && (
         <section className="surface-card p-5 space-y-3">
           <h2 className="text-sm font-semibold m-0">Riwayat Analisis CV Sebelumnya</h2>
           <div className="flex flex-wrap gap-2">
             {analyses.map((item) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  haptics.tap();
-                  setCurrent(item);
-                  setPreviewText(item.previewText || '');
-                  setEditingFacts(false);
-                }}
-                aria-pressed={current?.id === item.id}
-                className="chip"
+                className={`inline-flex items-center rounded-full border ${
+                  current?.id === item.id
+                    ? 'border-[var(--md-primary)] bg-[var(--md-primary-container)]'
+                    : 'border-[var(--md-outline)] bg-[var(--md-surface)]'
+                }`}
               >
-                {item.file_name || 'CV'} / {item.target_position} ({item.match_score}%)
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setCurrent(item);
+                  }}
+                  aria-pressed={current?.id === item.id}
+                  className="px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  {item.file_name || 'CV'} / {item.target_position} ({item.match_score}%)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteAnalysisId(item.id)}
+                  className="p-2 mr-1 rounded-full text-[var(--md-error)] hover:bg-[var(--md-error-container)]"
+                  aria-label={`Hapus riwayat ${item.file_name || 'CV'} untuk ${item.target_position}`}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </div>
             ))}
           </div>
         </section>
@@ -564,6 +431,14 @@ export default function CvAnalyzerPage() {
         confirmLabel="Hapus Dokumen"
         onConfirm={handleDeleteDoc}
         onCancel={() => setDeleteDocId(null)}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteAnalysisId)}
+        title="Hapus riwayat analisis CV?"
+        description="Hasil analisis ini akan dihapus permanen dari riwayat Anda. Dokumen CV tetap tersimpan."
+        confirmLabel="Hapus Riwayat"
+        onConfirm={handleDeleteAnalysis}
+        onCancel={() => setDeleteAnalysisId(null)}
       />
     </div>
   );

@@ -18,6 +18,8 @@ import {
   updateCandidateProfile,
   getEligibleCompaniesAndJobs,
   submitApplication,
+  listCandidateApplications,
+  deleteCandidateApplication,
   getCandidateAnalytics,
   getLearningGuide,
   updateLearningProgress,
@@ -27,6 +29,7 @@ import {
   analyzeCandidateCv,
   confirmCvExtractedFacts,
   listCandidateCvAnalyses,
+  deleteCandidateCvAnalysis,
   deleteCandidateDocument,
 } from '../controllers/cvSqlController.js';
 import {
@@ -35,6 +38,7 @@ import {
   finishSqlInterview,
   listSqlInterviewHistory,
   getSqlInterviewDetail,
+  deleteSqlInterview,
 } from '../controllers/interviewSqlController.js';
 import {
   getCompanyDashboard,
@@ -112,7 +116,9 @@ router.get('/candidate/dashboard', requireAuth, requireRole('user'), getCandidat
 router.get('/candidate/profile', requireAuth, requireRole('user'), getCandidateProfile);
 router.put('/candidate/profile', requireAuth, requireRole('user'), updateCandidateProfile);
 router.get('/candidate/companies', requireAuth, requireRole('user'), getEligibleCompaniesAndJobs);
+router.get('/candidate/applications', requireAuth, requireRole('user'), listCandidateApplications);
 router.post('/candidate/applications', requireAuth, requireRole('user'), submitApplication);
+router.delete('/candidate/applications/:id', requireAuth, requireRole('user'), deleteCandidateApplication);
 router.get('/candidate/analytics', requireAuth, requireRole('user'), getCandidateAnalytics);
 router.get('/candidate/learning', requireAuth, requireRole('user'), getLearningGuide);
 router.put('/candidate/learning/:materialId', requireAuth, requireRole('user'), updateLearningProgress);
@@ -122,6 +128,7 @@ router.post('/cv/upload', requireAuth, requireRole('user'), cvUpload.single('fil
 router.post('/cv/analyze', requireAuth, requireRole('user'), analyzeCandidateCv);
 router.put('/cv/:analysisId/confirm', requireAuth, requireRole('user'), confirmCvExtractedFacts);
 router.get('/cv', requireAuth, requireRole('user'), listCandidateCvAnalyses);
+router.delete('/cv/:analysisId', requireAuth, requireRole('user'), deleteCandidateCvAnalysis);
 router.delete('/cv/document/:docId', requireAuth, requireRole('user'), deleteCandidateDocument);
 
 // Adaptive AI Interview & Speech
@@ -130,6 +137,7 @@ router.post('/interview/answer', requireAuth, requireRole('user'), submitSqlAnsw
 router.post('/interview/finish', requireAuth, requireRole('user'), finishSqlInterview);
 router.get('/interview/history', requireAuth, requireRole('user'), listSqlInterviewHistory);
 router.get('/interview/:id', requireAuth, requireRole('user'), getSqlInterviewDetail);
+router.delete('/interview/:id', requireAuth, requireRole('user'), deleteSqlInterview);
 router.post('/speech/transcribe', requireAuth, audioUpload.single('audio'), transcribeAudio);
 
 // Company ('company' role — strictly isolated by company_id)

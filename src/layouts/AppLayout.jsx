@@ -6,7 +6,6 @@ import {
   FilePlus2,
   History,
   BarChart3,
-  BookOpen,
   User,
   Building2,
   Briefcase,
@@ -35,6 +34,7 @@ const USER_NAV_GROUPS = [
       { id: 'cv-builder', label: 'Buat CV', shortLabel: 'Buat CV', icon: FilePlus2 },
       { id: 'cv-analyzer', label: 'Analisis CV', shortLabel: 'Analisis CV', icon: FileSearch },
       { id: 'interview', label: 'Lowongan Pekerjaan', shortLabel: 'Lowongan', icon: Briefcase },
+      { id: 'applications', label: 'Lamaran Saya', shortLabel: 'Lamaran', icon: ClipboardCheck },
     ],
   },
   {
@@ -42,7 +42,6 @@ const USER_NAV_GROUPS = [
     items: [
       { id: 'history', label: 'Riwayat Wawancara', shortLabel: 'Riwayat', icon: History },
       { id: 'analytics', label: 'Analisis Performa', shortLabel: 'Analitik', icon: BarChart3 },
-      { id: 'learning', label: 'Panduan Belajar', shortLabel: 'Belajar', icon: BookOpen },
     ],
   },
   {

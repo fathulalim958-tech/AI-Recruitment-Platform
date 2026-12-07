@@ -8,13 +8,24 @@ import {
   XCircle,
   Video,
   MapPin,
+  MessageSquareReply,
+  Loader2,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
-import { PageHeader, StatusBadge } from '../../components/common/UIPrimitives';
+import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
+import CustomSelect from '../../components/common/CustomSelect';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
 import haptics from '../../utils/haptics';
+
+const STATUS_SELECT_OPTIONS = [
+  { value: 'Applied', label: 'Lamaran Terkirim' },
+  { value: 'HR Review', label: 'Sedang Ditinjau' },
+  { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
+  { value: 'Accepted', label: 'Diterima' },
+  { value: 'Rejected', label: 'Ditolak' },
+];
 
 export default function CompanyInterviewsPage({ onOpenApplicant }) {
   const { addToast } = useApp();
@@ -22,6 +33,42 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
   const [applicants, setApplicants] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Modal respon hasil wawancara
+  const [respondingApp, setRespondingApp] = useState(null);
+  const [nextStatus, setNextStatus] = useState('HR Review');
+  const [responseNote, setResponseNote] = useState('');
+  const [savingResponse, setSavingResponse] = useState(false);
+
+  const openRespondModal = (row) => {
+    haptics.tap();
+    const validValues = STATUS_SELECT_OPTIONS.map((o) => o.value);
+    setRespondingApp(row);
+    setNextStatus(validValues.includes(row.status) ? row.status : 'HR Review');
+    setResponseNote(row.hr_notes || '');
+  };
+
+  const handleSaveResponse = async (e) => {
+    e.preventDefault();
+    if (!respondingApp) return;
+    try {
+      setSavingResponse(true);
+      await api.reviewCompanyApplicant(respondingApp.id, {
+        status: nextStatus,
+        hrNotes: responseNote.trim(),
+        publicCandidateMessage: responseNote.trim(),
+        sendEmail: true,
+      });
+      haptics.confirm();
+      addToast('Respon & status lamaran berhasil disimpan. Notifikasi telah dikirim ke kandidat.', 'success');
+      setRespondingApp(null);
+      loadAll();
+    } catch (err) {
+      addToast(err.message || 'Gagal menyimpan respon wawancara.', 'error');
+    } finally {
+      setSavingResponse(false);
+    }
+  };
 
   const loadAll = useCallback(() => {
     setLoading(true);
@@ -137,7 +184,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                         {row.job_title}
                       </div>
                     </div>
-                    <StatusBadge status={row.interview_status} />
+                    <StatusBadge status={row.status} />
                   </div>
                   <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span className="font-mono-num">
@@ -147,17 +194,27 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                       Skor: {row.interview_score != null ? `${row.interview_score}/100` : '-'}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.tap();
-                      onOpenApplicant(row.id);
-                    }}
-                    className="btn-tonal w-full text-xs"
-                  >
-                    <span>Buka Transkrip &amp; Skor</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openRespondModal(row)}
+                      className="btn-primary flex-1 text-xs"
+                    >
+                      <MessageSquareReply size={14} aria-hidden="true" />
+                      <span>Respon Status</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        onOpenApplicant(row.id);
+                      }}
+                      className="btn-tonal flex-1 text-xs"
+                    >
+                      <span>Transkrip</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -170,7 +227,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                     <th className="py-3 px-3">Posisi Lowongan</th>
                     <th className="py-3 px-3">Durasi</th>
                     <th className="py-3 px-3">Skor Wawancara</th>
-                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3">Status Lamaran</th>
                     <th className="py-3 pl-3 text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -195,20 +252,30 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                         {row.interview_score != null ? `${row.interview_score}/100` : '-'}
                       </td>
                       <td className="py-3.5 px-3">
-                        <StatusBadge status={row.interview_status} />
+                        <StatusBadge status={row.status} />
                       </td>
                       <td className="py-3.5 pl-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            haptics.tap();
-                            onOpenApplicant(row.id);
-                          }}
-                          className="btn-ghost text-xs px-3"
-                        >
-                          <span>Buka Transkrip &amp; Skor</span>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openRespondModal(row)}
+                            className="btn-primary min-h-[36px] px-3.5 text-xs"
+                          >
+                            <MessageSquareReply size={14} aria-hidden="true" />
+                            <span>Respon Status</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              haptics.tap();
+                              onOpenApplicant(row.id);
+                            }}
+                            className="btn-ghost text-xs px-3"
+                          >
+                            <span>Transkrip</span>
+                            <ArrowRight size={14} aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -346,6 +413,71 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
           })}
         </div>
       )}
+
+      <Modal
+        open={Boolean(respondingApp)}
+        onClose={() => !savingResponse && setRespondingApp(null)}
+        title="Respon Hasil Wawancara Kandidat"
+        maxWidth="max-w-lg"
+      >
+        {respondingApp && (
+          <form onSubmit={handleSaveResponse} className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] space-y-1 text-xs">
+              <div className="font-semibold text-sm text-[var(--text-primary)]">
+                {respondingApp.candidate_name}
+              </div>
+              <div className="text-[var(--text-secondary)]">
+                Posisi: <strong className="text-[var(--text-primary)]">{respondingApp.job_title}</strong> · Skor
+                Wawancara:{' '}
+                <strong className="text-[var(--md-primary)]">
+                  {respondingApp.interview_score != null ? `${respondingApp.interview_score}/100` : '-'}
+                </strong>
+              </div>
+            </div>
+
+            <CustomSelect
+              id="interview-respond-status"
+              label="Ubah Status Lamaran"
+              value={nextStatus}
+              onChange={setNextStatus}
+              options={STATUS_SELECT_OPTIONS}
+            />
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-respond-note"
+                className="block text-xs font-semibold text-[var(--text-primary)]"
+              >
+                Catatan / Respon untuk Kandidat (Opsional)
+              </label>
+              <textarea
+                id="interview-respond-note"
+                rows={3}
+                value={responseNote}
+                onChange={(e) => setResponseNote(e.target.value)}
+                placeholder="Contoh: Selamat, hasil wawancara Anda sangat baik. Tim HR akan menghubungi untuk tahap seleksi lanjutan."
+                className="w-full rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                disabled={savingResponse}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRespondingApp(null)}
+                disabled={savingResponse}
+                className="btn-secondary text-xs"
+              >
+                Batal
+              </button>
+              <button type="submit" disabled={savingResponse} className="btn-primary text-xs">
+                {savingResponse && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                <span>{savingResponse ? 'Menyimpan...' : 'Simpan & Kirim Notifikasi'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

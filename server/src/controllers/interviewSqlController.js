@@ -662,3 +662,29 @@ export async function getSqlInterviewDetail(req, res, next) {
     next(err);
   }
 }
+
+export async function deleteSqlInterview(req, res, next) {
+  try {
+    const interviewId = Number(req.params.id);
+    const candidateId = req.auth.candidateId;
+
+    const delRes = await query(
+      `DELETE FROM interviews WHERE id = $1 AND candidate_id = $2 RETURNING id`,
+      [interviewId, candidateId]
+    );
+
+    if (delRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTERVIEW_NOT_FOUND', message: 'Sesi wawancara tidak ditemukan.' },
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: { deletedId: interviewId },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

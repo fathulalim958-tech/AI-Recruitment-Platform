@@ -28,7 +28,7 @@ import { api } from '../services/api/client';
 import { speakText, stopSpeaking } from '../services/speech/tts';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
+import { PageHeader } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
@@ -303,9 +303,8 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const handleConfirmAndStartInterview = async () => {
     if (!selectedJob) return;
 
-    const alreadyApplied = Boolean(selectedJob.existingApplication);
-    if (!alreadyApplied && !uploadedCv) {
-      addToast('Unggah file CV Anda terlebih dahulu untuk melanjutkan ke wawancara.', 'info');
+    if (!uploadedCv) {
+      addToast('Unggah file CV Anda terlebih dahulu untuk melanjutkan ke sesi wawancara.', 'info');
       return;
     }
     if (!consentGiven) {
@@ -906,7 +905,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   // =========================================================
   if (selectedJob) {
     const alreadyApplied = Boolean(selectedJob.existingApplication);
-    const canProceed = (alreadyApplied || Boolean(uploadedCv)) && consentGiven && !uploadingCv && !startingInterview;
+    const canProceed = Boolean(uploadedCv) && consentGiven && !uploadingCv && !startingInterview;
 
     return (
       <div className="max-w-3xl mx-auto space-y-6">
@@ -949,7 +948,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
               </div>
             </div>
-            {alreadyApplied && <StatusBadge status={selectedJob.existingApplication.status} />}
           </div>
 
           {selectedJob.description && (
@@ -966,9 +964,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               Unggah CV untuk Melanjutkan ke Wawancara
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] m-0">
-              {alreadyApplied
-                ? 'Lamaran Anda untuk posisi ini sudah tercatat. Anda dapat langsung melanjutkan ke sesi wawancara atau memperbarui CV terlebih dahulu.'
-                : 'Unggah CV Anda (PDF atau DOCX). Sistem akan membaca CV Anda secara otomatis untuk menyesuaikan pertanyaan wawancara.'}
+              Unggah file CV Anda (PDF atau DOCX) terlebih dahulu. CV wajib dilampirkan karena akan digunakan sebagai bahan pembahasan dan pertanyaan selama sesi wawancara AI.
             </p>
           </div>
 
@@ -1057,7 +1053,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[var(--text-secondary)]">
               <div>· 7 pertanyaan adaptif</div>
-              <div>· Jawaban suara atau teks</div>
+              <div>· Jawaban suara (otomatis ke teks)</div>
               <div>· Bahasa: {selectedJob.interview_language === 'en' ? 'Inggris' : 'Indonesia'}</div>
             </div>
             <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer pt-2 border-t border-[var(--card-border)]">
@@ -1248,13 +1244,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
 
                 <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--card-border)]">
-                  <div>
-                    {hasApplied ? (
-                      <StatusBadge status={job.existingApplication.status} />
-                    ) : (
-                      <span className="text-xs text-[var(--text-muted)]">{job.department}</span>
-                    )}
-                  </div>
+                  <span className="text-xs text-[var(--text-muted)]">{job.department}</span>
                   <button
                     type="button"
                     onClick={() => handleSelectJob(job)}

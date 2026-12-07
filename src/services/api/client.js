@@ -58,7 +58,9 @@ export const api = {
   getCandidateProfile: () => request('/candidate/profile'),
   updateCandidateProfile: (data) => request('/candidate/profile', { method: 'PUT', body: JSON.stringify(data) }),
   getEligibleCompanies: () => request('/candidate/companies'),
+  getCandidateApplications: () => request('/candidate/applications'),
   submitApplication: (data) => request('/candidate/applications', { method: 'POST', body: JSON.stringify(data) }),
+  deleteCandidateApplication: (id) => request(`/candidate/applications/${id}`, { method: 'DELETE' }),
   getCandidateAnalytics: () => request('/candidate/analytics'),
   getLearningGuide: () => request('/candidate/learning'),
   updateLearningProgress: (materialId, status) =>
@@ -77,6 +79,7 @@ export const api = {
       body: JSON.stringify({ extractedFacts, syncToProfile }),
     }),
   listCvAnalyses: () => request('/cv'),
+  deleteCvAnalysis: (analysisId) => request(`/cv/${analysisId}`, { method: 'DELETE' }),
   deleteCvDocument: (docId) => request(`/cv/document/${docId}`, { method: 'DELETE' }),
 
   // Adaptive AI Interview & Speech
@@ -85,6 +88,7 @@ export const api = {
   finishInterview: (data) => request('/interview/finish', { method: 'POST', body: JSON.stringify(data) }),
   getInterviewHistory: () => request('/interview/history'),
   getInterviewDetail: (id) => request(`/interview/${id}`),
+  deleteInterview: (id) => request(`/interview/${id}`, { method: 'DELETE' }),
   transcribeAudio: (audioBlob, language = 'id') => {
     const fd = new FormData();
     fd.append('audio', audioBlob, 'answer.webm');

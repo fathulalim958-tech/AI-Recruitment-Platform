@@ -5,7 +5,7 @@ process.env.GROQ_API_KEY = '';
 import assert from 'assert';
 
 const { createApp } = await import('../index.js');
-const { closeDb } = await import('../db/pool.js');
+const { closeDb, query } = await import('../db/pool.js');
 
 const app = await createApp();
 const server = await new Promise((resolve) => {
@@ -86,11 +86,40 @@ try {
   assert.strictEqual(cand.status, 201);
   const tokenUser = cand.json.data.token;
 
-  console.log('3. Testing Role Permission Isolation...');
+  console.log('3. Testing Candidate CV Analysis History Deletion...');
+  const candidateProfile = await query(
+    `SELECT id FROM candidate_profiles WHERE email = $1`,
+    ['andi@kandidat.id']
+  );
+  const cvDocument = await query(
+    `INSERT INTO candidate_documents (candidate_id, file_name, file_type, file_size, extracted_text)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [candidateProfile.rows[0].id, 'resume.pdf', 'pdf', 100, 'Candidate CV text']
+  );
+  const cvAnalysis = await query(
+    `INSERT INTO cv_analyses (candidate_id, document_id, target_position)
+     VALUES ($1, $2, $3) RETURNING id`,
+    [candidateProfile.rows[0].id, cvDocument.rows[0].id, 'Frontend Developer']
+  );
+  const deleteCvAnalysis = await req(`/cv/${cvAnalysis.rows[0].id}`, {
+    token: tokenUser,
+    method: 'DELETE',
+  });
+  assert.strictEqual(deleteCvAnalysis.status, 200);
+  const cvHistory = await req('/cv', { token: tokenUser });
+  assert.strictEqual(cvHistory.status, 200);
+  assert.ok(!cvHistory.json.data.some((analysis) => analysis.id === cvAnalysis.rows[0].id));
+  const documentStillExists = await query(
+    `SELECT id FROM candidate_documents WHERE id = $1`,
+    [cvDocument.rows[0].id]
+  );
+  assert.strictEqual(documentStillExists.rows.length, 1);
+
+  console.log('4. Testing Role Permission Isolation...');
   const userTryCompanyRoute = await req('/company/dashboard', { token: tokenUser });
   assert.strictEqual(userTryCompanyRoute.status, 403);
 
-  console.log('4. Testing Company Profile & Job Vacancy Publishing...');
+  console.log('5. Testing Company Profile & Job Vacancy Publishing...');
   const profUp = await req('/company/profile', {
     token: tokenCompA,
     method: 'PUT',
@@ -129,13 +158,13 @@ try {
   assert.strictEqual(jobCreate.status, 201);
   const jobId = jobCreate.json.data.id;
 
-  console.log('5. Testing Dynamic Company & Job Listing for Candidate...');
+  console.log('6. Testing Dynamic Company & Job Listing for Candidate...');
   const eligible = await req('/candidate/companies', { token: tokenUser });
   assert.strictEqual(eligible.status, 200);
   assert.strictEqual(eligible.json.data.length, 1);
   assert.strictEqual(eligible.json.data[0].company_name, 'PT Teknologi Maju');
 
-  console.log('6. Testing Candidate Application & Duplicate Prevention...');
+  console.log('7. Testing Candidate Application & Duplicate Prevention...');
   const appSubmit = await req('/candidate/applications', {
     token: tokenUser,
     method: 'POST',
@@ -166,7 +195,7 @@ try {
   });
   assert.strictEqual(dupSubmit.status, 409);
 
-  console.log('7. Testing Adaptive AI Interview Flow & Persistence...');
+  console.log('8. Testing Adaptive AI Interview Flow & Persistence...');
   const intStart = await req('/interview/start', {
     token: tokenUser,
     method: 'POST',
@@ -195,7 +224,7 @@ try {
   });
   assert.strictEqual(fin.status, 200);
 
-  console.log('8. Testing Candidate Analytics, History & Personalized Learning...');
+  console.log('9. Testing Candidate Analytics, History & Personalized Learning...');
   const analytics = await req('/candidate/analytics', { token: tokenUser });
   assert.strictEqual(analytics.status, 200);
   assert.strictEqual(analytics.json.data.hasData, true);
@@ -204,7 +233,7 @@ try {
   assert.strictEqual(learning.status, 200);
   assert.ok(learning.json.data.length > 0);
 
-  console.log('9. Testing Strict Company Data Isolation (Company B MUST NOT access Company A applicant)...');
+  console.log('10. Testing Strict Company Data Isolation (Company B MUST NOT access Company A applicant)...');
   const compBTryRead = await req(`/company/applicants/${applicationId}`, { token: tokenCompB });
   assert.strictEqual(compBTryRead.status, 404);
 
@@ -212,7 +241,7 @@ try {
   assert.strictEqual(compARead.status, 200);
   assert.strictEqual(compARead.json.data.application.full_name, 'Andi Pratama');
 
-  console.log('10. Testing HR Review, Candidate Comparison & Recruitment Reports...');
+  console.log('11. Testing HR Review, Candidate Comparison & Recruitment Reports...');
   const hrRev = await req(`/company/applicants/${applicationId}/review`, {
     token: tokenCompA,
     method: 'PUT',
@@ -228,7 +257,7 @@ try {
   assert.strictEqual(repRes.status, 200);
   assert.strictEqual(repRes.json.data.summary.total_applications, 1);
 
-  console.log('11. Testing HR Internal Notes, Status Audit Logs, Email Logs & Privacy Isolation...');
+  console.log('12. Testing HR Internal Notes, Status Audit Logs, Email Logs & Privacy Isolation...');
   const addNote = await req(`/company/applicants/${applicationId}/notes`, {
     token: tokenCompA,
     method: 'POST',
@@ -247,7 +276,7 @@ try {
   });
   assert.strictEqual(compBTryNote.status, 404);
 
-  console.log('12. Testing Follow-up Interview Scheduling, Google Calendar URL & RFC 5545 .ics...');
+  console.log('13. Testing Follow-up Interview Scheduling, Google Calendar URL & RFC 5545 .ics...');
   const startDt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
   const endDt = new Date(Date.now() + 49 * 3600 * 1000).toISOString();
   const schedCreate = await req(`/company/applicants/${applicationId}/schedules`, {
@@ -311,7 +340,7 @@ try {
   assert.ok(!rawCandDashJson.includes('Catatan rahasia HR'));
   assert.ok(!rawCandDashJson.includes('hr_notes'));
 
-  console.log('ALL 12 END-TO-END SQL, COLLABORATION, SCHEDULING & PRIVACY TESTS PASSED!');
+  console.log('ALL 13 END-TO-END SQL, COLLABORATION, SCHEDULING & PRIVACY TESTS PASSED!');
 } finally {
   server.close();
   await closeDb();
