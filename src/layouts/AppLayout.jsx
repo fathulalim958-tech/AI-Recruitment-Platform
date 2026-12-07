@@ -3,7 +3,7 @@ import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
   FileSearch,
-  Video,
+  FilePlus2,
   History,
   BarChart3,
   BookOpen,
@@ -21,9 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { useCurrentBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
-import Breadcrumb from '../components/common/Breadcrumb';
 import ThemeToggle from '../components/common/ThemeToggle';
 import haptics from '../utils/haptics';
 
@@ -34,8 +32,9 @@ const USER_NAV_GROUPS = [
     group: 'Utama',
     items: [
       { id: 'dashboard', label: 'Ringkasan', shortLabel: 'Dashboard', icon: LayoutDashboard },
+      { id: 'cv-builder', label: 'Buat CV', shortLabel: 'Buat CV', icon: FilePlus2 },
       { id: 'cv-analyzer', label: 'Analisis CV', shortLabel: 'Analisis CV', icon: FileSearch },
-      { id: 'interview', label: 'Wawancara', shortLabel: 'Wawancara', icon: Video },
+      { id: 'interview', label: 'Lowongan Pekerjaan', shortLabel: 'Lowongan', icon: Briefcase },
     ],
   },
   {
@@ -89,9 +88,8 @@ function getInitialRailCollapsed() {
   }
 }
 
-export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = null, children }) {
+export default function AppLayout({ activeRoute, onNavigate, children }) {
   const { user, candidateProfile, companyProfile, logout } = useApp();
-  const dynamicDetailTitle = useCurrentBreadcrumbTitle();
   const shouldReduceMotion = useReducedMotion();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
   const [railTip, setRailTip] = useState(null);
@@ -167,42 +165,8 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
     logout();
   };
 
-  const activeSection = navGroups.find((g) => g.items.some((i) => i.id === activeRoute));
   const activeItem = flatItems.find((n) => n.id === activeRoute);
   const activeLabel = activeItem?.label || 'AI Recruitment';
-
-  const dashboardRouteId = isCompany ? 'company-dashboard' : 'dashboard';
-  const isDashboardRoot = activeRoute === dashboardRouteId;
-  const resolvedDetailLabel = dynamicDetailTitle || subBreadcrumb?.fallbackLabel || '';
-  const hasDetailSegment = Boolean(resolvedDetailLabel);
-
-  const breadcrumbItems = [
-    {
-      id: 'portal-root',
-      label: isCompany ? 'Portal Perusahaan' : 'Portal Kandidat',
-      onClick: isDashboardRoot && !hasDetailSegment ? undefined : () => handleSelect(dashboardRouteId),
-    },
-  ];
-
-  if (!isDashboardRoot && activeSection?.group) {
-    breadcrumbItems.push({
-      id: `group-${activeSection.group}`,
-      label: activeSection.group,
-    });
-  }
-
-  breadcrumbItems.push({
-    id: `route-${activeRoute}`,
-    label: activeLabel,
-    onClick: hasDetailSegment && subBreadcrumb?.onBackToParent ? subBreadcrumb.onBackToParent : undefined,
-  });
-
-  if (hasDetailSegment) {
-    breadcrumbItems.push({
-      id: 'route-detail',
-      label: resolvedDetailLabel,
-    });
-  }
 
   const renderRailIcons = () => (
     <>
@@ -422,17 +386,9 @@ export default function AppLayout({ activeRoute, onNavigate, subBreadcrumb = nul
           </div>
         </header>
 
-        {!isCompany && (
-          <div className="max-w-[1440px] w-full mx-auto min-w-0 overflow-x-clip px-4 sm:px-6 lg:px-8 pt-3.5">
-            <Breadcrumb items={breadcrumbItems} />
-          </div>
-        )}
-
         <main
           id="main-content"
-          className={`flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pb-bottom-nav ${
-            isCompany ? 'pt-6' : 'pt-3'
-          }`}
+          className="flex-1 min-w-0 max-w-[1440px] w-full mx-auto overflow-x-clip px-4 sm:px-6 lg:px-8 pt-6 pb-bottom-nav"
         >
           {children}
           <div aria-hidden="true" className="min-[600px]:hidden h-4 shrink-0" />

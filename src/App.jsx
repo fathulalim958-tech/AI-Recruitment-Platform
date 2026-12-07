@@ -8,6 +8,7 @@ import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 
 import DashboardPage from './pages/DashboardPage';
+import CvBuilderPage from './pages/CvBuilderPage';
 import CvAnalyzerPage from './pages/CvAnalyzerPage';
 import InterviewPage from './pages/InterviewPage';
 import HistoryPage from './pages/HistoryPage';
@@ -176,6 +177,7 @@ function MainRouter() {
           }}
         />
       )}
+      {route === 'cv-builder' && <CvBuilderPage onNavigate={handleNavigate} />}
       {route === 'cv-analyzer' && <CvAnalyzerPage />}
       {route === 'interview' && (
         <InterviewPage

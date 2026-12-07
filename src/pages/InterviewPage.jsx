@@ -1,82 +1,99 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Mic,
   MicOff,
-  Send,
   Volume2,
   PhoneOff,
   SkipForward,
   CheckCircle2,
   ArrowRight,
+  ArrowLeft,
   UploadCloud,
   Loader2,
   ShieldCheck,
   Clock,
+  Briefcase,
+  MapPin,
+  Search,
+  FileText,
+  Globe,
+  Building2,
+  GraduationCap,
   Video,
+  VideoOff,
+  Subtitles,
+  MessageSquareText,
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { speakText, stopSpeaking } from '../services/speech/tts';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader } from '../components/common/UIPrimitives';
+import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import EmptyState from '../components/common/EmptyState';
+import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
 
-const INTERVIEW_LANG_OPTIONS = [
-  { value: 'id', label: 'Bahasa Indonesia' },
-  { value: 'en', label: 'Bahasa Inggris (English Mode)' },
-];
-
 export default function InterviewPage({ preselectedJob = null, onInterviewFinished }) {
-  const { candidateProfile, addToast, refreshMe } = useApp();
+  const { candidateProfile, user, addToast, refreshMe } = useApp();
 
-  const [step, setStep] = useState(1);
+  // Job board state
   const [companies, setCompanies] = useState([]);
-  const [loadingCompanies, setLoadingCompanies] = useState(true);
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
-  const [selectedJobId, setSelectedJobId] = useState('');
-  const [practiceRole, setPracticeRole] = useState('Frontend Developer');
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('ALL');
+  const [selectedJob, setSelectedJob] = useState(null);
 
-  const [bioMethod, setBioMethod] = useState('manual');
+  // Upload CV & Confirmation state
+  const [dragActive, setDragActive] = useState(false);
   const [uploadingCv, setUploadingCv] = useState(false);
-  const [uploadedDocId, setUploadedDocId] = useState(null);
-  const [uploadedAnalysisId, setUploadedAnalysisId] = useState(null);
-  const [biodata, setBiodata] = useState({
-    fullName: candidateProfile?.full_name || '',
-    email: candidateProfile?.email || '',
-    phone: candidateProfile?.phone || '',
-    address: candidateProfile?.address || '',
-    education: candidateProfile?.education || '',
-    skills: candidateProfile?.skills || '',
-    workExperience: candidateProfile?.work_experience || '',
-    portfolioUrl: candidateProfile?.portfolio_url || '',
-    linkedinUrl: candidateProfile?.linkedin_url || '',
-    githubUrl: candidateProfile?.github_url || '',
-  });
-
-  const [applicationId, setApplicationId] = useState(null);
-  const [interviewLang, setInterviewLang] = useState('id');
+  const [uploadedCv, setUploadedCv] = useState(null); // { documentId, analysisId, fileName, fileSize, matchScore, extractedFacts }
   const [consentGiven, setConsentGiven] = useState(true);
-  const [submittingStep, setSubmittingStep] = useState(false);
+  const [startingInterview, setStartingInterview] = useState(false);
 
+  // Active Interview session state
   const [session, setSession] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [answerInput, setAnswerInput] = useState('');
   const [transcript, setTranscript] = useState([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [completedSummary, setCompletedSummary] = useState(null);
 
+  // Camera, Subtitle & Transcript toggles
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [showSubtitle, setShowSubtitle] = useState(true);
+  const [showTranscript, setShowTranscript] = useState(true);
+
   const mediaRecorderRef = useRef(null);
   const micStreamRef = useRef(null);
+  const cameraStreamRef = useRef(null);
+  const videoRef = useRef(null);
   const audioChunksRef = useRef([]);
   const chatEndRef = useRef(null);
+
+  // Refs for latest state inside MediaRecorder callbacks
+  const sessionRef = useRef(session);
+  const elapsedSecondsRef = useRef(elapsedSeconds);
+  const isSubmittingRef = useRef(isSubmitting);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    elapsedSecondsRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
+  useEffect(() => {
+    isSubmittingRef.current = isSubmitting;
+  }, [isSubmitting]);
 
   useEffect(() => {
     let active = true;
@@ -85,29 +102,33 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       .then((list) => {
         if (!active) return;
         setCompanies(list);
+
         if (preselectedJob) {
-          setSelectedCompanyId(String(preselectedJob.company_id));
-          setSelectedJobId(String(preselectedJob.id));
-          if (preselectedJob.appliedApplication) {
-            setApplicationId(preselectedJob.appliedApplication.application_id);
-            setStep(4);
-          }
-        } else if (list.length > 0) {
-          setSelectedCompanyId(String(list[0].id));
-          if (list[0].jobs?.[0]) {
-            setSelectedJobId(String(list[0].jobs[0].id));
-            setInterviewLang(list[0].jobs[0].interview_language || 'id');
+          for (const comp of list) {
+            const found = (comp.jobs || []).find((j) => Number(j.id) === Number(preselectedJob.id));
+            if (found) {
+              setSelectedJob({
+                ...found,
+                company_name: comp.company_name,
+                company_industry: comp.industry,
+                company_description: comp.description,
+              });
+              break;
+            }
           }
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (active) addToast(err.message || 'Gagal memuat daftar lowongan pekerjaan.', 'error');
+      })
       .finally(() => {
-        if (active) setLoadingCompanies(false);
+        if (active) setLoadingJobs(false);
       });
+
     return () => {
       active = false;
     };
-  }, [preselectedJob]);
+  }, [preselectedJob, addToast]);
 
   useEffect(() => {
     if (!session) return;
@@ -119,15 +140,111 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [transcript]);
 
+  const stopCamera = useCallback(() => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+      cameraStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraOn(false);
+  }, []);
+
+  const startCamera = useCallback(
+    async (silent = false) => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        const msg = 'Browser tidak mendukung akses kamera.';
+        setCameraError(msg);
+        if (!silent) addToast(msg, 'error');
+        return;
+      }
+      try {
+        setCameraError('');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 360 },
+          },
+          audio: false,
+        });
+        if (cameraStreamRef.current) {
+          cameraStreamRef.current.getTracks().forEach((t) => t.stop());
+        }
+        cameraStreamRef.current = stream;
+        setIsCameraOn(true);
+      } catch {
+        const msg = 'Akses kamera tidak diizinkan atau perangkat kamera tidak ditemukan.';
+        setCameraError(msg);
+        setIsCameraOn(false);
+        if (!silent) addToast(msg, 'info');
+      }
+    },
+    [addToast]
+  );
+
+  const toggleCamera = () => {
+    haptics.tap();
+    if (isCameraOn) {
+      stopCamera();
+    } else {
+      startCamera(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isCameraOn && videoRef.current && cameraStreamRef.current) {
+      videoRef.current.srcObject = cameraStreamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [isCameraOn, session, showTranscript]);
+
   useEffect(() => {
     return () => {
       stopSpeaking();
       if (micStreamRef.current) micStreamRef.current.getTracks().forEach((t) => t.stop());
+      if (cameraStreamRef.current) cameraStreamRef.current.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
-  const selectedCompany = companies.find((c) => String(c.id) === String(selectedCompanyId)) || null;
-  const selectedJob = selectedCompany?.jobs?.find((j) => String(j.id) === String(selectedJobId)) || null;
+  const allJobs = useMemo(() => {
+    return companies.flatMap((comp) =>
+      (comp.jobs || []).map((job) => ({
+        ...job,
+        company_name: comp.company_name,
+        company_industry: comp.industry,
+        company_description: comp.description,
+      }))
+    );
+  }, [companies]);
+
+  const companyFilterOptions = useMemo(() => {
+    return [
+      { value: 'ALL', label: 'Semua Perusahaan' },
+      ...companies.map((c) => ({ value: String(c.id), label: c.company_name })),
+    ];
+  }, [companies]);
+
+  const filteredJobs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allJobs.filter((job) => {
+      if (companyFilter !== 'ALL' && String(job.company_id) !== companyFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        job.title,
+        job.company_name,
+        job.company_industry,
+        job.location,
+        job.department,
+        ...(job.technicalSkills || []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [allJobs, companyFilter, searchQuery]);
 
   const speakCurrent = useCallback((text, lang) => {
     speakText({
@@ -138,110 +255,210 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     });
   }, []);
 
-  const handleCvAutoPopulate = async (file) => {
-    if (!file) return;
+  const handleSelectJob = (job) => {
+    haptics.tap();
+    setSelectedJob(job);
+    setUploadedCv(null);
+    setConsentGiven(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCvUpload = async (file) => {
+    if (!file || !selectedJob) return;
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+      addToast('Format file harus PDF atau DOCX.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('Ukuran file maksimal 5 MB.', 'error');
+      return;
+    }
+
     try {
       setUploadingCv(true);
       const up = await api.uploadCv(file);
       const an = await api.analyzeCv({
         documentId: up.document.id,
-        jobId: selectedJob ? selectedJob.id : null,
-        targetPosition: selectedJob ? selectedJob.title : practiceRole,
+        jobId: selectedJob.id,
+        targetPosition: selectedJob.title,
       });
-      const f = an.analysis.extracted_facts || {};
-      setUploadedDocId(up.document.id);
-      setUploadedAnalysisId(an.analysis.id);
-      setBiodata((prev) => ({
-        ...prev,
-        fullName: f.name || prev.fullName,
-        email: f.email || prev.email,
-        phone: f.phone || prev.phone,
-        address: f.address || prev.address,
-        education: Array.isArray(f.education) && f.education.length ? f.education.join('; ') : prev.education,
-        skills: Array.isArray(f.technicalSkills) && f.technicalSkills.length ? f.technicalSkills.join(', ') : prev.skills,
-        workExperience: Array.isArray(f.experience) && f.experience.length ? f.experience.join('; ') : prev.workExperience,
-        portfolioUrl: f.portfolioUrl || prev.portfolioUrl,
-        linkedinUrl: f.linkedinUrl || prev.linkedinUrl,
-        githubUrl: f.githubUrl || prev.githubUrl,
-      }));
-      addToast('Informasi CV berhasil diekstrak. Periksa kembali data di bawah sebelum lanjut.', 'success');
+
+      setUploadedCv({
+        documentId: up.document.id,
+        analysisId: an.analysis.id,
+        fileName: file.name,
+        fileSize: file.size,
+        matchScore: an.analysis.match_score,
+        extractedFacts: an.analysis.extracted_facts || {},
+      });
+      addToast('CV berhasil diunggah dan siap digunakan untuk wawancara.', 'success');
     } catch (err) {
-      addToast(err.message, 'error');
+      addToast(err.message || 'Gagal mengunggah CV.', 'error');
     } finally {
       setUploadingCv(false);
     }
   };
 
-  const handleSubmitApplicationStep = async (e) => {
-    e.preventDefault();
-    if (!selectedJob) {
-      setStep(4);
+  const handleConfirmAndStartInterview = async () => {
+    if (!selectedJob) return;
+
+    const alreadyApplied = Boolean(selectedJob.existingApplication);
+    if (!alreadyApplied && !uploadedCv) {
+      addToast('Unggah file CV Anda terlebih dahulu untuk melanjutkan ke wawancara.', 'info');
       return;
     }
-
-    if (selectedJob.existingApplication) {
-      setApplicationId(selectedJob.existingApplication.id);
-      setStep(4);
-      return;
-    }
-
-    try {
-      setSubmittingStep(true);
-      const res = await api.submitApplication({
-        jobId: selectedJob.id,
-        submissionMethod: bioMethod,
-        documentId: uploadedDocId,
-        cvAnalysisId: uploadedAnalysisId,
-        biodata,
-      });
-      setApplicationId(res.application.id);
-      await refreshMe();
-      addToast('Lamaran terkirim. Anda siap memulai sesi wawancara.', 'success');
-      setStep(4);
-    } catch (err) {
-      if (err.code === 'DUPLICATE_APPLICATION' && err.applicationId) {
-        setApplicationId(err.applicationId);
-        addToast('Lamaran sudah tercatat sebelumnya. Melanjutkan ke persiapan wawancara.', 'info');
-        setStep(4);
-      } else {
-        addToast(err.message, 'error');
-      }
-    } finally {
-      setSubmittingStep(false);
-    }
-  };
-
-  const handleLaunchInterview = async () => {
     if (!consentGiven) {
-      addToast('Setujui informasi privasi pemrosesan terlebih dahulu sebelum memulai.', 'info');
+      addToast('Centang konfirmasi kesiapan & persetujuan terlebih dahulu.', 'info');
       return;
     }
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.resume();
     }
+
     try {
-      setSubmittingStep(true);
+      setStartingInterview(true);
+      haptics.confirm();
+
+      let activeApplicationId = selectedJob.existingApplication?.id || null;
+
+      if (!activeApplicationId) {
+        const f = uploadedCv?.extractedFacts || {};
+        const biodataPayload = {
+          fullName: f.name || candidateProfile?.full_name || user?.email?.split('@')[0] || 'Kandidat',
+          email: f.email || candidateProfile?.email || user?.email || '',
+          phone: f.phone || candidateProfile?.phone || '',
+          address: f.address || candidateProfile?.address || '',
+          education:
+            Array.isArray(f.education) && f.education.length
+              ? f.education.join('; ')
+              : candidateProfile?.education || '',
+          skills:
+            Array.isArray(f.technicalSkills) && f.technicalSkills.length
+              ? f.technicalSkills.join(', ')
+              : candidateProfile?.skills || '',
+          workExperience:
+            Array.isArray(f.experience) && f.experience.length
+              ? f.experience.join('; ')
+              : candidateProfile?.work_experience || '',
+          portfolioUrl: f.portfolioUrl || candidateProfile?.portfolio_url || '',
+          linkedinUrl: f.linkedinUrl || candidateProfile?.linkedin_url || '',
+          githubUrl: f.githubUrl || candidateProfile?.github_url || '',
+        };
+
+        try {
+          const appRes = await api.submitApplication({
+            jobId: selectedJob.id,
+            submissionMethod: 'cv',
+            documentId: uploadedCv.documentId,
+            cvAnalysisId: uploadedCv.analysisId,
+            biodata: biodataPayload,
+          });
+          activeApplicationId = appRes.application.id;
+          await refreshMe();
+        } catch (err) {
+          if (err.code === 'DUPLICATE_APPLICATION' && err.applicationId) {
+            activeApplicationId = err.applicationId;
+          } else {
+            throw err;
+          }
+        }
+      }
+
       const data = await api.startInterview({
-        applicationId: applicationId || null,
-        jobId: selectedJob ? selectedJob.id : null,
-        targetPosition: selectedJob ? selectedJob.title : practiceRole,
-        language: interviewLang,
+        applicationId: activeApplicationId,
+        jobId: selectedJob.id,
+        targetPosition: selectedJob.title,
+        language: selectedJob.interview_language || 'id',
         maxQuestions: 7,
         consentGiven: true,
       });
+
       setSession({
         ...data,
-        companyName: selectedCompany?.company_name || 'Simulasi Mandiri',
+        companyName: selectedJob.company_name,
       });
       setElapsedSeconds(0);
+      setShowSubtitle(true);
+      setShowTranscript(true);
       setTranscript([{ sender: 'ai', text: data.question, stage: data.stage }]);
       speakCurrent(data.question, data.language);
+      startCamera(true);
     } catch (err) {
-      addToast(err.message, 'error');
+      addToast(err.message || 'Gagal memulai sesi wawancara.', 'error');
     } finally {
-      setSubmittingStep(false);
+      setStartingInterview(false);
     }
   };
+
+  const handleSendAnswer = useCallback(
+    async (action = 'answer', mode = 'voice', spokenAnswer = '') => {
+      const currentSession = sessionRef.current;
+      if (!currentSession || isSubmittingRef.current) return;
+
+      if (action === 'answer' && !spokenAnswer.trim()) {
+        addToast('Rekam jawaban suara Anda terlebih dahulu.', 'info');
+        return;
+      }
+
+      stopSpeaking();
+      const text = action === 'skip' ? '[Dilewati]' : spokenAnswer.trim();
+      setTranscript((prev) => [...prev, { sender: 'user', text }]);
+
+      try {
+        setIsSubmitting(true);
+        const res = await api.submitAnswer({
+          interviewId: currentSession.interviewId,
+          answer: action === 'skip' ? '' : text,
+          action,
+          inputMode: mode,
+          elapsedSeconds: elapsedSecondsRef.current,
+        });
+
+        if (res.completed) {
+          stopCamera();
+          const closing = res.closingMessage || 'Terima kasih, sesi wawancara telah selesai.';
+          setTranscript((prev) => [...prev, { sender: 'ai', text: closing, stage: 'CLOSING' }]);
+          speakCurrent(closing, currentSession.language);
+          if (res.report) {
+            setCompletedSummary({
+              interviewId: currentSession.interviewId,
+              report: res.report,
+              targetPosition: currentSession.targetPosition,
+            });
+            addToast('Wawancara selesai. Ringkasan skor Anda siap ditinjau.', 'success');
+          } else {
+            addToast('Wawancara selesai. Membuka laporan penilaian Anda.', 'success');
+            setTimeout(() => {
+              stopSpeaking();
+              onInterviewFinished(currentSession.interviewId);
+            }, 1800);
+          }
+          return;
+        }
+
+        const spoken = res.interviewerReaction ? `${res.interviewerReaction} ${res.question}` : res.question;
+        setSession((prev) => ({
+          ...prev,
+          question: res.question,
+          stage: res.stage,
+          difficulty: res.difficulty,
+          questionNumber: res.questionNumber,
+        }));
+        setTranscript((prev) => [
+          ...prev,
+          { sender: 'ai', text: spoken, stage: res.stage, decision: res.decision?.decision },
+        ]);
+        speakCurrent(spoken, currentSession.language);
+      } catch (err) {
+        addToast(err.message, 'error');
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [addToast, onInterviewFinished, speakCurrent, stopCamera]
+  );
 
   const startRecording = async () => {
     stopSpeaking();
@@ -265,13 +482,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         if (blob.size < 400) return;
 
+        const currentSession = sessionRef.current;
+        if (!currentSession) return;
+
         try {
           setIsTranscribing(true);
-          const res = await api.transcribeAudio(blob, session.language);
-          if (res.text) {
-            setAnswerInput((prev) => (prev ? `${prev} ${res.text}` : res.text));
+          const res = await api.transcribeAudio(blob, currentSession.language);
+          const spokenText = (res.text || '').trim();
+          if (spokenText) {
+            setIsTranscribing(false);
+            await handleSendAnswer('answer', 'voice', spokenText);
           } else {
-            addToast('Suara tidak terdengar jelas. Coba rekam ulang atau ketik jawaban.', 'info');
+            addToast('Suara tidak terdengar jelas. Silakan rekam ulang jawaban Anda.', 'info');
           }
         } catch (err) {
           addToast(err.message, 'error');
@@ -283,7 +505,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       recorder.start();
       setIsRecording(true);
     } catch {
-      addToast('Akses mikrofon tidak diizinkan. Gunakan kolom teks di bawah.', 'error');
+      addToast('Akses mikrofon tidak diizinkan. Aktifkan izin mikrofon di browser Anda untuk menjawab.', 'error');
     }
   };
 
@@ -294,72 +516,14 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     setIsRecording(false);
   };
 
-  const handleSendAnswer = async (action = 'answer', mode = 'text') => {
-    if (!session || isSubmitting) return;
-    if (action === 'answer' && !answerInput.trim()) {
-      addToast('Rekam suara atau ketik jawaban Anda terlebih dahulu.', 'info');
-      return;
-    }
-
-    stopSpeaking();
-    const text = action === 'skip' ? '[Dilewati]' : answerInput.trim();
-    setTranscript((prev) => [...prev, { sender: 'user', text }]);
-    setAnswerInput('');
-
-    try {
-      setIsSubmitting(true);
-      const res = await api.submitAnswer({
-        interviewId: session.interviewId,
-        answer: action === 'skip' ? '' : text,
-        action,
-        inputMode: mode,
-        elapsedSeconds,
-      });
-
-      if (res.completed) {
-        const closing = res.closingMessage || 'Terima kasih, sesi wawancara telah selesai.';
-        setTranscript((prev) => [...prev, { sender: 'ai', text: closing, stage: 'CLOSING' }]);
-        speakCurrent(closing, session.language);
-        if (res.report) {
-          setCompletedSummary({
-            interviewId: session.interviewId,
-            report: res.report,
-            targetPosition: session.targetPosition,
-          });
-          addToast('Wawancara selesai. Ringkasan skor Anda siap ditinjau.', 'success');
-        } else {
-          addToast('Wawancara selesai. Membuka laporan penilaian Anda.', 'success');
-          setTimeout(() => {
-            stopSpeaking();
-            onInterviewFinished(session.interviewId);
-          }, 1800);
-        }
-        return;
-      }
-
-      const spoken = res.interviewerReaction ? `${res.interviewerReaction} ${res.question}` : res.question;
-      setSession((prev) => ({
-        ...prev,
-        question: res.question,
-        stage: res.stage,
-        difficulty: res.difficulty,
-        questionNumber: res.questionNumber,
-      }));
-      setTranscript((prev) => [
-        ...prev,
-        { sender: 'ai', text: spoken, stage: res.stage, decision: res.decision?.decision },
-      ]);
-      speakCurrent(spoken, session.language);
-    } catch (err) {
-      addToast(err.message, 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleEndEarly = async () => {
     setConfirmEndOpen(false);
     stopSpeaking();
+    stopCamera();
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
     try {
       setIsSubmitting(true);
       await api.finishInterview({
@@ -375,6 +539,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     }
   };
 
+  // =========================================================
+  // VIEW 4: RINGKASAN SKOR SELESAI
+  // =========================================================
   if (completedSummary) {
     const rep = completedSummary.report;
     const dims = rep.dimensions || {};
@@ -443,6 +610,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     );
   }
 
+  // =========================================================
+  // VIEW 3: RUANG SESI WAWANCARA AI (DARK IMMERSIVE 3D)
+  // =========================================================
   if (session) {
     const avatarStatus =
       isSubmitting || isTranscribing
@@ -468,15 +638,64 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono-num px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Tombol On/Off Kamera */}
+            <button
+              type="button"
+              onClick={toggleCamera}
+              title={isCameraOn ? 'Matikan kamera' : 'Nyalakan kamera'}
+              className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                isCameraOn
+                  ? 'bg-[var(--md-primary)] text-white border-transparent'
+                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
+              }`}
+            >
+              {isCameraOn ? <Video size={14} aria-hidden="true" /> : <VideoOff size={14} aria-hidden="true" />}
+              <span>Kamera {isCameraOn ? 'On' : 'Off'}</span>
+            </button>
+
+            {/* Tombol On/Off Subtitle */}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setShowSubtitle((prev) => !prev);
+              }}
+              title={showSubtitle ? 'Sembunyikan subtitle' : 'Tampilkan subtitle'}
+              className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                showSubtitle
+                  ? 'bg-[var(--md-primary)] text-white border-transparent'
+                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
+              }`}
+            >
+              <Subtitles size={14} aria-hidden="true" />
+              <span>Subtitle {showSubtitle ? 'On' : 'Off'}</span>
+            </button>
+
+            {/* Tombol On/Off Transkrip */}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setShowTranscript((prev) => !prev);
+              }}
+              title={showTranscript ? 'Sembunyikan panel transkrip' : 'Tampilkan panel transkrip'}
+              className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                showTranscript
+                  ? 'bg-[var(--md-primary)] text-white border-transparent'
+                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
+              }`}
+            >
+              <MessageSquareText size={14} aria-hidden="true" />
+              <span>Transkrip {showTranscript ? 'On' : 'Off'}</span>
+            </button>
+
+            <span className="font-mono-num px-3 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
               Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
-            <span className="font-mono-num inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-sapphire-200)]">
+            <span className="font-mono-num inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-sapphire-200)]">
               <Clock size={13} aria-hidden="true" />
-              <span>
-                {mins}:{secs}
-              </span>
+              <span>{mins}:{secs}</span>
             </span>
             <button
               type="button"
@@ -493,36 +712,76 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="relative h-[320px] sm:h-[370px] rounded-2xl overflow-hidden border border-white/10">
+          <div className={`${showTranscript ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
+            <div
+              className={`relative ${
+                showTranscript ? 'h-[340px] sm:h-[390px]' : 'h-[380px] sm:h-[460px]'
+              } rounded-2xl overflow-hidden border border-white/10`}
+            >
               <InterviewerAvatar3D status={avatarStatus} />
-              <div className="absolute bottom-3 right-3 left-3 sm:left-auto sm:max-w-md bg-[var(--md-surface-container-high)] text-[var(--text-primary)] p-4 rounded-2xl border border-[var(--card-border)] shadow-[var(--card-shadow-elevated)]">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-semibold text-[var(--md-primary)]">
-                    {stageName}
-                  </span>
+
+              {/* Picture-in-Picture Kamera Kandidat */}
+              <div className="absolute top-3 right-3 z-20 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden border border-white/25 bg-slate-950/85 shadow-lg backdrop-blur-sm">
+                {isCameraOn ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="w-full h-full object-cover -scale-x-100"
+                    />
+                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 text-[10px] font-medium text-white truncate max-w-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                        <span className="truncate">{candidateProfile?.full_name || 'Anda'}</span>
+                      </span>
+                    </div>
+                  </>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      haptics.tap();
-                      speakCurrent(session.question, session.language);
-                    }}
-                    className="text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--state-hover)] rounded-full bg-transparent border-0 inline-flex items-center gap-1 min-h-[36px] px-2.5"
+                    onClick={toggleCamera}
+                    className="w-full h-full flex flex-col items-center justify-center gap-1 text-[11px] text-white/75 hover:text-white hover:bg-white/5 transition-colors bg-transparent border-0 cursor-pointer p-2 text-center"
+                    title={cameraError || 'Klik untuk mengaktifkan kamera'}
                   >
-                    <Volume2 size={14} aria-hidden="true" />
-                    <span>Putar ulang</span>
+                    <VideoOff size={18} className="text-white/60" aria-hidden="true" />
+                    <span className="font-medium leading-tight">Kamera Mati</span>
+                    <span className="text-[10px] text-[var(--primitive-sapphire-200)]">Klik untuk aktifkan</span>
                   </button>
-                </div>
-                <p className="text-sm font-medium leading-relaxed m-0">
-                  {isSubmitting
-                    ? 'Memproses jawaban Anda dan menyiapkan pertanyaan berikutnya...'
-                    : session.question}
-                </p>
+                )}
               </div>
+
+              {/* Subtitle Overlay (Bisa On/Off) */}
+              {showSubtitle && (
+                <div className="absolute bottom-3 left-3 right-3 z-20 bg-slate-950/80 backdrop-blur-md text-white px-4 py-3 rounded-2xl border border-white/15 shadow-lg">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--primitive-sapphire-200)]">
+                      {stageName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        speakCurrent(session.question, session.language);
+                      }}
+                      className="text-xs font-semibold text-[var(--primitive-sapphire-200)] hover:bg-white/10 rounded-full bg-transparent border-0 inline-flex items-center gap-1 min-h-[28px] px-2.5 cursor-pointer"
+                    >
+                      <Volume2 size={13} aria-hidden="true" />
+                      <span>Putar ulang</span>
+                    </button>
+                  </div>
+                  <p className="text-xs sm:text-sm font-medium leading-relaxed text-white/95 m-0">
+                    {isSubmitting
+                      ? 'Memproses jawaban Anda dan menyiapkan pertanyaan berikutnya...'
+                      : session.question}
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -543,21 +802,35 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     )}
                     <span>
                       {isTranscribing
-                        ? 'Mentranskripsi suara...'
+                        ? 'Mengubah suara & mengirim...'
                         : isRecording
-                          ? 'Hentikan Rekaman'
+                          ? 'Selesai Bicara & Kirim'
                           : 'Jawab dengan Mikrofon'}
                     </span>
                   </button>
+
+                  {!showSubtitle && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        speakCurrent(session.question, session.language);
+                      }}
+                      className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Volume2 size={14} aria-hidden="true" />
+                      <span>Putar Ulang</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
                     onClick={() => {
                       haptics.tap();
-                      handleSendAnswer('skip', 'text');
+                      handleSendAnswer('skip', 'voice');
                     }}
-                    disabled={isSubmitting || isRecording}
-                    className="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5"
+                    disabled={isSubmitting || isRecording || isTranscribing}
+                    className="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <SkipForward size={14} aria-hidden="true" />
                     <span>Lewati</span>
@@ -565,72 +838,55 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 </div>
 
                 <span className="text-xs text-[var(--text-on-dark-muted)]">
-                  {isRecording
-                    ? 'Mikrofon aktif, silakan berbicara'
-                    : 'Rekam suara atau ketik jawaban di bawah'}
+                  {isTranscribing
+                    ? 'Mengubah suara ke teks dan mengirim jawaban...'
+                    : isRecording
+                      ? 'Mikrofon aktif — klik Selesai Bicara untuk langsung mengirim'
+                      : 'Tekan tombol mikrofon untuk menjawab dengan suara'}
                 </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <label htmlFor="interview-answer" className="sr-only">
-                  Jawaban wawancara Anda
-                </label>
-                <textarea
-                  id="interview-answer"
-                  rows={2}
-                  value={answerInput}
-                  onChange={(e) => setAnswerInput(e.target.value)}
-                  placeholder="Hasil transkripsi suara akan tampil di sini, atau ketik jawaban Anda..."
-                  className="flex-1 rounded-2xl bg-[var(--bg-rail)] border border-white/25 text-[var(--text-on-dark)] placeholder:text-[var(--text-on-dark-muted)]/70 text-sm p-3.5 focus-visible:outline-2 focus-visible:outline-[var(--primitive-sapphire-200)]"
-                  disabled={isSubmitting}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.confirm();
-                    handleSendAnswer('answer', audioChunksRef.current.length ? 'voice' : 'text');
-                  }}
-                  disabled={isSubmitting || isRecording || !answerInput.trim()}
-                  className="btn-accent sm:self-end"
-                >
-                  {isSubmitting ? (
-                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Send size={16} aria-hidden="true" />
-                  )}
-                  <span>Kirim Jawaban</span>
-                </button>
               </div>
             </div>
           </div>
 
-          <section
-            aria-label="Transkrip percakapan langsung"
-            className="lg:col-span-5 rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[520px]"
-          >
-            <div className="text-xs font-semibold text-[var(--text-on-dark-muted)] pb-3 mb-3 border-b border-white/10">
-              Transkrip Percakapan ({transcript.length})
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-              {transcript.map((t, idx) => (
-                <div
-                  key={idx}
-                  className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
-                    t.sender === 'ai'
-                      ? 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-white/10 mr-4'
-                      : 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ml-4'
-                  }`}
+          {showTranscript && (
+            <section
+              aria-label="Transkrip percakapan langsung"
+              className="lg:col-span-5 rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[540px]"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-on-dark-muted)] pb-3 mb-3 border-b border-white/10">
+                <span>Transkrip Percakapan ({transcript.length})</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setShowTranscript(false);
+                  }}
+                  className="text-[11px] text-[var(--primitive-sapphire-200)] hover:underline bg-transparent border-0 cursor-pointer p-0"
                 >
-                  <div className="font-semibold text-[11px] opacity-80 mb-1">
-                    {t.sender === 'ai' ? 'Pewawancara' : biodata.fullName || 'Anda'}
-                    {t.decision ? ` / ${t.decision}` : ''}
+                  Sembunyikan
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+                {transcript.map((t, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
+                      t.sender === 'ai'
+                        ? 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-white/10 mr-4'
+                        : 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ml-4'
+                    }`}
+                  >
+                    <div className="font-semibold text-[11px] opacity-80 mb-1">
+                      {t.sender === 'ai' ? 'Pewawancara' : candidateProfile?.full_name || 'Anda'}
+                      {t.decision ? ` / ${t.decision}` : ''}
+                    </div>
+                    <div>{t.text}</div>
                   </div>
-                  <div>{t.text}</div>
-                </div>
-              ))}
-              <div ref={chatEndRef} />
-            </div>
-          </section>
+                ))}
+                <div ref={chatEndRef} />
+              </div>
+            </section>
+          )}
         </div>
 
         <ConfirmDialog
@@ -645,464 +901,374 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     );
   }
 
+  // =========================================================
+  // VIEW 2: UPLOAD CV & KONFIRMASI LANJUT WAWANCARA
+  // =========================================================
+  if (selectedJob) {
+    const alreadyApplied = Boolean(selectedJob.existingApplication);
+    const canProceed = (alreadyApplied || Boolean(uploadedCv)) && consentGiven && !uploadingCv && !startingInterview;
+
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <button
+          type="button"
+          onClick={() => {
+            haptics.tap();
+            setSelectedJob(null);
+            setUploadedCv(null);
+          }}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--md-primary)] bg-transparent border-0 cursor-pointer p-0"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Kembali ke Daftar Lowongan</span>
+        </button>
+
+        {/* Ringkasan Lowongan Terpilih */}
+        <div className="surface-card p-5 sm:p-6 space-y-3">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center font-display font-bold text-lg shrink-0">
+                {(selectedJob.company_name || 'P').charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display text-xl sm:text-2xl font-semibold m-0 text-[var(--text-primary)]">
+                  {selectedJob.title}
+                </h1>
+                <div className="text-sm font-medium text-[var(--md-primary)] mt-0.5">
+                  {selectedJob.company_name}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] mt-1.5">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin size={13} aria-hidden="true" />
+                    {selectedJob.location} · {selectedJob.employment_type}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Globe size={13} aria-hidden="true" />
+                    Wawancara: {selectedJob.interview_language === 'en' ? 'Bahasa Inggris' : 'Bahasa Indonesia'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            {alreadyApplied && <StatusBadge status={selectedJob.existingApplication.status} />}
+          </div>
+
+          {selectedJob.description && (
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed m-0 pt-2 border-t border-[var(--card-border)]">
+              {selectedJob.description}
+            </p>
+          )}
+        </div>
+
+        {/* Kartu Fokus: Hanya Upload CV + Konfirmasi */}
+        <div className="surface-card p-6 sm:p-8 space-y-6">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
+              Unggah CV untuk Melanjutkan ke Wawancara
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] m-0">
+              {alreadyApplied
+                ? 'Lamaran Anda untuk posisi ini sudah tercatat. Anda dapat langsung melanjutkan ke sesi wawancara atau memperbarui CV terlebih dahulu.'
+                : 'Unggah CV Anda (PDF atau DOCX). Sistem akan membaca CV Anda secara otomatis untuk menyesuaikan pertanyaan wawancara.'}
+            </p>
+          </div>
+
+          {/* Area Upload CV */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              handleCvUpload(e.dataTransfer.files?.[0]);
+            }}
+            className={`rounded-2xl border-2 border-dashed p-7 sm:p-9 text-center transition-colors ${
+              dragActive
+                ? 'border-[var(--md-primary)] bg-[var(--md-primary-container)]/40'
+                : uploadedCv
+                  ? 'border-[var(--md-primary)] bg-[var(--md-surface-container)]'
+                  : 'border-[var(--md-outline-variant)] bg-[var(--md-surface-container)]'
+            }`}
+          >
+            {uploadingCv ? (
+              <div className="flex flex-col items-center gap-3 py-2">
+                <Loader2 size={28} className="animate-spin text-[var(--md-primary)]" aria-hidden="true" />
+                <div className="text-sm font-semibold text-[var(--text-primary)]">
+                  Mengunggah &amp; memproses CV Anda...
+                </div>
+                <div className="text-xs text-[var(--text-secondary)]">
+                  Mohon tunggu sebentar sementara sistem mengekstrak informasi CV.
+                </div>
+              </div>
+            ) : uploadedCv ? (
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center">
+                  <CheckCircle2 size={24} aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5">
+                    <FileText size={15} className="text-[var(--md-primary)]" />
+                    <span>{uploadedCv.fileName}</span>
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-1">
+                    {(uploadedCv.fileSize / 1024).toFixed(0)} KB · Skor Kecocokan Awal:{' '}
+                    <strong className="text-[var(--md-primary)]">{uploadedCv.matchScore}%</strong>
+                  </div>
+                </div>
+                <label className="btn-tonal text-xs px-4 min-h-[36px] cursor-pointer mt-1">
+                  <span>Ganti File CV</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => handleCvUpload(e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2.5">
+                <div className="w-13 h-13 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center mb-1">
+                  <UploadCloud size={26} aria-hidden="true" />
+                </div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">
+                  Tarik &amp; lepas file CV Anda di sini
+                </div>
+                <label className="btn-primary text-xs px-5 min-h-[38px] cursor-pointer">
+                  <span>Pilih File CV (PDF / DOCX)</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => handleCvUpload(e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+                <div className="text-xs text-[var(--text-muted)]">Format didukung: PDF, DOCX (Maks. 5 MB)</div>
+              </div>
+            )}
+          </div>
+
+          {/* Info Singkat & Konfirmasi Lanjut Wawancara */}
+          <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <ShieldCheck size={16} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+              <span>Konfirmasi Sesi Wawancara AI</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[var(--text-secondary)]">
+              <div>· 7 pertanyaan adaptif</div>
+              <div>· Jawaban suara atau teks</div>
+              <div>· Bahasa: {selectedJob.interview_language === 'en' ? 'Inggris' : 'Indonesia'}</div>
+            </div>
+            <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer pt-2 border-t border-[var(--card-border)]">
+              <input
+                type="checkbox"
+                checked={consentGiven}
+                onChange={(e) => setConsentGiven(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span>
+                Saya siap melanjutkan ke sesi wawancara AI dan menyetujui pemrosesan dokumen CV serta jawaban wawancara untuk evaluasi lamaran posisi ini.
+              </span>
+            </label>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setSelectedJob(null);
+                setUploadedCv(null);
+              }}
+              className="btn-secondary w-full sm:w-auto"
+              disabled={startingInterview}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmAndStartInterview}
+              disabled={!canProceed}
+              className="btn-primary w-full sm:w-auto px-6"
+            >
+              {startingInterview ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  <span>Menyiapkan Ruang Wawancara...</span>
+                </>
+              ) : (
+                <>
+                  <span>Konfirmasi &amp; Mulai Wawancara</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================
+  // VIEW 1 (DEFAULT): DAFTAR LOWONGAN PEKERJAAN
+  // =========================================================
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Wawancara Kerja"
-        subtitle="Pilih lowongan perusahaan aktif atau mode simulasi mandiri, lengkapi data kandidat, lalu mulai sesi wawancara adaptif."
+        title="Lowongan Pekerjaan"
+        subtitle="Pilih lowongan pekerjaan aktif yang tersedia di platform, unggah CV Anda, lalu ikuti sesi wawancara AI."
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5" role="list" aria-label="Tahapan pendaftaran wawancara">
-        {[
-          { n: 1, label: '1. Pilih Lowongan' },
-          { n: 2, label: '2. Data Kandidat' },
-          { n: 3, label: '3. Konfirmasi Lamaran' },
-          { n: 4, label: '4. Mulai Wawancara' },
-        ].map((s) => (
-          <button
-            key={s.n}
-            type="button"
-            disabled={s.n > step}
-            onClick={() => {
-              if (s.n < step) {
-                haptics.tap();
-                setStep(s.n);
-              }
-            }}
-            aria-current={step === s.n ? 'step' : undefined}
-            className={`min-h-[44px] px-4 py-2.5 rounded-full text-xs font-semibold border-0 text-left transition-colors ${
-              step === s.n
-                ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
-                : step > s.n
-                  ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
-                  : 'bg-[var(--md-surface-container)] text-[var(--text-muted)]'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
+      {/* Search & Filter Bar */}
+      <div className="surface-card p-4 sm:p-5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div className="md:col-span-8 relative">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              className="input-field pl-10"
+              placeholder="Cari posisi, perusahaan, lokasi, atau keahlian..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <div className="md:col-span-4">
+            <CustomSelect
+              id="filter-company-jobs"
+              value={companyFilter}
+              onChange={setCompanyFilter}
+              options={companyFilterOptions}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-6 space-y-5">
-          {step === 1 && (
-            <div className="surface-card p-5 sm:p-6 space-y-4">
-              <h2 className="font-display text-lg font-semibold m-0">
-                Langkah 1: Pilih Perusahaan &amp; Lowongan
-              </h2>
-
-              {loadingCompanies ? (
-                <p className="text-sm text-[var(--text-secondary)] m-0">
-                  Memuat daftar perusahaan dan lowongan aktif...
-                </p>
-              ) : companies.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] space-y-3">
-                  <div className="text-sm font-semibold text-[var(--color-warning)]">
-                    Belum ada lowongan aktif dari perusahaan terdaftar.
-                  </div>
-                  <p className="text-xs text-[var(--text-primary)] m-0 leading-relaxed">
-                    Anda tetap dapat mengikuti <strong>Mode Simulasi Mandiri</strong> dengan menentukan posisi target di bawah ini:
-                  </p>
-                  <div>
-                    <label htmlFor="practice-role" className="text-xs font-semibold block mb-1">
-                      Target Posisi Simulasi
-                    </label>
-                    <input
-                      id="practice-role"
-                      type="text"
-                      className="input-field"
-                      value={practiceRole}
-                      onChange={(e) => setPracticeRole(e.target.value)}
-                      placeholder="Misalnya: Frontend Developer"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <CustomSelect
-                    id="select-company"
-                    label="Pilih Perusahaan"
-                    value={selectedCompanyId}
-                    onChange={(cid) => {
-                      const strCid = String(cid);
-                      setSelectedCompanyId(strCid);
-                      const comp = companies.find((c) => String(c.id) === strCid);
-                      setSelectedJobId(comp?.jobs?.[0] ? String(comp.jobs[0].id) : '');
-                    }}
-                    options={companies.map((c) => ({
-                      value: String(c.id),
-                      label: `${c.company_name}${c.industry ? ` (${c.industry})` : ''}`,
-                    }))}
-                  />
-
-                  <CustomSelect
-                    id="select-job"
-                    label="Pilih Posisi Lowongan"
-                    value={selectedJobId}
-                    onChange={(jid) => {
-                      const strJid = String(jid);
-                      setSelectedJobId(strJid);
-                      const jb = selectedCompany?.jobs?.find((j) => String(j.id) === strJid);
-                      if (jb?.interview_language) setInterviewLang(jb.interview_language);
-                    }}
-                    options={(selectedCompany?.jobs || []).map((j) => ({
-                      value: String(j.id),
-                      label: `${j.title} (${j.location}, ${j.employment_type})`,
-                    }))}
-                  />
-
-                  {selectedJob && (
-                    <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-2 text-xs text-[var(--text-secondary)]">
-                      <div className="text-sm font-semibold text-[var(--text-primary)]">
-                        {selectedJob.title} / {selectedCompany.company_name}
+      {/* Daftar Kartu Lowongan */}
+      {loadingJobs ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={4} />
+        </div>
+      ) : filteredJobs.length === 0 ? (
+        <EmptyState
+          icon={Briefcase}
+          title={allJobs.length === 0 ? 'Belum Ada Lowongan Tersedia' : 'Lowongan Tidak Ditemukan'}
+          description={
+            allJobs.length === 0
+              ? 'Belum ada perusahaan yang mempublikasikan lowongan aktif saat ini. Silakan periksa kembali nanti.'
+              : 'Tidak ada lowongan yang sesuai dengan kata kunci atau filter perusahaan yang Anda pilih.'
+          }
+          actionLabel={searchQuery || companyFilter !== 'ALL' ? 'Reset Pencarian' : undefined}
+          onAction={
+            searchQuery || companyFilter !== 'ALL'
+              ? () => {
+                  setSearchQuery('');
+                  setCompanyFilter('ALL');
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {filteredJobs.map((job) => {
+            const hasApplied = Boolean(job.existingApplication);
+            return (
+              <article
+                key={job.id}
+                className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-[var(--md-primary)] transition-colors"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center font-display font-bold text-base shrink-0">
+                        {(job.company_name || 'P').charAt(0).toUpperCase()}
                       </div>
-                      {selectedCompany.description && <p className="m-0">{selectedCompany.description}</p>}
-                      <div>
-                        <strong className="text-[var(--text-primary)]">Deskripsi:</strong>{' '}
-                        {selectedJob.description}
+                      <div className="min-w-0">
+                        <h2 className="font-display text-base sm:text-lg font-semibold m-0 text-[var(--text-primary)] truncate">
+                          {job.title}
+                        </h2>
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] mt-0.5">
+                          <Building2 size={13} aria-hidden="true" />
+                          <span className="truncate">{job.company_name}</span>
+                        </div>
                       </div>
-                      {selectedJob.min_education && (
-                        <div>
-                          <strong className="text-[var(--text-primary)]">Pendidikan minimal:</strong>{' '}
-                          {selectedJob.min_education}
-                        </div>
-                      )}
-                      {selectedJob.technicalSkills?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {selectedJob.technicalSkills.map((sk, i) => (
-                            <span
-                              key={i}
-                              className="px-2.5 py-1 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-medium"
-                            >
-                              {sk}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                    </div>
+
+                    <span className="shrink-0 font-mono-num text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--md-surface-container)] text-[var(--text-secondary)]">
+                      {job.interview_language === 'en' ? 'EN' : 'ID'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={13} aria-hidden="true" />
+                      {job.location}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Briefcase size={13} aria-hidden="true" />
+                      {job.employment_type}
+                    </span>
+                    {job.min_education && (
+                      <span className="inline-flex items-center gap-1">
+                        <GraduationCap size={13} aria-hidden="true" />
+                        {job.min_education}
+                      </span>
+                    )}
+                  </div>
+
+                  {job.salary_range && (
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                      {job.salary_range}
                     </div>
                   )}
-                </>
-              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.confirm();
-                  setStep(2);
-                }}
-                className="btn-primary w-full"
-              >
-                <span>Lanjut ke Data Kandidat</span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed m-0 line-clamp-2">
+                    {job.description}
+                  </p>
 
-          {step === 2 && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setStep(3);
-              }}
-              className="surface-card p-5 sm:p-6 space-y-4"
-            >
-              <h2 className="font-display text-lg font-semibold m-0">
-                Langkah 2: Lengkapi Informasi Kandidat
-              </h2>
+                  {job.technicalSkills?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {job.technicalSkills.slice(0, 5).map((sk) => (
+                        <span
+                          key={sk}
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                        >
+                          {sk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-              <div
-                className="grid grid-cols-2 p-1 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container)]"
-                role="group"
-                aria-label="Metode pengisian biodata"
-              >
-                <button
-                  type="button"
-                  aria-pressed={bioMethod === 'manual'}
-                  onClick={() => {
-                    haptics.tap();
-                    setBioMethod('manual');
-                  }}
-                  className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold border-0 transition-colors ${
-                    bioMethod === 'manual'
-                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
-                      : 'bg-transparent text-[var(--text-secondary)]'
-                  }`}
-                >
-                  Isi Manual
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={bioMethod === 'cv'}
-                  onClick={() => {
-                    haptics.tap();
-                    setBioMethod('cv');
-                  }}
-                  className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold border-0 transition-colors ${
-                    bioMethod === 'cv'
-                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
-                      : 'bg-transparent text-[var(--text-secondary)]'
-                  }`}
-                >
-                  Unggah CV Otomatis
-                </button>
-              </div>
-
-              {bioMethod === 'cv' && (
-                <label
-                  htmlFor="interview-cv-upload"
-                  className="block p-5 rounded-xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-page)] text-center"
-                >
-                  <UploadCloud
-                    size={22}
-                    className="mx-auto text-[var(--color-primary)] mb-1.5"
-                    aria-hidden="true"
-                  />
-                  <div className="text-sm font-semibold text-[var(--color-primary)]">
-                    {uploadingCv ? 'Mengekstrak data CV...' : 'Pilih file CV (PDF atau DOCX)'}
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--card-border)]">
+                  <div>
+                    {hasApplied ? (
+                      <StatusBadge status={job.existingApplication.status} />
+                    ) : (
+                      <span className="text-xs text-[var(--text-muted)]">{job.department}</span>
+                    )}
                   </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1">
-                    Hasil ekstraksi akan mengisi formulir di bawah untuk Anda tinjau.
-                  </div>
-                  <input
-                    id="interview-cv-upload"
-                    type="file"
-                    accept=".pdf,.docx"
-                    onChange={(e) => handleCvAutoPopulate(e.target.files?.[0])}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label htmlFor="bio-name" className="text-xs font-semibold block mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    id="bio-name"
-                    className="input-field"
-                    value={biodata.fullName}
-                    onChange={(e) => setBiodata({ ...biodata, fullName: e.target.value })}
-                    required
-                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSelectJob(job)}
+                    className="btn-primary text-xs px-4 min-h-[38px]"
+                  >
+                    <span>{hasApplied ? 'Lanjutkan Wawancara' : 'Lamar & Wawancara'}</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
                 </div>
-                <div>
-                  <label htmlFor="bio-email" className="text-xs font-semibold block mb-1">
-                    Email
-                  </label>
-                  <input
-                    id="bio-email"
-                    type="email"
-                    className="input-field"
-                    value={biodata.email}
-                    onChange={(e) => setBiodata({ ...biodata, email: e.target.value })}
-                    required
-                  />
-                </div>
-                <div>
-                  <label htmlFor="bio-phone" className="text-xs font-semibold block mb-1">
-                    Nomor Telepon
-                  </label>
-                  <input
-                    id="bio-phone"
-                    className="input-field"
-                    value={biodata.phone}
-                    onChange={(e) => setBiodata({ ...biodata, phone: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="bio-edu" className="text-xs font-semibold block mb-1">
-                    Pendidikan Terakhir
-                  </label>
-                  <input
-                    id="bio-edu"
-                    className="input-field"
-                    value={biodata.education}
-                    onChange={(e) => setBiodata({ ...biodata, education: e.target.value })}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="bio-skills" className="text-xs font-semibold block mb-1">
-                    Keahlian Utama
-                  </label>
-                  <input
-                    id="bio-skills"
-                    className="input-field"
-                    value={biodata.skills}
-                    onChange={(e) => setBiodata({ ...biodata, skills: e.target.value })}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="bio-exp" className="text-xs font-semibold block mb-1">
-                    Ringkasan Pengalaman Kerja / Proyek
-                  </label>
-                  <textarea
-                    id="bio-exp"
-                    rows={2}
-                    className="input-field"
-                    value={biodata.workExperience}
-                    onChange={(e) => setBiodata({ ...biodata, workExperience: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-between gap-3 pt-1">
-                <button type="button" onClick={() => setStep(1)} className="btn-secondary">
-                  Kembali
-                </button>
-                <button type="submit" className="btn-primary">
-                  <span>Tinjau Lamaran</span>
-                  <ArrowRight size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </form>
-          )}
-
-          {step === 3 && (
-            <form onSubmit={handleSubmitApplicationStep} className="surface-card p-5 sm:p-6 space-y-4">
-              <h2 className="font-display text-lg font-semibold m-0">
-                Langkah 3: Konfirmasi &amp; Kirim Lamaran
-              </h2>
-              <div className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] space-y-1.5">
-                <div>
-                  <strong className="text-[var(--text-primary)]">Perusahaan:</strong>{' '}
-                  {selectedCompany?.company_name || 'Simulasi Mandiri'}
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Posisi:</strong>{' '}
-                  {selectedJob?.title || practiceRole}
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Kandidat:</strong>{' '}
-                  {biodata.fullName} ({biodata.email})
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Sumber Data:</strong>{' '}
-                  {bioMethod === 'cv' ? 'Ekstraksi CV terkonfirmasi' : 'Biodata manual'}
-                </div>
-              </div>
-              <div className="flex flex-wrap justify-between gap-3">
-                <button type="button" onClick={() => setStep(2)} className="btn-secondary">
-                  Ubah Data
-                </button>
-                <button type="submit" className="btn-primary" disabled={submittingStep}>
-                  {submittingStep && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
-                  <span>Kirim &amp; Lanjut ke Persiapan</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {step === 4 && (
-            <div className="surface-card p-5 sm:p-6 space-y-4">
-              <h2 className="font-display text-lg font-semibold m-0">
-                Langkah 4: Persiapan Wawancara
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                  <div className="text-[var(--text-muted)]">Format &amp; Durasi</div>
-                  <div className="font-semibold text-[var(--text-primary)] mt-1">
-                    7 pertanyaan adaptif (sekitar 10 hingga 15 menit)
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                  <div className="text-[var(--text-muted)]">Metode Jawaban</div>
-                  <div className="font-semibold text-[var(--text-primary)] mt-1">
-                    Suara (mikrofon) atau teks
-                  </div>
-                </div>
-              </div>
-
-              <CustomSelect
-                id="interview-lang"
-                label="Bahasa Wawancara"
-                value={interviewLang}
-                onChange={setInterviewLang}
-                options={INTERVIEW_LANG_OPTIONS}
-              />
-
-              <label className="flex items-start gap-3 text-xs text-[var(--md-on-primary-container)] p-4 rounded-2xl bg-[var(--md-primary-container)] leading-relaxed">
-                <input
-                  type="checkbox"
-                  checked={consentGiven}
-                  onChange={(e) => {
-                    haptics.tap();
-                    setConsentGiven(e.target.checked);
-                  }}
-                  className="mt-0.5 w-4 h-4 shrink-0"
-                />
-                <span>
-                  Saya memahami bahwa jawaban wawancara diproses untuk mengevaluasi kompetensi posisi yang dilamar, dan rekaman audio mentah tidak disimpan permanen secara default.
-                </span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.confirm();
-                  handleLaunchInterview();
-                }}
-                disabled={submittingStep}
-                className="btn-accent w-full"
-              >
-                {submittingStep ? (
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Video size={16} aria-hidden="true" />
-                )}
-                <span>Mulai Sesi Wawancara</span>
-              </button>
-            </div>
-          )}
-
-          <div className="surface-card p-5 space-y-2.5">
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
-              Catatan Sebelum Memulai
-            </div>
-            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
-              <CheckCircle2
-                size={15}
-                className="text-[var(--color-primary)] shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <span>Baca kembali deskripsi pekerjaan dan kompetensi utama posisi yang dilamar.</span>
-            </div>
-            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
-              <CheckCircle2
-                size={15}
-                className="text-[var(--color-primary)] shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <span>Gunakan struktur STAR (Situasi, Tugas, Tindakan, Hasil) agar jawaban terarah.</span>
-            </div>
-            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
-              <ShieldCheck
-                size={15}
-                className="text-[var(--color-primary)] shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <span>Pastikan izin mikrofon aktif atau siapkan keyboard untuk menjawab via teks.</span>
-            </div>
-          </div>
+              </article>
+            );
+          })}
         </div>
-
-        <div className="lg:col-span-6 space-y-5">
-          <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] p-4 border border-[var(--card-border)]">
-            <div className="h-[360px] sm:h-[400px] relative rounded-2xl overflow-hidden">
-              <InterviewerAvatar3D status="idle" />
-              <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:max-w-xs bg-[var(--md-surface-container-high)] text-[var(--text-primary)] px-4 py-3.5 rounded-2xl border border-[var(--card-border)] shadow-[var(--card-shadow-elevated)] text-xs font-medium leading-relaxed">
-                Halo {biodata.fullName?.split(' ')[0] || 'Kandidat'}, siap memulai wawancara untuk posisi{' '}
-                <span className="font-semibold text-[var(--md-primary)]">
-                  {selectedJob?.title || practiceRole}
-                </span>
-                ?
-              </div>
-            </div>
-          </div>
-
-          <InterviewScoreGuide />
-        </div>
-      </div>
+      )}
     </div>
   );
 }
