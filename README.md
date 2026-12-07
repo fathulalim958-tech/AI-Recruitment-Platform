@@ -7,8 +7,8 @@ AI Recruitment adalah platform rekrutmen dan simulasi wawancara berbasis kecerda
 ## Akun & Autentikasi (2 Role)
 
 Platform ini mendukung tepat **2 peran publik**:
-1. **`user` (Pencari Kerja)** — Analisis CV, melamar lowongan perusahaan aktif, mengikuti wawancara AI adaptif (3D + suara/teks), melihat riwayat & analitik performa, serta panduan belajar personal.
-2. **`company` (Perusahaan)** — Mengelola profil perusahaan, mempublikasikan lowongan kerja, meninjau pelamar, AI CV Screening, hasil wawancara AI, perbandingan kandidat, dan laporan rekrutmen (PDF/Excel CSV).
+1. **`user` (Pencari Kerja)** — Buat CV ATS-friendly, Analisis CV berbasis AI, jelajahi & lamar lowongan pekerjaan aktif, ikuti wawancara AI 3D berbasis suara + kamera live, pantau status & riwayat lamaran di **Lamaran Saya**, serta lihat riwayat wawancara dan analitik performa.
+2. **`company` (Perusahaan)** — Mengelola profil perusahaan, mempublikasikan lowongan kerja beserta bobot penilaian, meninjau pelamar, AI CV Screening, merespon hasil wawancara AI dan memperbarui status lamaran kandidat secara real-time, perbandingan kandidat, dan laporan rekrutmen (PDF/Excel CSV).
 
 > **Catatan Login Default:**
 >
@@ -26,24 +26,27 @@ Platform ini mendukung tepat **2 peran publik**:
 - Menjelaskan manfaat platform, cara kerja 3 langkah, fitur unggulan, perbedaan keuntungan untuk Pencari Kerja dan Perusahaan, serta tombol **Masuk** dan **Mulai Sekarang**.
 
 ### 2. Dashboard & Fitur Pencari Kerja (`user`)
-- **Dashboard:** Statistik nyata dari SQL (total wawancara, rata-rata skor, kelengkapan profil), daftar lowongan aktif dari perusahaan terdaftar, aktivitas wawancara terbaru, dan rekomendasi materi belajar.
-- **AI CV Analyzer:** Upload drag-and-drop PDF/DOCX (maks. 5 MB), ekstraksi fakta eksplisit (dapat dikoreksi & disinkronkan ke profil), skor kecocokan, kekurangan kualifikasi, rekomendasi perbaikan, dan ekspor PDF.
-- **AI Interview (Alur 4 Langkah):**
-  1. Pilih perusahaan & lowongan kerja aktif dari database SQL.
-  2. Lengkapi biodata manual **atau** upload CV untuk auto-fill & konfirmasi.
-  3. Kirim lamaran (dengan pencegahan duplikasi lamaran).
-  4. Mulai sesi **Wawancara AI Adaptif** bertema gelap imersif dengan avatar 3D, input suara (Groq Whisper STT) + alternatif teks, serta pertanyaan dinamis yang menyesuaikan kualitas jawaban sebelumnya.
-- **Riwayat Wawancara & Detail:** Filter perusahaan/status, pencarian, paginasi, evaluasi per jawaban, dan ekspor PDF.
+- **Ringkasan (Dashboard):** Statistik nyata dari SQL (total wawancara, rata-rata skor, kelengkapan profil), daftar lowongan aktif dari perusahaan terdaftar, dan aktivitas wawancara terbaru.
+- **Buat CV (CV Builder):** Membuat CV ATS-friendly dengan pilihan template, pratinjau A4 langsung, sinkronisasi otomatis dari profil, ekspor PDF (`jsPDF`), serta unggah & analisis 1-klik.
+- **Analisis CV:** Upload drag-and-drop PDF/DOCX (maks. 5 MB), ekstraksi fakta eksplisit, skor kecocokan, daftar kualifikasi yang belum tercantum (*bullet list*), langkah perbaikan CV (*numbered list*), dan ekspor PDF.
+- **Lowongan Pekerjaan & Wawancara AI:**
+  1. Jelajahi daftar lowongan kerja aktif dari perusahaan terdaftar (dengan pencarian & filter perusahaan).
+  2. Pilih lowongan untuk masuk ke halaman **Upload CV & Konfirmasi** (wajib mengunggah CV PDF/DOCX sebagai bahan pembahasan wawancara).
+  3. Masuk ke ruang **Wawancara AI Adaptif 3D** bertema gelap imersif dengan:
+     - **Kamera Live (Picture-in-Picture)** seperti wawancara video sungguhan dengan tombol On/Off.
+     - **Jawaban Suara Otomatis (Voice-to-Text Auto-Send)** menggunakan Groq Whisper STT — setelah selesai berbicara, suara otomatis diubah ke teks dan langsung dikirim ke pewawancara AI.
+     - **Tombol On/Off Subtitle & Transkrip** yang dapat diatur kapan saja selama sesi berlangsung.
+- **Lamaran Saya:** Memantau seluruh lamaran pekerjaan yang dikirim secara real-time dari SQL, lengkap dengan 5 status (*Lamaran Terkirim*, *Sedang Ditinjau*, *Seleksi Lanjutan*, *Diterima*, *Ditolak*), *progress stepper*, *timeline* riwayat perubahan status (`application_status_logs`), notifikasi otomatis saat status berubah, serta fitur **hapus** khusus untuk lamaran yang sudah mencapai tahap akhir (*Diterima* / *Ditolak*).
+- **Riwayat Wawancara & Detail:** Filter perusahaan/status, pencarian, paginasi, evaluasi per jawaban (*Kelebihan*, *Kekurangan*, *Rekomendasi Belajar*), ekspor PDF, serta fitur **hapus** untuk setiap sesi wawancara.
 - **Analisis Performa:** Grafik tren skor antar sesi dan rincian skor kompetensi (Komunikasi, Problem Solving, Technical Skill, Pemahaman Konsep, Relevansi).
-- **Panduan Belajar Personal:** Materi belajar & soal latihan berbasis kelemahan wawancara dengan pelacakan progres.
 
 ### 3. Dashboard & Fitur Perusahaan (`company`)
-- **Dashboard Perusahaan:** 6 KPI rekrutmen SQL, Funnel Rekrutmen, pelamar terbaru, wawancara terbaru, dan lowongan aktif.
-- **Profil Perusahaan:** Nama, industri, deskripsi, alamat, website, kontak, visi, misi, dan status profil.
-- **Manajemen Lowongan:** Tambah, edit, aktifkan/nonaktifkan, arsipkan, hapus lowongan, serta atur kompetensi wawancara AI.
-- **Manajemen Pelamar & Tinjau HR:** Filter/urutkan pelamar, buka detail 3 tab (*Hasil AI Assessment*, *Detail Kandidat & CV*, *Transkrip Wawancara*), ubah status lamaran, tambah catatan HR, atau lakukan koreksi skor manusia.
-- **AI CV Screening & Analisis Kandidat:** Penjelasan kecocokan spesifik lowongan dan tabel perbandingan kandidat pada lowongan yang sama.
-- **Laporan Rekrutmen:** Rekapitulasi data SQL dengan ekspor **PDF** dan **Excel (CSV)**.
+- **Dashboard HR:** 6 KPI rekrutmen SQL, Funnel Rekrutmen, pelamar terbaru, wawancara terbaru, dan lowongan aktif.
+- **Profil & Pengaturan Perusahaan:** Identitas publik perusahaan, bidang industri, kontak, website, alamat, serta pengaturan keamanan & preferensi wawancara.
+- **Lowongan Kerja:** Tambah, edit, aktifkan/nonaktifkan, arsipkan, hapus lowongan, serta atur 5 bobot penilaian wawancara AI (total 100%).
+- **Daftar Pelamar & Tinjau HR:** Filter/urutkan pelamar, buka detail kandidat, ubah status lamaran ke 5 status terstandarisasi (*Lamaran Terkirim*, *Sedang Ditinjau*, *Seleksi Lanjutan*, *Diterima*, *Ditolak*), tambah catatan HR, dan kirim notifikasi otomatis ke akun User.
+- **Hasil Wawancara & Penjadwalan:** Tinjau hasil wawancara AI, **respon & ubah status lamaran langsung** dari daftar hasil wawancara (terintegrasi ke SQL & notifikasi User), serta kelola jadwal wawancara lanjutan HR.
+- **Seleksi CV, Perbandingan Kandidat & Laporan Rekrutmen:** Penjelasan kecocokan spesifik lowongan, perbandingan antar kandidat, serta ekspor laporan **PDF** dan **Excel (CSV)**.
 
 ---
 
@@ -199,14 +202,13 @@ Semua endpoint berikut menggunakan prefix `/api`:
 - `PUT /api/auth/password` — Ubah password akun
 
 ### Pencari Kerja (`user`)
-- `GET /api/candidate/dashboard` — Statistik, lowongan aktif, aktivitas & materi belajar
+- `GET /api/candidate/dashboard` — Statistik, lowongan aktif, & aktivitas terbaru
 - `GET / PUT /api/candidate/profile` — Baca & perbarui biodata kandidat
 - `GET /api/candidate/companies` — Daftar perusahaan aktif beserta lowongan aktif
-- `POST /api/candidate/applications` — Kirim lamaran kerja (manual / CV)
+- `GET / POST /api/candidate/applications` & `DELETE /api/candidate/applications/:id` — Lihat daftar & riwayat status lamaran, kirim lamaran, serta hapus lamaran tahap akhir (*Diterima* / *Ditolak*)
 - `GET /api/candidate/analytics` — Tren skor & rata-rata dimensi kompetensi
-- `GET /api/candidate/learning` & `PUT /api/candidate/learning/:materialId` — Panduan belajar & progres
-- `POST /api/cv/upload`, `POST /api/cv/analyze`, `PUT /api/cv/:analysisId/confirm`, `GET /api/cv`, `DELETE /api/cv/document/:docId`
-- `POST /api/interview/start`, `POST /api/interview/answer`, `POST /api/interview/finish`, `GET /api/interview/history`, `GET /api/interview/:id`
+- `POST /api/cv/upload`, `POST /api/cv/analyze`, `PUT /api/cv/:analysisId/confirm`, `GET /api/cv`, `DELETE /api/cv/:analysisId`, `DELETE /api/cv/document/:docId`
+- `POST /api/interview/start`, `POST /api/interview/answer`, `POST /api/interview/finish`, `GET /api/interview/history`, `GET /api/interview/:id`, `DELETE /api/interview/:id`
 - `POST /api/speech/transcribe` — Transkripsi suara ke teks (Groq Whisper)
 
 ### Perusahaan (`company` — data terisolasi per `company_id`)
