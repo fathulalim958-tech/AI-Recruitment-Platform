@@ -55,7 +55,11 @@ function MainRouter() {
   }
 
   if (!user) {
-    if (publicView === 'auth') {
+    const hasResetToken =
+      typeof window !== 'undefined' &&
+      Boolean(new URLSearchParams(window.location.search).get('resetToken'));
+
+    if (publicView === 'auth' || hasResetToken) {
       return (
         <>
           <AuthPage

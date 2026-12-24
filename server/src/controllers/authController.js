@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { generateSessionToken, hashToken, recordAuditLog, createNotification } from '../middleware/auth.js';
+import { dispatchTransactionalEmail } from '../services/email/emailService.js';
+import { env } from '../config/env.js';
 
 const registerSchema = z
   .object({
@@ -307,6 +309,124 @@ export async function getAuthMeta(_req, res, next) {
   }
 }
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Format email tidak valid').max(255),
+});
+
+const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(10, 'Token reset tidak valid.'),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Konfirmasi password baru tidak cocok.',
+  });
+
+export async function forgotPassword(req, res, next) {
+  try {
+    const payload = forgotPasswordSchema.parse(req.body);
+    const normalizedEmail = payload.email.toLowerCase();
+
+    const userRes = await query(`SELECT id, email FROM users WHERE email = $1 LIMIT 1`, [
+      normalizedEmail,
+    ]);
+
+    if (userRes.rows.length > 0) {
+      const user = userRes.rows[0];
+      const rawToken = generateSessionToken();
+      const tokenHash = hashToken(rawToken);
+
+      await query(`DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL`, [
+        user.id,
+      ]);
+      await query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+        [user.id, tokenHash]
+      );
+
+      const baseUrl = req.headers.origin || env.CLIENT_ORIGIN || 'http://localhost:3002';
+      const resetUrl = `${baseUrl.replace(/\/$/, '')}/?resetToken=${encodeURIComponent(rawToken)}`;
+
+      await dispatchTransactionalEmail({
+        to: user.email,
+        subject: 'Reset Kata Sandi - AI Recruitment',
+        text: `Anda meminta reset kata sandi. Buka tautan berikut (berlaku 1 jam): ${resetUrl}`,
+        html: `<p>Anda meminta reset kata sandi untuk akun <strong>AI Recruitment</strong>.</p><p><a href="${resetUrl}">Klik di sini untuk mengatur ulang kata sandi</a> (berlaku 1 jam).</p><p>Jika Anda tidak meminta ini, abaikan email ini.</p>`,
+        eventType: 'AUTH_PASSWORD_RESET_REQUEST',
+      });
+
+      await recordAuditLog({
+        actorUserId: user.id,
+        action: 'AUTH_FORGOT_PASSWORD',
+        entityType: 'user',
+        entityId: user.id,
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        message: 'Jika email terdaftar, tautan reset kata sandi telah dikirim.',
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    const payload = resetPasswordSchema.parse(req.body);
+    const tokenHash = hashToken(payload.token);
+
+    const tokenRes = await query(
+      `SELECT id, user_id
+       FROM password_reset_tokens
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       LIMIT 1`,
+      [tokenHash]
+    );
+
+    if (tokenRes.rows.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_RESET_TOKEN',
+          message: 'Token reset tidak valid atau sudah kedaluwarsa.',
+        },
+      });
+    }
+
+    const { id: tokenId, user_id: userId } = tokenRes.rows[0];
+    const passwordHash = await bcrypt.hash(payload.newPassword, 10);
+
+    await withTransaction(async (txQuery) => {
+      await txQuery(`UPDATE users SET password_hash = $1 WHERE id = $2`, [passwordHash, userId]);
+      await txQuery(`UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1`, [tokenId]);
+      await txQuery(`DELETE FROM user_sessions WHERE user_id = $1`, [userId]);
+    });
+
+    await recordAuditLog({
+      actorUserId: userId,
+      action: 'AUTH_PASSWORD_RESET',
+      entityType: 'user',
+      entityId: userId,
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        message: 'Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru.',
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function quickLogin(req, res, next) {
   try {
     const { role } = quickLoginSchema.parse(req.body);
@@ -379,3 +499,4 @@ export async function quickLogin(req, res, next) {
     return next(err);
   }
 }
+

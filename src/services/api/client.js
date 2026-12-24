@@ -53,6 +53,8 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   getMe: () => request('/auth/me'),
   changePassword: (data) => request('/auth/password', { method: 'PUT', body: JSON.stringify(data) }),
+  forgotPassword: (data) => request('/auth/forgot-password', { method: 'POST', body: JSON.stringify(data) }),
+  resetPassword: (data) => request('/auth/reset-password', { method: 'POST', body: JSON.stringify(data) }),
   markNotificationsRead: () => request('/notifications/read-all', { method: 'PUT' }),
 
   // Candidate

@@ -12,6 +12,8 @@ import {
   logout,
   getMe,
   changePassword,
+  forgotPassword,
+  resetPassword,
   markNotificationsRead,
 } from '../controllers/authController.js';
 import {
@@ -110,6 +112,8 @@ router.get('/auth/meta', getAuthMeta);
 router.post('/auth/register', register);
 router.post('/auth/login', login);
 router.post('/auth/quick-login', quickLogin);
+router.post('/auth/forgot-password', forgotPassword);
+router.post('/auth/reset-password', resetPassword);
 router.post('/auth/logout', requireAuth, logout);
 router.get('/auth/me', requireAuth, getMe);
 router.put('/auth/password', requireAuth, changePassword);

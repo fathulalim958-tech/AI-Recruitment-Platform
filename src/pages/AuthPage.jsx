@@ -13,7 +13,12 @@ export default function AuthPage({
   onSuccess,
 }) {
   const { login, quickLogin, register, addToast } = useApp();
-  const [mode, setMode] = useState(initialMode);
+  const urlResetToken =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('resetToken') || ''
+      : '';
+  const [mode, setMode] = useState(urlResetToken ? 'reset' : initialMode);
+  const [resetToken, setResetToken] = useState(urlResetToken);
   const [role, setRole] = useState(initialRole);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -68,7 +73,7 @@ export default function AuthPage({
     haptics.confirm();
     setErrorMsg('');
 
-    if (mode === 'register' && password !== passwordConfirmation) {
+    if ((mode === 'register' || mode === 'reset') && password !== passwordConfirmation) {
       haptics.warning();
       setErrorMsg('Konfirmasi kata sandi tidak cocok. Periksa kembali isian Anda.');
       return;
@@ -76,7 +81,33 @@ export default function AuthPage({
 
     try {
       setSubmitting(true);
-      if (mode === 'login') {
+      if (mode === 'forgot') {
+        const res = await api.forgotPassword({ email });
+        addToast(
+          res?.message || 'Jika email terdaftar, tautan reset kata sandi telah dikirim.',
+          'success'
+        );
+        setMode('login');
+      } else if (mode === 'reset') {
+        const res = await api.resetPassword({
+          token: resetToken,
+          newPassword: password,
+          confirmPassword: passwordConfirmation,
+        });
+        addToast(
+          res?.message || 'Kata sandi berhasil diatur ulang. Silakan masuk.',
+          'success'
+        );
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('resetToken');
+          window.history.replaceState({}, '', url.pathname + url.search);
+        }
+        setResetToken('');
+        setPassword('');
+        setPasswordConfirmation('');
+        setMode('login');
+      } else if (mode === 'login') {
         const loggedUser = await login({ email, password });
         addToast('Anda berhasil masuk ke akun.', 'success');
         onSuccess(loggedUser);
@@ -284,41 +315,59 @@ export default function AuthPage({
                 />
               </div>
 
-              <div>
-                <label htmlFor="auth-password" className="field-label">
-                  Kata Sandi
-                </label>
-                <div className="relative">
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    className="input-field pr-12"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'register' ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    minLength={mode === 'register' ? 8 : 1}
-                    required
-                  />
+              {mode !== 'forgot' && (
+                <div>
+                  <label htmlFor="auth-password" className="field-label">
+                    Kata Sandi
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="input-field pr-12"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === 'register' || mode === 'reset' ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                      minLength={mode === 'register' || mode === 'reset' ? 8 : 1}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setShowPassword((prev) => !prev);
+                      }}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+                    >
+                      {showPassword ? (
+                        <EyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <Eye size={18} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {mode === 'login' && (
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
                       haptics.tap();
-                      setShowPassword((prev) => !prev);
+                      setMode('forgot');
+                      setErrorMsg('');
                     }}
-                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                    className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+                    className="text-xs font-medium text-[var(--accent)] hover:underline"
                   >
-                    {showPassword ? (
-                      <EyeOff size={18} aria-hidden="true" />
-                    ) : (
-                      <Eye size={18} aria-hidden="true" />
-                    )}
+                    Lupa kata sandi?
                   </button>
                 </div>
-              </div>
+              )}
 
-              {mode === 'register' && (
+              {(mode === 'register' || mode === 'reset') && (
                 <div>
                   <label htmlFor="auth-password-confirm" className="field-label">
                     Konfirmasi Kata Sandi
@@ -342,11 +391,15 @@ export default function AuthPage({
                 <span>
                   {submitting
                     ? 'Memproses...'
-                    : mode === 'login'
-                      ? 'Masuk ke Dashboard'
-                      : role === 'company'
-                        ? 'Daftarkan Perusahaan'
-                        : 'Buat Akun Pencari Kerja'}
+                    : mode === 'forgot'
+                      ? 'Kirim Tautan Reset'
+                      : mode === 'reset'
+                        ? 'Simpan Kata Sandi Baru'
+                        : mode === 'login'
+                          ? 'Masuk ke Dashboard'
+                          : role === 'company'
+                            ? 'Daftarkan Perusahaan'
+                            : 'Buat Akun Pencari Kerja'}
                 </span>
               </button>
             </form>
