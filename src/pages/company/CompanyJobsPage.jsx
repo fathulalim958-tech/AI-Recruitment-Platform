@@ -11,11 +11,12 @@ import SkeletonCard from '../../components/common/SkeletonCard';
 import haptics from '../../utils/haptics';
 
 const DEFAULT_RUBRIC_WEIGHTS = {
-  technical_accuracy: 30,
-  conceptual_understanding: 25,
+  technical_accuracy: 25,
+  conceptual_understanding: 20,
   answer_relevance: 20,
   problem_solving: 15,
   communication: 10,
+  integrity: 10,
 };
 
 const RUBRIC_FIELDS = [
@@ -24,7 +25,28 @@ const RUBRIC_FIELDS = [
   { key: 'answer_relevance', label: 'Relevansi Jawaban (%)' },
   { key: 'problem_solving', label: 'Pemecahan Masalah (%)' },
   { key: 'communication', label: 'Komunikasi (%)' },
+  { key: 'integrity', label: 'Integritas (%)' },
 ];
+
+function toDateInput(val) {
+  if (!val) return '';
+  const str = String(val);
+  return str.length >= 10 ? str.slice(0, 10) : '';
+}
+
+function formatDateRange(openedAt, closedAt) {
+  const fmt = (v) => {
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const open = openedAt ? fmt(openedAt) : '';
+  const close = closedAt ? fmt(closedAt) : '';
+  if (open && close) return `${open} – ${close}`;
+  if (open) return `Dibuka ${open}`;
+  if (close) return `Tutup ${close}`;
+  return '';
+}
 
 function createEmptyJob() {
   return {
@@ -33,6 +55,8 @@ function createEmptyJob() {
     employmentType: 'Full-time',
     location: 'Jakarta',
     salaryRange: '',
+    openedAt: '',
+    closedAt: '',
     description: '',
     responsibilities: '',
     minEducation: 'S1 / D3',
@@ -125,6 +149,8 @@ export default function CompanyJobsPage() {
       employmentType: job.employment_type || 'Full-time',
       location: job.location || '',
       salaryRange: job.salary_range || '',
+      openedAt: toDateInput(job.opened_at),
+      closedAt: toDateInput(job.closed_at),
       description: job.description || '',
       responsibilities: job.responsibilities || '',
       minEducation: job.min_education || '',
@@ -136,11 +162,12 @@ export default function CompanyJobsPage() {
       softSkillsText: (job.softSkills || []).join(', '),
       competenciesText: (job.competencies || []).map((c) => c.name).join(', '),
       rubricWeights: {
-        technical_accuracy: savedWeights.technical_accuracy ?? 30,
-        conceptual_understanding: savedWeights.conceptual_understanding ?? 25,
+        technical_accuracy: savedWeights.technical_accuracy ?? 25,
+        conceptual_understanding: savedWeights.conceptual_understanding ?? 20,
         answer_relevance: savedWeights.answer_relevance ?? 20,
         problem_solving: savedWeights.problem_solving ?? 15,
         communication: savedWeights.communication ?? 10,
+        integrity: savedWeights.integrity ?? 0,
       },
     });
     setModalOpen(true);
@@ -175,6 +202,7 @@ export default function CompanyJobsPage() {
     answer_relevance: Number(form.rubricWeights.answer_relevance) || 0,
     problem_solving: Number(form.rubricWeights.problem_solving) || 0,
     communication: Number(form.rubricWeights.communication) || 0,
+    integrity: Number(form.rubricWeights.integrity) || 0,
   };
 
   const totalWeight =
@@ -182,7 +210,8 @@ export default function CompanyJobsPage() {
     numericWeights.conceptual_understanding +
     numericWeights.answer_relevance +
     numericWeights.problem_solving +
-    numericWeights.communication;
+    numericWeights.communication +
+    numericWeights.integrity;
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -199,12 +228,20 @@ export default function CompanyJobsPage() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    if (form.openedAt && form.closedAt && form.closedAt < form.openedAt) {
+      haptics.warning();
+      addToast('Tanggal ditutup tidak boleh lebih awal dari tanggal dibuka.', 'error');
+      return;
+    }
+
     const payload = {
       title: form.title,
       department: form.department,
       employmentType: form.employmentType,
       location: form.location,
       salaryRange: form.salaryRange,
+      openedAt: form.openedAt || null,
+      closedAt: form.closedAt || null,
       description: form.description,
       responsibilities: form.responsibilities,
       minEducation: form.minEducation,
@@ -440,10 +477,16 @@ export default function CompanyJobsPage() {
                               {job.location} / {job.employment_type}
                               {job.salary_range ? ` · ${job.salary_range}` : ''}
                             </div>
+                            {formatDateRange(job.opened_at, job.closed_at) && (
+                              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                                Periode: {formatDateRange(job.opened_at, job.closed_at)}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-3 text-[var(--text-secondary)]">{job.department}</td>
                           <td className="py-3.5 px-3 text-xs text-[var(--text-secondary)] font-mono-num">
                             T:{w.technical_accuracy}% · K:{w.conceptual_understanding}% · R:{w.answer_relevance}% · PS:{w.problem_solving}% · Kom:{w.communication}%
+                            {w.integrity != null && w.integrity > 0 ? ` · I:${w.integrity}%` : ''}
                           </td>
                           <td className="py-3.5 px-3">
                             <StatusBadge status={job.status} />
@@ -555,29 +598,28 @@ export default function CompanyJobsPage() {
               />
             </div>
             <div>
-              <label htmlFor="job-edu" className="field-label">
-                Pendidikan Minimum
+              <label htmlFor="job-open-date" className="field-label">
+                Tanggal Dibuka
               </label>
               <input
-                id="job-edu"
-                type="text"
+                id="job-open-date"
+                type="date"
                 className="input-field"
-                value={form.minEducation}
-                onChange={(e) => updateField('minEducation', e.target.value)}
-                placeholder="Misalnya: S1 / D3 Teknik Informatika"
+                value={form.openedAt}
+                onChange={(e) => updateField('openedAt', e.target.value)}
               />
             </div>
             <div>
-              <label htmlFor="job-exp" className="field-label">
-                Pengalaman Minimum
+              <label htmlFor="job-close-date" className="field-label">
+                Tanggal Ditutup
               </label>
               <input
-                id="job-exp"
-                type="text"
+                id="job-close-date"
+                type="date"
                 className="input-field"
-                value={form.minExperience}
-                onChange={(e) => updateField('minExperience', e.target.value)}
-                placeholder="Misalnya: Minimal 1 tahun / Fresh Graduate"
+                value={form.closedAt}
+                min={form.openedAt || undefined}
+                onChange={(e) => updateField('closedAt', e.target.value)}
               />
             </div>
             <div className="sm:col-span-2">
@@ -590,7 +632,7 @@ export default function CompanyJobsPage() {
                 className="input-field"
                 value={form.salaryRange}
                 onChange={(e) => updateField('salaryRange', e.target.value)}
-                placeholder="Misalnya: Rp 8.000.000 - Rp 12.000.000 per bulan (kosongkan jika dirahasiakan)"
+                placeholder="Misalnya: Rp 8.000.000 - Rp 12.000.000 (kosongkan jika dirahasiakan)"
               />
             </div>
             <CustomSelect
@@ -619,79 +661,22 @@ export default function CompanyJobsPage() {
               className="input-field"
               value={form.description}
               onChange={(e) => updateField('description', e.target.value)}
-              placeholder="Jelaskan lingkup peran, tujuan posisi, dan konteks tim kerja..."
+              placeholder="Jelaskan lingkup peran dan kualifikasi singkat..."
               required
             />
           </div>
 
           <div>
-            <label htmlFor="job-resp" className="field-label">
-              Tanggung Jawab Utama (Opsional)
-            </label>
-            <textarea
-              id="job-resp"
-              rows={2}
-              className="input-field"
-              value={form.responsibilities}
-              onChange={(e) => updateField('responsibilities', e.target.value)}
-              placeholder="Rincian tugas harian atau target utama pada posisi ini..."
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label htmlFor="job-tech" className="field-label">
-                Keahlian Teknis Wajib (pisahkan koma)
-              </label>
-              <input
-                id="job-tech"
-                type="text"
-                className="input-field"
-                value={form.technicalSkillsText}
-                onChange={(e) => updateField('technicalSkillsText', e.target.value)}
-                placeholder="React, TypeScript, REST API"
-              />
-            </div>
-            <div>
-              <label htmlFor="job-soft" className="field-label">
-                Soft Skills (pisahkan koma)
-              </label>
-              <input
-                id="job-soft"
-                type="text"
-                className="input-field"
-                value={form.softSkillsText}
-                onChange={(e) => updateField('softSkillsText', e.target.value)}
-                placeholder="Komunikasi, Kolaborasi Tim"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="job-comp" className="field-label">
-              Fokus Topik Wawancara (pisahkan koma)
+            <label htmlFor="job-tech" className="field-label">
+              Keahlian Teknis Wajib (pisahkan koma)
             </label>
             <input
-              id="job-comp"
+              id="job-tech"
               type="text"
               className="input-field"
-              value={form.competenciesText}
-              onChange={(e) => updateField('competenciesText', e.target.value)}
-              placeholder="Arsitektur Aplikasi, Pemecahan Masalah, Komunikasi"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="job-req" className="field-label">
-              Kualifikasi Tambahan (1 baris per poin)
-            </label>
-            <textarea
-              id="job-req"
-              rows={3}
-              className="input-field"
-              value={form.requirementsText}
-              onChange={(e) => updateField('requirementsText', e.target.value)}
-              placeholder="Tulis satu persyaratan pada setiap baris..."
+              value={form.technicalSkillsText}
+              onChange={(e) => updateField('technicalSkillsText', e.target.value)}
+              placeholder="React, TypeScript, REST API"
             />
           </div>
 
@@ -726,7 +711,7 @@ export default function CompanyJobsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {RUBRIC_FIELDS.map(({ key, label }) => (
                 <div key={key} className="flex flex-col justify-between gap-1.5">
                   <label

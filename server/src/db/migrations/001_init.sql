@@ -105,6 +105,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS salary_range VARCHAR(120) NOT NULL DEFAULT '';
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS rubric_weights JSONB NOT NULL DEFAULT '{"technical_accuracy":30,"conceptual_understanding":25,"answer_relevance":20,"problem_solving":15,"communication":10}'::jsonb;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS opened_at DATE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS closed_at DATE;
 
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);

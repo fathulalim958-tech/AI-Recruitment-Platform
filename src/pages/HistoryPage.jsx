@@ -27,7 +27,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'in_progress', label: 'Berlangsung' },
 ];
 
-export default function HistoryPage({ selectedDetailId = null, onSelectDetail, onStartInterview }) {
+export default function HistoryPage({ selectedDetailId = null, onSelectDetail }) {
   const { addToast } = useApp();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -232,29 +232,46 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail, o
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
                 {assessment?.overall_summary || 'Sesi wawancara telah tersimpan.'}
               </p>
-              {assessment && (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 text-center">
-                  {[
-                    ['Teknis', assessment.technical_score],
-                    ['Konsep', assessment.conceptual_score],
-                    ['Relevansi', assessment.relevance_score],
-                    ['Problem Solving', assessment.problem_solving_score],
-                    ['Komunikasi', assessment.communication_score],
-                  ].map(([lbl, val]) => (
-                    <div
-                      key={lbl}
-                      className="p-3 rounded-2xl bg-[var(--md-surface-container)]"
-                    >
-                      <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
-                        {val}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
-                        {lbl}
-                      </div>
+              {assessment && (() => {
+                const w = interview.job_rubric_weights || {};
+                const im = assessment.integrity_metrics || {};
+                const scoreCards = [
+                  ['Teknis', assessment.technical_score, w.technical_accuracy],
+                  ['Konsep', assessment.conceptual_score, w.conceptual_understanding],
+                  ['Relevansi', assessment.relevance_score, w.answer_relevance],
+                  ['Problem Solving', assessment.problem_solving_score, w.problem_solving],
+                  ['Komunikasi', assessment.communication_score, w.communication],
+                  ['Integritas', assessment.integrity_score ?? 100, w.integrity],
+                ];
+                return (
+                  <div className="space-y-2.5 pt-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+                      {scoreCards.map(([lbl, val, weight]) => (
+                        <div
+                          key={lbl}
+                          className="p-3 rounded-2xl bg-[var(--md-surface-container)]"
+                        >
+                          <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
+                            {val}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
+                            {lbl}
+                            {weight !== undefined && Number(weight) > 0 ? ` (${weight}%)` : ''}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="p-3 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--text-primary)]">Deteksi Wajah &amp; Fokus:</span>
+                      <span>Wajah Hilang: <strong className="text-[var(--text-primary)]">{im.noFaceCount || 0}x</strong></span>
+                      <span>Kurang Fokus: <strong className="text-[var(--text-primary)]">{im.lookAwayCount || 0}x</strong></span>
+                      <span>Multi-Wajah: <strong className="text-[var(--text-primary)]">{im.multiFaceCount || 0}x</strong></span>
+                      <span>Pindah Tab: <strong className="text-[var(--text-primary)]">{im.tabSwitchCount || 0}x</strong></span>
+                      <span>Suara Latar: <strong className="text-[var(--text-primary)]">{im.noiseSpikeCount || 0}x</strong></span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </section>

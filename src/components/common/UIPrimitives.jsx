@@ -85,18 +85,20 @@ export function ScoreRing({
 
 export function StatusBadge({ status }) {
   const s = String(status || '').toLowerCase();
-  let cls = 'bg-[var(--md-surface-container-high)] text-[var(--text-secondary)]';
+  let cls = 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--card-border)]';
   let label = status || 'Menunggu';
 
-  if (['active', 'aktif', 'completed', 'selesai', 'accepted', 'shortlisted', 'scheduled'].includes(s)) {
-    cls = 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]';
+  if (['active', 'aktif', 'completed', 'selesai', 'accepted', 'scheduled'].includes(s)) {
+    cls = 'bg-[var(--color-success-soft)] text-[#15803d] dark:text-[#86efac] border border-[var(--color-accent-border)]';
     if (s === 'active') label = 'Aktif';
     if (s === 'completed') label = 'Selesai';
     if (s === 'accepted') label = 'Diterima';
-    if (s === 'shortlisted') label = 'Seleksi Lanjutan';
     if (s === 'scheduled') label = 'Terjadwal';
+  } else if (['shortlisted'].includes(s)) {
+    cls = 'bg-[var(--color-primary-soft)] text-[var(--md-on-primary-container)] border border-[var(--color-primary-border)]';
+    label = 'Seleksi Lanjutan';
   } else if (['in_progress', 'interview pending', 'interview completed', 'cv screening', 'hr review', 'applied', 'rescheduled'].includes(s)) {
-    cls = 'bg-[var(--md-warning-container)] text-[var(--md-warning)]';
+    cls = 'bg-[var(--color-warning-soft)] text-[var(--md-warning)] border border-[var(--color-warning-border)]';
     if (s === 'in_progress') label = 'Berlangsung';
     if (s === 'applied') label = 'Lamaran Terkirim';
     if (s === 'cv screening' || s === 'interview pending' || s === 'interview completed' || s === 'hr review') {
@@ -104,14 +106,14 @@ export function StatusBadge({ status }) {
     }
     if (s === 'rescheduled') label = 'Dijadwal Ulang';
   } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned', 'cancelled'].includes(s)) {
-    cls = 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]';
+    cls = 'bg-[var(--color-danger-soft)] text-[var(--md-on-error-container)] border border-[var(--color-danger-border)]';
     if (s === 'inactive') label = 'Nonaktif';
     if (s === 'rejected') label = 'Ditolak';
     if (s === 'abandoned' || s === 'cancelled') label = 'Dibatalkan';
   }
 
   return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${cls}`}>
       {label}
     </span>
   );

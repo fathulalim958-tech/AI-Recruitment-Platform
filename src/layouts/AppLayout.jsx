@@ -10,7 +10,6 @@ import {
   Building2,
   Briefcase,
   Users,
-  FileCheck2,
   ClipboardCheck,
   GitCompare,
   FileSpreadsheet,
@@ -62,8 +61,6 @@ const COMPANY_NAV_GROUPS = [
     group: 'Evaluasi Kandidat',
     items: [
       { id: 'company-applicants', label: 'Daftar Pelamar', shortLabel: 'Pelamar', icon: Users },
-      { id: 'company-cv-screening', label: 'Seleksi CV', shortLabel: 'Seleksi CV', icon: FileCheck2 },
-      { id: 'company-interviews', label: 'Hasil Wawancara', shortLabel: 'Wawancara', icon: ClipboardCheck },
       { id: 'company-comparison', label: 'Perbandingan Kandidat', shortLabel: 'Bandingkan', icon: GitCompare },
       { id: 'company-reports', label: 'Laporan Rekrutmen', shortLabel: 'Laporan', icon: FileSpreadsheet },
     ],

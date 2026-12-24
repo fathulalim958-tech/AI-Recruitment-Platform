@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, User, Building2, Loader2, Eye, EyeOff, AlertCircle, Check, Zap } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { api } from '../services/api/client';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
 import haptics from '../utils/haptics';
@@ -11,7 +12,7 @@ export default function AuthPage({
   onBackToLanding,
   onSuccess,
 }) {
-  const { login, register, addToast } = useApp();
+  const { login, quickLogin, register, addToast } = useApp();
   const [mode, setMode] = useState(initialMode);
   const [role, setRole] = useState(initialRole);
   const [name, setName] = useState('');
@@ -20,7 +21,47 @@ export default function AuthPage({
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [quickLoadingRole, setQuickLoadingRole] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [authMeta, setAuthMeta] = useState({ hasCompany: false, companyName: null });
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAuthMeta()
+      .then((meta) => {
+        if (!active || !meta) return;
+        setAuthMeta(meta);
+        if (meta.hasCompany && role === 'company' && mode === 'register') {
+          setRole('user');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [mode, role]);
+
+  const handleQuickLogin = async (targetRole) => {
+    haptics.confirm();
+    setErrorMsg('');
+    try {
+      setQuickLoadingRole(targetRole);
+      const loggedUser = await quickLogin(targetRole);
+      addToast(
+        targetRole === 'company'
+          ? 'Berhasil masuk cepat ke Portal Perusahaan / HR.'
+          : 'Berhasil masuk cepat sebagai Kandidat.',
+        'success'
+      );
+      onSuccess(loggedUser);
+    } catch (err) {
+      haptics.warning();
+      setErrorMsg(err.message || 'Gagal melakukan login cepat.');
+    } finally {
+      setQuickLoadingRole(null);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,15 +128,15 @@ export default function AuthPage({
               </span>
               <h2 className="font-display text-3xl font-semibold text-[var(--md-on-secondary-container)] leading-tight m-0">
                 {mode === 'login'
-                  ? 'Lanjutkan proses rekrutmen dan evaluasi Anda.'
+                  ? `Portal Rekrutmen ${authMeta.companyName || 'Perusahaan'}`
                   : role === 'company'
-                    ? 'Siapkan portal rekrutmen untuk tim HR Anda.'
-                    : 'Mulai evaluasi CV dan latihan wawancara terstruktur.'}
+                    ? 'Inisialisasi portal HR perusahaan.'
+                    : `Mulai melamar di ${authMeta.companyName || 'perusahaan kami'}.`}
               </h2>
               <p className="text-sm opacity-90 leading-relaxed m-0">
                 {role === 'company'
-                  ? 'Kelola lowongan aktif, seleksi CV berbasis fakta dokumen, dan tinjau hasil wawancara pelamar di satu tempat.'
-                  : 'Unggah CV, lamar lowongan perusahaan terdaftar, dan dapatkan umpan balik kompetensi setelah setiap sesi.'}
+                  ? 'Kelola seluruh lowongan internal, seleksi CV pelamar berbasis fakta, dan tinjau hasil wawancara AI dalam satu dashboard HR.'
+                  : 'Unggah CV Anda, pilih posisi yang sedang dibuka perusahaan ini, lalu ikuti wawancara AI 3D berbasis suara secara langsung.'}
               </p>
             </div>
 
@@ -107,16 +148,55 @@ export default function AuthPage({
           <main className="lg:col-span-7 p-6 sm:p-8 space-y-5">
             <div className="space-y-1.5">
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] m-0">
-                {mode === 'login' ? 'Masuk ke Akun' : 'Buat Akun Baru'}
+                {mode === 'login' ? 'Masuk ke Akun' : 'Daftar sebagai Kandidat'}
               </h1>
               <p className="text-sm text-[var(--text-secondary)] m-0">
                 {mode === 'login'
-                  ? 'Gunakan email dan kata sandi yang sudah terdaftar.'
-                  : 'Pilih peran akun Anda terlebih dahulu sebelum mengisi formulir.'}
+                  ? 'Gunakan login cepat di bawah atau masukkan email dan kata sandi Anda.'
+                  : authMeta.hasCompany
+                    ? `Platform ini dikelola oleh ${authMeta.companyName}. Silakan buat akun kandidat untuk melamar posisi terbuka.`
+                    : 'Pilih peran akun Anda terlebih dahulu sebelum mengisi formulir.'}
               </p>
             </div>
 
-            {mode === 'register' && (
+            {mode === 'login' && (
+              <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--md-primary)]">
+                  <Zap size={14} aria-hidden="true" />
+                  <span>Login Cepat (1 Klik)</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={Boolean(quickLoadingRole) || submitting}
+                    onClick={() => handleQuickLogin('user')}
+                    className="btn-tonal w-full text-xs sm:text-sm min-h-[44px]"
+                  >
+                    {quickLoadingRole === 'user' ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <User size={16} aria-hidden="true" />
+                    )}
+                    <span>Masuk Cepat Kandidat</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(quickLoadingRole) || submitting}
+                    onClick={() => handleQuickLogin('company')}
+                    className="btn-secondary w-full text-xs sm:text-sm min-h-[44px]"
+                  >
+                    {quickLoadingRole === 'company' ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Building2 size={16} aria-hidden="true" />
+                    )}
+                    <span>Masuk Cepat Perusahaan</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'register' && !authMeta.hasCompany && (
               <div
                 className="grid grid-cols-2 p-1 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container)]"
                 role="group"

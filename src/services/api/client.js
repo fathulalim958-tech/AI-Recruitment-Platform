@@ -46,8 +46,10 @@ export const api = {
   getHealth: () => request('/health'),
 
   // Auth
+  getAuthMeta: () => request('/auth/meta'),
   register: (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  quickLogin: (role) => request('/auth/quick-login', { method: 'POST', body: JSON.stringify({ role }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   getMe: () => request('/auth/me'),
   changePassword: (data) => request('/auth/password', { method: 'PUT', body: JSON.stringify(data) }),

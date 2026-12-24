@@ -1,6 +1,6 @@
 # AI Recruitment — Platform Rekrutmen & Wawancara Berbasis AI
 
-AI Recruitment adalah platform rekrutmen dan simulasi wawancara berbasis kecerdasan buatan yang menghubungkan **Pencari Kerja (`user`)** dan **Perusahaan (`company`)**. Platform menyediakan alur dari pembuatan lowongan, lamaran kandidat, analisis CV, wawancara berbasis AI, hingga peninjauan hasil oleh perusahaan.
+AI Recruitment adalah platform rekrutmen dan wawancara berbasis kecerdasan buatan untuk **1 perusahaan** yang menghubungkan **Kandidat (`user`)** dan **Tim HR Perusahaan (`company`)**. Platform menyediakan alur terpadu dari publikasi lowongan perusahaan, pendaftaran kandidat, analisis CV, wawancara AI 3D berbasis suara + kamera live, hingga peninjauan dan keputusan akhir oleh tim HR.
 
 ---
 
@@ -10,13 +10,12 @@ Platform ini mendukung tepat **2 peran publik**:
 1. **`user` (Pencari Kerja)** — Buat CV ATS-friendly, Analisis CV berbasis AI, jelajahi & lamar lowongan pekerjaan aktif, ikuti wawancara AI 3D berbasis suara + kamera live, pantau status & riwayat lamaran di **Lamaran Saya**, serta lihat riwayat wawancara dan analitik performa.
 2. **`company` (Perusahaan)** — Mengelola profil perusahaan, mempublikasikan lowongan kerja beserta bobot penilaian, meninjau pelamar, AI CV Screening, merespon hasil wawancara AI dan memperbarui status lamaran kandidat secara real-time, perbandingan kandidat, dan laporan rekrutmen (PDF/Excel CSV).
 
-> **Catatan Login Default:**
+> **Catatan Konsep 1 Perusahaan & Login Cepat:**
 >
-> Tidak ada akun login default yang di-*hardcode* di dalam database. Database dimulai dalam keadaan bersih tanpa data dummy.
-> Untuk mulai menggunakan aplikasi:
-> - Buka `http://localhost:5174` (halaman Landing Page publik).
-> - Klik **Mulai Sekarang** (atau **Untuk Perusahaan**) untuk mendaftarkan akun pertama masing-masing role (`User` dan `Perusahaan`) dengan email dan password (minimal 8 karakter).
-> - Setelah akun `Perusahaan` mempublikasikan minimal 1 lowongan berstatus **Aktif**, lowongan tersebut akan langsung muncul di daftar lowongan pada akun `User`.
+> - Platform ini dirancang khusus untuk **1 perusahaan** (registrasi akun `company` kedua otomatis ditolak jika perusahaan sudah terdaftar).
+> - Tersedia fitur **Login Cepat (1 Klik)** di halaman masuk untuk **Kandidat** (`POST /api/auth/quick-login` dengan `role: 'user'`) dan **Perusahaan / HR** (`role: 'company'`).
+> - Jika database masih kosong, login cepat otomatis membuat akun awal sehingga aplikasi langsung dapat digunakan.
+> - Buka `http://localhost:5174` (Landing Page publik), lalu klik **Masuk** untuk menggunakan login cepat atau mendaftar sebagai kandidat.
 
 ---
 
@@ -195,8 +194,10 @@ Semua endpoint berikut menggunakan prefix `/api`:
 
 ### Autentikasi & Sistem
 - `GET /api/health` — Status server, engine SQL, dan koneksi Groq AI
-- `POST /api/auth/register` — Registrasi akun (`user` atau `company`)
-- `POST /api/auth/login` — Login dan pembuatan token sesi
+- `GET /api/auth/meta` — Metadata publik perusahaan aktif (mode 1 perusahaan)
+- `POST /api/auth/register` — Registrasi akun (`user`; akun `company` dibatasi 1 perusahaan)
+- `POST /api/auth/login` — Login dengan email dan password
+- `POST /api/auth/quick-login` — Login cepat 1 klik untuk `user` atau `company`
 - `POST /api/auth/logout` — Hapus sesi login
 - `GET /api/auth/me` — Data akun aktif & notifikasi
 - `PUT /api/auth/password` — Ubah password akun

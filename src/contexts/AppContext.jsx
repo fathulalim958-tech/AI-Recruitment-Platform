@@ -113,6 +113,15 @@ export function AppProvider({ children }) {
     return data.user;
   }, []);
 
+  const quickLogin = useCallback(async (role) => {
+    const data = await api.quickLogin(role);
+    setAuthToken(data.token);
+    setUser(data.user);
+    setCandidateProfile(data.candidateProfile || null);
+    setCompanyProfile(data.companyProfile || null);
+    return data.user;
+  }, []);
+
   const register = useCallback(async (payload) => {
     const data = await api.register(payload);
     setAuthToken(data.token);
@@ -149,6 +158,7 @@ export function AppProvider({ children }) {
         authLoading,
         health,
         login,
+        quickLogin,
         register,
         logout,
         refreshMe,

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
+import { api } from '../services/api/client';
 import haptics from '../utils/haptics';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -17,23 +18,23 @@ const CURRENT_YEAR = new Date().getFullYear();
 const WORKFLOW_STEPS = [
   {
     code: '01',
-    title: 'Pilih lowongan aktif',
-    desc: 'Telusuri posisi yang dibuka perusahaan terdaftar lengkap dengan kualifikasi dan bahasa wawancara.',
+    title: 'Pilih posisi terbuka',
+    desc: 'Telusuri posisi yang sedang dibuka perusahaan lengkap dengan kualifikasi dan bahasa wawancara.',
   },
   {
     code: '02',
-    title: 'Lengkapi profil atau unggah CV',
-    desc: 'Unggah dokumen PDF atau DOCX untuk ekstraksi fakta otomatis, lalu verifikasi data sebelum dikirim.',
+    title: 'Unggah CV & konfirmasi',
+    desc: 'Unggah dokumen PDF atau DOCX untuk ekstraksi fakta otomatis sebagai bahan pembahasan wawancara.',
   },
   {
     code: '03',
-    title: 'Ikuti wawancara adaptif',
-    desc: 'Jawab pertanyaan berbasis kompetensi melalui suara atau teks yang menyesuaikan jawaban Anda.',
+    title: 'Ikuti wawancara AI 3D',
+    desc: 'Jawab pertanyaan adaptif secara langsung menggunakan suara dengan dukungan kamera live.',
   },
   {
     code: '04',
-    title: 'Tinjau evaluasi dan rencana belajar',
-    desc: 'Kandidat menerima rincian skor dan materi latihan; tim HR meninjau transkrip dan membandingkan pelamar.',
+    title: 'Pantau status & evaluasi HR',
+    desc: 'Kandidat memantau status lamaran real-time; tim HR meninjau transkrip, skor, dan menentukan hasil seleksi.',
   },
 ];
 
@@ -43,21 +44,35 @@ const CAPABILITIES = [
     desc: 'Hasil ekstraksi PDF dan DOCX memisahkan informasi yang tertulis di dokumen dari rekomendasi penguatan profil.',
   },
   {
-    title: 'Wawancara suara dan teks dengan pewawancara 3D',
-    desc: 'Mendukung transkripsi suara langsung serta mode ketik alternatif dalam Bahasa Indonesia maupun Bahasa Inggris.',
+    title: 'Wawancara suara dengan pewawancara 3D',
+    desc: 'Mendukung transkripsi suara langsung otomatis terkirim serta kamera live dalam Bahasa Indonesia maupun Bahasa Inggris.',
   },
   {
     title: 'Rubrik kompetensi terukur per jawaban',
     desc: 'Setiap jawaban dinilai pada aspek teknis, pemecahan masalah, pemahaman konsep, dan relevansi terhadap posisi.',
   },
   {
-    title: 'Ruang kerja rekrutmen untuk tim HR',
-    desc: 'Kelola lowongan, seleksi CV, catatan peninjauan HR, perbandingan antar pelamar, hingga ekspor laporan PDF.',
+    title: 'Dashboard rekrutmen terpusat tim HR',
+    desc: 'Kelola lowongan perusahaan, seleksi CV, respon hasil wawancara, ubah status lamaran, hingga ekspor laporan PDF.',
   },
 ];
 
 export default function LandingPage({ onOpenAuth }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [companyMeta, setCompanyMeta] = useState({ hasCompany: false, companyName: null });
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAuthMeta()
+      .then((meta) => {
+        if (active && meta) setCompanyMeta(meta);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
@@ -210,11 +225,11 @@ export default function LandingPage({ onOpenAuth }) {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
               <h1 className="font-display text-[clamp(2.2rem,4.6vw,3.75rem)] font-semibold leading-[1.08] tracking-tight text-[var(--text-primary)] m-0">
-                Seleksi CV dan wawancara kerja yang terukur untuk kandidat dan tim HR.
+                Portal Rekrutmen &amp; Wawancara AI {companyMeta.companyName ? companyMeta.companyName : 'Perusahaan'}.
               </h1>
 
               <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl m-0">
-                Satu ruang kerja untuk memverifikasi kesesuaian CV dengan syarat lowongan, menjalankan sesi wawancara adaptif berbasis suara atau teks, serta menyusun catatan evaluasi kompetensi yang bisa ditinjau bersama.
+                Platform rekrutmen resmi satu perusahaan untuk mengelola lowongan terbuka, seleksi CV otomatis, wawancara AI 3D berbasis suara, serta pemantauan status lamaran secara langsung antara kandidat dan tim HR.
               </p>
 
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
@@ -223,16 +238,16 @@ export default function LandingPage({ onOpenAuth }) {
                   onClick={() => openAuthWithHaptic('register', 'user')}
                   className="btn-primary px-7 py-3.5 text-sm sm:text-base"
                 >
-                  <span>Buat Akun Pencari Kerja</span>
+                  <span>Daftar sebagai Kandidat</span>
                   <ArrowRight size={18} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => openAuthWithHaptic('register', 'company')}
+                  onClick={() => openAuthWithHaptic('login', 'company')}
                   className="btn-tonal px-7 py-3.5 text-sm sm:text-base"
                 >
                   <Building2 size={18} aria-hidden="true" />
-                  <span>Daftar sebagai Perusahaan</span>
+                  <span>Masuk Portal HR</span>
                 </button>
               </div>
             </div>
@@ -368,14 +383,14 @@ export default function LandingPage({ onOpenAuth }) {
                   Untuk Pencari Kerja
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold m-0">
-                  Ukur kesiapan sebelum melamar ke posisi target.
+                  Lamar posisi terbuka dan ikuti seleksi secara transparan.
                 </h2>
                 <ul className="space-y-3 p-0 m-0 list-none text-sm text-[var(--text-secondary)]">
                   {[
-                    'Periksa tingkat kecocokan CV terhadap persyaratan lowongan secara rinci.',
-                    'Lamar langsung ke lowongan aktif dari perusahaan terdaftar.',
-                    'Latih jawaban wawancara dalam Bahasa Indonesia maupun Bahasa Inggris.',
-                    'Ikuti panduan belajar yang disusun dari area kompetensi yang masih lemah.',
+                    'Buat CV ATS-friendly dan periksa kecocokannya dengan posisi yang dibuka.',
+                    'Lamar langsung ke lowongan resmi yang tersedia di perusahaan.',
+                    'Ikuti wawancara AI 3D berbasis suara dengan kamera live secara praktis.',
+                    'Pantau status lamaran dari Lamaran Terkirim hingga Diterima / Ditolak.',
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-3">
                       <span className="w-5 h-5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
@@ -424,10 +439,10 @@ export default function LandingPage({ onOpenAuth }) {
               <div>
                 <button
                   type="button"
-                  onClick={() => openAuthWithHaptic('register', 'company')}
+                  onClick={() => openAuthWithHaptic('login', 'company')}
                   className="btn-primary w-full sm:w-auto"
                 >
-                  Buat Akun Perusahaan
+                  Masuk Portal HR Perusahaan
                 </button>
               </div>
             </div>

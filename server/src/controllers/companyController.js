@@ -12,6 +12,7 @@ const jobRubricWeightsSchema = z
     answer_relevance: z.number().min(0).max(100),
     problem_solving: z.number().min(0).max(100),
     communication: z.number().min(0).max(100),
+    integrity: z.number().min(0).max(100).optional().default(0),
   })
   .refine(
     (w) =>
@@ -20,7 +21,8 @@ const jobRubricWeightsSchema = z
           w.conceptual_understanding +
           w.answer_relevance +
           w.problem_solving +
-          w.communication
+          w.communication +
+          (w.integrity || 0)
       ) === 100,
     { message: 'Total bobot penilaian harus berjumlah 100%.' }
   );
@@ -51,6 +53,8 @@ const jobVacancySchema = z.object({
   minExperience: z.string().trim().max(120).optional().default(''),
   interviewLanguage: z.enum(['id', 'en']).default('id'),
   status: z.enum(['active', 'inactive', 'archived']).default('active'),
+  openedAt: z.string().trim().max(20).optional().nullable().default(null),
+  closedAt: z.string().trim().max(20).optional().nullable().default(null),
   requirements: z.array(z.string().trim().min(1)).max(25).default([]),
   technicalSkills: z.array(z.string().trim().min(1)).max(30).default([]),
   softSkills: z.array(z.string().trim().min(1)).max(20).default([]),
@@ -280,8 +284,9 @@ export async function createCompanyJob(req, res, next) {
       const jRes = await txQuery(
         `INSERT INTO jobs
            (company_id, title, department, employment_type, location, salary_range, description,
-            responsibilities, min_education, min_experience, interview_language, rubric_weights, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
+            responsibilities, min_education, min_experience, interview_language, rubric_weights, status,
+            opened_at, closed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)
          RETURNING *`,
         [
           companyId,
@@ -297,6 +302,8 @@ export async function createCompanyJob(req, res, next) {
           payload.interviewLanguage,
           JSON.stringify(payload.rubricWeights),
           payload.status,
+          payload.openedAt || null,
+          payload.closedAt || null,
         ]
       );
       const createdJob = jRes.rows[0];
@@ -355,8 +362,8 @@ export async function updateCompanyJob(req, res, next) {
          SET title = $1, department = $2, employment_type = $3, location = $4, salary_range = $5,
              description = $6, responsibilities = $7, min_education = $8,
              min_experience = $9, interview_language = $10, rubric_weights = $11::jsonb,
-             status = $12, updated_at = NOW()
-         WHERE id = $13 AND company_id = $14
+             status = $12, opened_at = $13, closed_at = $14, updated_at = NOW()
+         WHERE id = $15 AND company_id = $16
          RETURNING *`,
         [
           payload.title,
@@ -371,6 +378,8 @@ export async function updateCompanyJob(req, res, next) {
           payload.interviewLanguage,
           JSON.stringify(payload.rubricWeights),
           payload.status,
+          payload.openedAt || null,
+          payload.closedAt || null,
           jobId,
           companyId,
         ]

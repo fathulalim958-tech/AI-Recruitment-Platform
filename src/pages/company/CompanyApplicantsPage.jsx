@@ -42,6 +42,12 @@ const FILTER_STATUS_OPTIONS = [
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Urutkan: Terbaru' },
   { value: 'score', label: 'Urutkan: Skor Wawancara Tertinggi' },
+  { value: 'cv_score', label: 'Urutkan: Skor CV Tertinggi' },
+];
+const INTERVIEW_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'Semua Wawancara' },
+  { value: 'done', label: 'Sudah Wawancara' },
+  { value: 'pending', label: 'Belum Wawancara' },
 ];
 const MODE_OPTIONS = [
   { value: 'online', label: 'Video Conference Daring (Meet / Zoom / Teams)' },
@@ -90,7 +96,9 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [positionFilter, setPositionFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [interviewFilter, setInterviewFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
   const [detail, setDetail] = useState(null);
@@ -1303,9 +1311,20 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     );
   }
 
+  const positionFilterOptions = [
+    { value: 'ALL', label: 'Semua Posisi' },
+    ...Array.from(new Set(applicants.map((a) => a.job_title).filter(Boolean))).map((title) => ({
+      value: title,
+      label: title,
+    })),
+  ];
+
   const filtered = applicants
     .filter((a) => {
+      if (positionFilter !== 'ALL' && a.job_title !== positionFilter) return false;
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+      if (interviewFilter === 'done' && a.interview_score == null) return false;
+      if (interviewFilter === 'pending' && a.interview_score != null) return false;
       if (
         search &&
         !`${a.candidate_name} ${a.candidate_email} ${a.job_title}`
@@ -1317,15 +1336,22 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       return true;
     })
     .sort((a, b) => {
-      if (sortBy === 'score') return (b.interview_score || 0) - (a.interview_score || 0);
+      if (sortBy === 'score') return (b.interview_score ?? -1) - (a.interview_score ?? -1);
+      if (sortBy === 'cv_score') return (b.cv_match_score ?? -1) - (a.cv_match_score ?? -1);
       return new Date(b.created_at) - new Date(a.created_at);
     });
+
+  const hasActiveFilters =
+    Boolean(search) ||
+    positionFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    interviewFilter !== 'ALL';
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Daftar Pelamar"
-        subtitle="Kelola berkas lamaran, penjadwalan wawancara lanjutan, dan catatan kolaborasi internal tim HR."
+        subtitle="Kelola seluruh pelamar, seleksi CV, hasil wawancara AI, serta keputusan status dalam satu halaman."
       />
 
       {loading ? (
@@ -1337,7 +1363,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
         />
       ) : (
         <div className="surface-card p-5 sm:p-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="space-y-3">
             <div className="relative">
               <label htmlFor="app-search" className="sr-only">
                 Cari pelamar
@@ -1351,28 +1377,71 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 id="app-search"
                 type="search"
                 className="input-field input-field-with-icon pl-11"
-                placeholder="Cari nama, email, atau posisi..."
+                placeholder="Cari nama kandidat, email, atau posisi yang dilamar..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
-            <CustomSelect
-              id="app-status"
-              ariaLabel="Filter status lamaran"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={FILTER_STATUS_OPTIONS}
-              searchable={false}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <CustomSelect
+                id="app-position"
+                ariaLabel="Filter posisi"
+                value={positionFilter}
+                onChange={setPositionFilter}
+                options={positionFilterOptions}
+                searchable={positionFilterOptions.length > 6}
+              />
 
-            <CustomSelect
-              id="app-sort"
-              ariaLabel="Urutkan pelamar"
-              value={sortBy}
-              onChange={setSortBy}
-              options={SORT_OPTIONS}
-            />
+              <CustomSelect
+                id="app-status"
+                ariaLabel="Filter status lamaran"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={FILTER_STATUS_OPTIONS}
+                searchable={false}
+              />
+
+              <CustomSelect
+                id="app-interview"
+                ariaLabel="Filter status wawancara"
+                value={interviewFilter}
+                onChange={setInterviewFilter}
+                options={INTERVIEW_FILTER_OPTIONS}
+                searchable={false}
+              />
+
+              <CustomSelect
+                id="app-sort"
+                ariaLabel="Urutkan pelamar"
+                value={sortBy}
+                onChange={setSortBy}
+                options={SORT_OPTIONS}
+                searchable={false}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <span>
+                Menampilkan <strong className="text-[var(--text-primary)]">{filtered.length}</strong> dari{' '}
+                {applicants.length} pelamar
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setSearch('');
+                    setPositionFilter('ALL');
+                    setStatusFilter('ALL');
+                    setInterviewFilter('ALL');
+                  }}
+                  className="text-xs font-semibold text-[var(--md-primary)] hover:underline bg-transparent border-0 cursor-pointer p-0"
+                >
+                  Reset Filter
+                </button>
+              )}
+            </div>
           </div>
 
           {filtered.length === 0 ? (

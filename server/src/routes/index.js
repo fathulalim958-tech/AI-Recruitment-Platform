@@ -7,6 +7,8 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
   register,
   login,
+  quickLogin,
+  getAuthMeta,
   logout,
   getMe,
   changePassword,
@@ -104,8 +106,10 @@ router.get('/health', async (_req, res) => {
 });
 
 // Auth & Account
+router.get('/auth/meta', getAuthMeta);
 router.post('/auth/register', register);
 router.post('/auth/login', login);
+router.post('/auth/quick-login', quickLogin);
 router.post('/auth/logout', requireAuth, logout);
 router.get('/auth/me', requireAuth, getMe);
 router.put('/auth/password', requireAuth, changePassword);

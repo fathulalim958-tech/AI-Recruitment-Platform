@@ -43,8 +43,34 @@ async function createAdapter() {
     fs.mkdirSync(pgDataDir, { recursive: true });
   }
 
-  const pglite = new PGlite(pgDataDir === 'memory://' ? undefined : pgDataDir);
-  await pglite.waitReady;
+  let pglite;
+  const candidateDirs = [
+    pgDataDir,
+    path.resolve(__dirname, '../../../data/pgdata_runtime'),
+  ];
+  let lastErr = null;
+  for (const dir of candidateDirs) {
+    try {
+      if (dir !== 'memory://') fs.mkdirSync(dir, { recursive: true });
+      pglite = new PGlite(dir === 'memory://' ? undefined : dir);
+      await pglite.waitReady;
+      if (dir !== pgDataDir) {
+        console.warn(`[DB] Menggunakan folder PGlite aktif: ${dir}`);
+      }
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (dir === 'memory://') break;
+    }
+  }
+  if (!pglite) {
+    const fallbackMem = path.resolve(__dirname, `../../../data/pgdata_run_${Date.now()}`);
+    console.warn(`[DB] Membuat folder PGlite baru (${lastErr?.message}): ${fallbackMem}`);
+    fs.mkdirSync(fallbackMem, { recursive: true });
+    pglite = new PGlite(fallbackMem);
+    await pglite.waitReady;
+  }
 
   return {
     engine: 'postgresql-embedded',

@@ -26,10 +26,10 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { speakText, stopSpeaking } from '../services/speech/tts';
+import { createIntegrityMonitor } from '../services/proctoring/faceMonitor';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
-import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -44,7 +44,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const [companies, setCompanies] = useState([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [companyFilter, setCompanyFilter] = useState('ALL');
   const [selectedJob, setSelectedJob] = useState(null);
 
   // Upload CV & Confirmation state
@@ -69,7 +68,12 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [showSubtitle, setShowSubtitle] = useState(true);
-  const [showTranscript, setShowTranscript] = useState(true);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [prepCountdown, setPrepCountdown] = useState(null);
+  const [integrityScore, setIntegrityScore] = useState(100);
+  const [integrityAlert, setIntegrityAlert] = useState('');
+  const [faceStatus, setFaceStatus] = useState('initializing');
+  const [detectedFaces, setDetectedFaces] = useState([]);
 
   const mediaRecorderRef = useRef(null);
   const micStreamRef = useRef(null);
@@ -77,6 +81,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const videoRef = useRef(null);
   const audioChunksRef = useRef([]);
   const chatEndRef = useRef(null);
+  const monitorRef = useRef(null);
+  const isRecordingRef = useRef(false);
+  const alertTimerRef = useRef(null);
 
   // Refs for latest state inside MediaRecorder callbacks
   const sessionRef = useRef(session);
@@ -94,6 +101,50 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   useEffect(() => {
     isSubmittingRef.current = isSubmitting;
   }, [isSubmitting]);
+
+  useEffect(() => {
+    isRecordingRef.current = isRecording;
+  }, [isRecording]);
+
+  const stopMonitor = useCallback(() => {
+    if (alertTimerRef.current) {
+      clearTimeout(alertTimerRef.current);
+      alertTimerRef.current = null;
+    }
+    if (monitorRef.current) {
+      const snap = monitorRef.current.stop();
+      monitorRef.current = null;
+      return snap;
+    }
+    return null;
+  }, []);
+
+  const startMonitor = useCallback(() => {
+    stopMonitor();
+    setIntegrityScore(100);
+    setIntegrityAlert('');
+    setFaceStatus('initializing');
+    setDetectedFaces([]);
+    const monitor = createIntegrityMonitor({
+      getVideoEl: () => videoRef.current,
+      isRecordingFn: () => isRecordingRef.current,
+      onUpdate: (snap) => {
+        setIntegrityScore(snap.score);
+        if (snap.faceStatus) setFaceStatus(snap.faceStatus);
+        if (Array.isArray(snap.faces)) setDetectedFaces(snap.faces);
+      },
+      onViolation: (_type, message, snap) => {
+        setIntegrityScore(snap.score);
+        if (snap.faceStatus) setFaceStatus(snap.faceStatus);
+        if (Array.isArray(snap.faces)) setDetectedFaces(snap.faces);
+        setIntegrityAlert(message);
+        if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+        alertTimerRef.current = setTimeout(() => setIntegrityAlert(''), 4500);
+      },
+    });
+    monitorRef.current = monitor;
+    monitor.start();
+  }, [stopMonitor]);
 
   useEffect(() => {
     let active = true;
@@ -131,10 +182,10 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   }, [preselectedJob, addToast]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || prepCountdown !== null) return;
     const id = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
-  }, [session]);
+  }, [session, prepCountdown]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -203,10 +254,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   useEffect(() => {
     return () => {
       stopSpeaking();
+      stopMonitor();
       if (micStreamRef.current) micStreamRef.current.getTracks().forEach((t) => t.stop());
       if (cameraStreamRef.current) cameraStreamRef.current.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [stopMonitor]);
 
   const allJobs = useMemo(() => {
     return companies.flatMap((comp) =>
@@ -219,17 +271,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     );
   }, [companies]);
 
-  const companyFilterOptions = useMemo(() => {
-    return [
-      { value: 'ALL', label: 'Semua Perusahaan' },
-      ...companies.map((c) => ({ value: String(c.id), label: c.company_name })),
-    ];
-  }, [companies]);
-
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allJobs.filter((job) => {
-      if (companyFilter !== 'ALL' && String(job.company_id) !== companyFilter) return false;
       if (!q) return true;
       const haystack = [
         job.title,
@@ -244,7 +288,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [allJobs, companyFilter, searchQuery]);
+  }, [allJobs, searchQuery]);
 
   const speakCurrent = useCallback((text, lang) => {
     speakText({
@@ -254,6 +298,20 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       onEnd: () => setIsSpeaking(false),
     });
   }, []);
+
+  useEffect(() => {
+    if (prepCountdown === null || !session) return;
+    if (prepCountdown <= 0) {
+      setPrepCountdown(null);
+      startMonitor();
+      speakCurrent(session.question, session.language);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setPrepCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [prepCountdown, session, speakCurrent, startMonitor]);
 
   const handleSelectJob = (job) => {
     haptics.tap();
@@ -380,9 +438,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       });
       setElapsedSeconds(0);
       setShowSubtitle(true);
-      setShowTranscript(true);
+      setShowTranscript(false);
       setTranscript([{ sender: 'ai', text: data.question, stage: data.stage }]);
-      speakCurrent(data.question, data.language);
+      setPrepCountdown(10);
       startCamera(true);
     } catch (err) {
       addToast(err.message || 'Gagal memulai sesi wawancara.', 'error');
@@ -407,15 +465,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
 
       try {
         setIsSubmitting(true);
+        const integritySnapshot = monitorRef.current ? monitorRef.current.getSnapshot() : null;
         const res = await api.submitAnswer({
           interviewId: currentSession.interviewId,
           answer: action === 'skip' ? '' : text,
           action,
           inputMode: mode,
           elapsedSeconds: elapsedSecondsRef.current,
+          integrity: integritySnapshot,
         });
 
         if (res.completed) {
+          stopMonitor();
           stopCamera();
           const closing = res.closingMessage || 'Terima kasih, sesi wawancara telah selesai.';
           setTranscript((prev) => [...prev, { sender: 'ai', text: closing, stage: 'CLOSING' }]);
@@ -456,7 +517,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         setIsSubmitting(false);
       }
     },
-    [addToast, onInterviewFinished, speakCurrent, stopCamera]
+    [addToast, onInterviewFinished, speakCurrent, stopCamera, stopMonitor]
   );
 
   const startRecording = async () => {
@@ -518,6 +579,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const handleEndEarly = async () => {
     setConfirmEndOpen(false);
     stopSpeaking();
+    const integritySnapshot = stopMonitor();
     stopCamera();
     if (micStreamRef.current) {
       micStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -529,6 +591,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         interviewId: session.interviewId,
         elapsedSeconds,
         earlyTermination: true,
+        integrity: integritySnapshot,
       });
       onInterviewFinished(session.interviewId);
     } catch (err) {
@@ -568,24 +631,36 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
                 {rep.overallSummary}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 text-center">
                 {[
-                  ['Teknis', dims.technical_accuracy ?? 0],
-                  ['Konsep', dims.conceptual_understanding ?? 0],
-                  ['Relevansi', dims.answer_relevance ?? 0],
-                  ['Solusi', dims.problem_solving ?? 0],
-                  ['Komunikasi', dims.communication ?? 0],
-                ].map(([lbl, val]) => (
+                  ['Teknis', dims.technical_accuracy ?? 0, rep.rubric?.technical_accuracy],
+                  ['Konsep', dims.conceptual_understanding ?? 0, rep.rubric?.conceptual_understanding],
+                  ['Relevansi', dims.answer_relevance ?? 0, rep.rubric?.answer_relevance],
+                  ['Problem Solving', dims.problem_solving ?? 0, rep.rubric?.problem_solving],
+                  ['Komunikasi', dims.communication ?? 0, rep.rubric?.communication],
+                  ['Integritas', rep.integrityScore ?? 100, rep.rubric?.integrity],
+                ].map(([lbl, val, w]) => (
                   <div key={lbl} className="p-3 rounded-2xl bg-[var(--md-surface-container)]">
                     <div className="font-display tabular-nums text-xl font-semibold text-[var(--text-primary)]">
                       {val}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] font-medium mt-0.5">
                       {lbl}
+                      {w !== undefined && Number(w) > 0 ? ` (${w}%)` : ''}
                     </div>
                   </div>
                 ))}
               </div>
+              {rep.integrityMetrics && (
+                <div className="p-3 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                  <span className="font-semibold text-[var(--text-primary)]">Deteksi Wajah &amp; Fokus:</span>
+                  <span>Wajah Hilang: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.noFaceCount || 0}x</strong></span>
+                  <span>Kurang Fokus: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.lookAwayCount || 0}x</strong></span>
+                  <span>Multi-Wajah: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.multiFaceCount || 0}x</strong></span>
+                  <span>Pindah Tab: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.tabSwitchCount || 0}x</strong></span>
+                  <span>Suara Latar: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.noiseSpikeCount || 0}x</strong></span>
+                </div>
+              )}
               <div className="pt-2">
                 <button
                   type="button"
@@ -689,6 +764,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               <span>Transkrip {showTranscript ? 'On' : 'Off'}</span>
             </button>
 
+            <span
+              className={`font-mono-num px-3 py-1.5 rounded-full text-xs font-semibold ${
+                integrityScore >= 85
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                  : integrityScore >= 65
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                    : 'bg-red-500/20 text-red-300 border border-red-400/30'
+              }`}
+              title="Skor Fokus & Integritas (masuk 15% ke skor akhir)"
+            >
+              Fokus {integrityScore}%
+            </span>
             <span className="font-mono-num px-3 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
               Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
@@ -719,8 +806,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
             >
               <InterviewerAvatar3D status={avatarStatus} />
 
-              {/* Picture-in-Picture Kamera Kandidat */}
-              <div className="absolute top-3 right-3 z-20 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden border border-white/25 bg-slate-950/85 shadow-lg backdrop-blur-sm">
+              {/* Peringatan Fokus / Deteksi Wajah */}
+              {integrityAlert && prepCountdown === null && (
+                <div
+                  role="alert"
+                  className="absolute top-3 left-3 z-20 max-w-xs sm:max-w-sm px-3.5 py-2 rounded-xl bg-amber-950/90 border border-amber-400/50 text-amber-100 text-xs font-medium shadow-lg backdrop-blur-sm"
+                >
+                  {integrityAlert}
+                </div>
+              )}
+
+              {/* Picture-in-Picture Kamera Kandidat + Live Face Detector Overlay */}
+              <div className="absolute top-3 right-3 z-20 w-36 sm:w-52 aspect-video rounded-xl overflow-hidden border border-white/25 bg-slate-950/85 shadow-lg backdrop-blur-sm">
                 {isCameraOn ? (
                   <>
                     <video
@@ -730,9 +827,82 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                       muted
                       className="w-full h-full object-cover -scale-x-100"
                     />
+
+                    {/* Overlay Face Bounding Boxes (mirrored to match video) */}
+                    <div className="absolute inset-0 pointer-events-none">
+                      {detectedFaces.length > 0 ? (
+                        detectedFaces.map((f, idx) => {
+                          const boxColor =
+                            faceStatus === 'multi_face'
+                              ? 'border-red-400'
+                              : faceStatus === 'look_away'
+                                ? 'border-amber-400'
+                                : 'border-emerald-400';
+                          return (
+                            <div
+                              key={idx}
+                              className={`absolute border-2 rounded-md transition-all duration-150 ${boxColor}`}
+                              style={{
+                                left: `${Math.max(0, (1 - (f.x + f.w)) * 100)}%`,
+                                top: `${Math.max(0, f.y * 100)}%`,
+                                width: `${Math.min(100, f.w * 100)}%`,
+                                height: `${Math.min(100, f.h * 100)}%`,
+                              }}
+                            />
+                          );
+                        })
+                      ) : (
+                        /* Fallback Face Framing Guide when native FaceDetector is unavailable */
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div
+                            className={`w-[42%] h-[68%] rounded-full border-2 border-dashed transition-colors ${
+                              faceStatus === 'no_face'
+                                ? 'border-red-400/80'
+                                : faceStatus === 'look_away'
+                                  ? 'border-amber-400/80'
+                                  : 'border-emerald-400/70'
+                            }`}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Status Pill Live Face Detector */}
+                    <div className="absolute top-1.5 left-1.5 pointer-events-none">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-semibold backdrop-blur-sm ${
+                          faceStatus === 'multi_face' || faceStatus === 'no_face'
+                            ? 'bg-red-950/85 text-red-200 border border-red-400/40'
+                            : faceStatus === 'look_away'
+                              ? 'bg-amber-950/85 text-amber-200 border border-amber-400/40'
+                              : 'bg-emerald-950/80 text-emerald-200 border border-emerald-400/40'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            faceStatus === 'multi_face' || faceStatus === 'no_face'
+                              ? 'bg-red-400'
+                              : faceStatus === 'look_away'
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400 animate-pulse'
+                          }`}
+                        />
+                        <span>
+                          {faceStatus === 'no_face'
+                            ? 'Wajah Hilang'
+                            : faceStatus === 'multi_face'
+                              ? 'Multi-Wajah'
+                              : faceStatus === 'look_away'
+                                ? 'Kurang Fokus'
+                                : faceStatus === 'ok'
+                                  ? 'Wajah Terdeteksi'
+                                  : 'Face Monitor Aktif'}
+                        </span>
+                      </span>
+                    </div>
+
                     <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 text-[10px] font-medium text-white truncate max-w-full">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                         <span className="truncate">{candidateProfile?.full_name || 'Anda'}</span>
                       </span>
                     </div>
@@ -752,7 +922,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               </div>
 
               {/* Subtitle Overlay (Bisa On/Off) */}
-              {showSubtitle && (
+              {showSubtitle && prepCountdown === null && (
                 <div className="absolute bottom-3 left-3 right-3 z-20 bg-slate-950/80 backdrop-blur-md text-white px-4 py-3 rounded-2xl border border-white/15 shadow-lg">
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--primitive-sapphire-200)]">
@@ -775,6 +945,38 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                       ? 'Memproses jawaban Anda dan menyiapkan pertanyaan berikutnya...'
                       : session.question}
                   </p>
+                </div>
+              )}
+              {/* Overlay Hitung Mundur 10 Detik Sebelum Mulai */}
+              {prepCountdown !== null && (
+                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/82 backdrop-blur-sm p-6 text-center space-y-4">
+                  <div className="text-xs font-semibold uppercase tracking-widest text-[var(--primitive-sapphire-200)]">
+                    Persiapan Wawancara
+                  </div>
+                  <div className="w-20 h-20 rounded-full border-2 border-[var(--primitive-sapphire-200)] bg-white/5 flex items-center justify-center font-mono-num text-4xl font-bold text-white">
+                    {prepCountdown}
+                  </div>
+                  <div className="space-y-1 max-w-md">
+                    <h2 className="font-display text-lg sm:text-xl font-semibold text-white m-0">
+                      Wawancara dimulai dalam {prepCountdown} detik
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/75 m-0">
+                      Pastikan mikrofon, speaker, dan posisi kamera Anda sudah siap.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.confirm();
+                      setPrepCountdown(null);
+                      startMonitor();
+                      speakCurrent(session.question, session.language);
+                    }}
+                    className="btn-primary text-xs px-5"
+                  >
+                    <span>Mulai Sekarang</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
                 </div>
               )}
             </div>
@@ -904,7 +1106,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   // VIEW 2: UPLOAD CV & KONFIRMASI LANJUT WAWANCARA
   // =========================================================
   if (selectedJob) {
-    const alreadyApplied = Boolean(selectedJob.existingApplication);
     const canProceed = Boolean(uploadedCv) && consentGiven && !uploadingCv && !startingInterview;
 
     return (
@@ -1113,34 +1314,24 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     <div className="space-y-6">
       <PageHeader
         title="Lowongan Pekerjaan"
-        subtitle="Pilih lowongan pekerjaan aktif yang tersedia di platform, unggah CV Anda, lalu ikuti sesi wawancara AI."
+        subtitle="Pilih posisi pekerjaan aktif yang dibuka perusahaan, unggah CV Anda, lalu ikuti sesi wawancara AI."
       />
 
-      {/* Search & Filter Bar */}
+      {/* Search Bar */}
       <div className="surface-card p-4 sm:p-5">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-          <div className="md:col-span-8 relative">
-            <Search
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              className="input-field pl-10"
-              placeholder="Cari posisi, perusahaan, lokasi, atau keahlian..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="md:col-span-4">
-            <CustomSelect
-              id="filter-company-jobs"
-              value={companyFilter}
-              onChange={setCompanyFilter}
-              options={companyFilterOptions}
-            />
-          </div>
+        <div className="relative">
+          <Search
+            size={16}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            className="input-field pl-10"
+            placeholder="Cari posisi, departemen, lokasi, atau keahlian..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
       </div>
 
@@ -1158,18 +1349,11 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
           title={allJobs.length === 0 ? 'Belum Ada Lowongan Tersedia' : 'Lowongan Tidak Ditemukan'}
           description={
             allJobs.length === 0
-              ? 'Belum ada perusahaan yang mempublikasikan lowongan aktif saat ini. Silakan periksa kembali nanti.'
-              : 'Tidak ada lowongan yang sesuai dengan kata kunci atau filter perusahaan yang Anda pilih.'
+              ? 'Belum ada lowongan aktif yang dibuka saat ini. Silakan periksa kembali nanti.'
+              : 'Tidak ada lowongan yang sesuai dengan kata kunci pencarian Anda.'
           }
-          actionLabel={searchQuery || companyFilter !== 'ALL' ? 'Reset Pencarian' : undefined}
-          onAction={
-            searchQuery || companyFilter !== 'ALL'
-              ? () => {
-                  setSearchQuery('');
-                  setCompanyFilter('ALL');
-                }
-              : undefined
-          }
+          actionLabel={searchQuery ? 'Reset Pencarian' : undefined}
+          onAction={searchQuery ? () => setSearchQuery('') : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -1222,6 +1406,27 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   {job.salary_range && (
                     <div className="text-xs font-semibold text-[var(--text-primary)]">
                       {job.salary_range}
+                    </div>
+                  )}
+
+                  {(job.opened_at || job.closed_at) && (
+                    <div className="text-xs text-[var(--text-muted)]">
+                      Periode:{' '}
+                      {job.opened_at
+                        ? new Date(job.opened_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : 'Sekarang'}{' '}
+                      –{' '}
+                      {job.closed_at
+                        ? new Date(job.closed_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : 'Seterusnya'}
                     </div>
                   )}
 

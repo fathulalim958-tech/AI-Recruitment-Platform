@@ -20,8 +20,6 @@ import CompanyDashboardPage from './pages/company/CompanyDashboardPage';
 import CompanyProfilePage from './pages/company/CompanyProfilePage';
 import CompanyJobsPage from './pages/company/CompanyJobsPage';
 import CompanyApplicantsPage from './pages/company/CompanyApplicantsPage';
-import CompanyCvScreeningPage from './pages/company/CompanyCvScreeningPage';
-import CompanyInterviewsPage from './pages/company/CompanyInterviewsPage';
 import CompanyComparisonPage from './pages/company/CompanyComparisonPage';
 import CompanyReportsPage from './pages/company/CompanyReportsPage';
 
@@ -129,12 +127,6 @@ function MainRouter() {
             selectedAppId={selectedApplicantId}
             onSelectApp={setSelectedApplicantId}
           />
-        )}
-        {route === 'company-cv-screening' && (
-          <CompanyCvScreeningPage onOpenApplicant={openApplicantDetail} />
-        )}
-        {route === 'company-interviews' && (
-          <CompanyInterviewsPage onOpenApplicant={openApplicantDetail} />
         )}
         {route === 'company-comparison' && (
           <CompanyComparisonPage onOpenApplicant={openApplicantDetail} />

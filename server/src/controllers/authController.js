@@ -16,6 +16,10 @@ const registerSchema = z
     message: 'Konfirmasi password tidak cocok.',
   });
 
+const quickLoginSchema = z.object({
+  role: z.enum(['user', 'company']),
+});
+
 const loginSchema = z.object({
   email: z.string().trim().email('Format email tidak valid'),
   password: z.string().min(1, 'Password wajib diisi'),
@@ -62,6 +66,19 @@ export async function register(req, res, next) {
         success: false,
         error: { code: 'EMAIL_EXISTS', message: 'Email tersebut sudah terdaftar. Silakan masuk.' },
       });
+    }
+
+    if (payload.role === 'company') {
+      const existingCompany = await query(`SELECT id FROM users WHERE role = 'company' LIMIT 1`);
+      if (existingCompany.rows.length > 0) {
+        return res.status(409).json({
+          success: false,
+          error: {
+            code: 'COMPANY_ALREADY_EXISTS',
+            message: 'Platform ini hanya untuk 1 perusahaan. Akun perusahaan sudah terdaftar, silakan masuk.',
+          },
+        });
+      }
     }
 
     const passwordHash = await bcrypt.hash(payload.password, 12);
@@ -263,5 +280,102 @@ export async function markNotificationsRead(req, res, next) {
     return res.json({ success: true, data: { markedRead: true } });
   } catch (err) {
     next(err);
+  }
+}
+
+export async function getAuthMeta(_req, res, next) {
+  try {
+    const compRes = await query(
+      `SELECT company_name, industry, description
+       FROM company_profiles
+       ORDER BY id ASC
+       LIMIT 1`
+    );
+    const hasCompany = compRes.rows.length > 0;
+    return res.json({
+      success: true,
+      data: {
+        singleCompanyMode: true,
+        hasCompany,
+        companyName: hasCompany ? compRes.rows[0].company_name : null,
+        industry: hasCompany ? compRes.rows[0].industry : null,
+        description: hasCompany ? compRes.rows[0].description : null,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function quickLogin(req, res, next) {
+  try {
+    const { role } = quickLoginSchema.parse(req.body);
+
+    let userRes = await query(
+      `SELECT id, email, role FROM users WHERE role = $1 ORDER BY id ASC LIMIT 1`,
+      [role]
+    );
+
+    let userId;
+    if (userRes.rows.length > 0) {
+      userId = userRes.rows[0].id;
+    } else {
+      const defaultEmail = role === 'company' ? 'hr@perusahaan.local' : 'kandidat@demo.local';
+      const defaultName = role === 'company' ? 'PT Teknologi Nusantara' : 'Kandidat Demo';
+      const passwordHash = await bcrypt.hash('DemoPass123!', 12);
+
+      userId = await withTransaction(async (txQuery) => {
+        const uRes = await txQuery(
+          `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+          [defaultEmail, passwordHash, role]
+        );
+        const newId = uRes.rows[0].id;
+
+        if (role === 'user') {
+          await txQuery(
+            `INSERT INTO candidate_profiles (user_id, full_name, email) VALUES ($1, $2, $3)`,
+            [newId, defaultName, defaultEmail]
+          );
+        } else {
+          const cRes = await txQuery(
+            `INSERT INTO company_profiles (user_id, company_name, contact_email, industry, profile_status)
+             VALUES ($1, $2, $3, 'Teknologi', 'active') RETURNING id`,
+            [newId, defaultName, defaultEmail]
+          );
+          await txQuery(`INSERT INTO company_settings (company_id) VALUES ($1)`, [cRes.rows[0].id]);
+        }
+
+        return newId;
+      });
+    }
+
+    const rawToken = generateSessionToken();
+    const tokenHash = hashToken(rawToken);
+
+    await query(
+      `INSERT INTO user_sessions (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '14 days')`,
+      [userId, tokenHash]
+    );
+
+    await recordAuditLog({
+      actorUserId: userId,
+      action: 'AUTH_QUICK_LOGIN',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { role },
+    });
+
+    const account = await buildAccountPayload(userId, role);
+
+    return res.json({
+      success: true,
+      data: {
+        token: rawToken,
+        ...account,
+      },
+    });
+  } catch (err) {
+    return next(err);
   }
 }

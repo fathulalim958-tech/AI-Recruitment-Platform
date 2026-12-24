@@ -19,24 +19,90 @@ const startSqlInterviewSchema = z.object({
   consentGiven: z.boolean().default(true),
 });
 
+const integritySchema = z
+  .object({
+    score: z.number().min(0).max(100).default(100),
+    noFaceCount: z.number().int().min(0).max(999).default(0),
+    lookAwayCount: z.number().int().min(0).max(999).default(0),
+    multiFaceCount: z.number().int().min(0).max(999).default(0),
+    tabSwitchCount: z.number().int().min(0).max(999).default(0),
+    noiseSpikeCount: z.number().int().min(0).max(999).default(0),
+    detectorMode: z.string().max(40).optional().default('browser-fallback'),
+    warnings: z.array(z.string().max(240)).max(25).optional().default([]),
+  })
+  .optional()
+  .nullable();
+
 const answerSqlSchema = z.object({
   interviewId: z.number().int().positive(),
   answer: z.string().max(6000).default(''),
   action: z.enum(['answer', 'skip']).default('answer'),
   inputMode: z.enum(['voice', 'text']).default('text'),
   elapsedSeconds: z.number().int().min(0).max(14400).default(0),
+  integrity: integritySchema,
 });
 
 const finishSqlSchema = z.object({
   interviewId: z.number().int().positive(),
   elapsedSeconds: z.number().int().min(0).max(14400).default(0),
   earlyTermination: z.boolean().default(false),
+  integrity: integritySchema,
 });
+
+function applyIntegrityToReport(report, integrity, jobRubric = null) {
+  const weights = jobRubric || report.rubric || DEFAULT_RUBRIC;
+  const intWeight = Number(weights.integrity) || 0;
+  const intScore = integrity
+    ? Math.max(0, Math.min(100, Math.round(Number(integrity.score) || 0)))
+    : 100;
+  const dims = report.dimensions || {};
+
+  // Calculate final score using the exact weights configured by PT
+  const rawScore = Number(report.score) || 0;
+  let finalScore = rawScore;
+  if (rawScore > 0) {
+    const totalW =
+      (Number(weights.technical_accuracy) || 0) +
+      (Number(weights.conceptual_understanding) || 0) +
+      (Number(weights.answer_relevance) || 0) +
+      (Number(weights.problem_solving) || 0) +
+      (Number(weights.communication) || 0) +
+      intWeight;
+    if (totalW > 0) {
+      const weightedSum =
+        (Number(dims.technical_accuracy) || 0) * (Number(weights.technical_accuracy) || 0) +
+        (Number(dims.conceptual_understanding) || 0) * (Number(weights.conceptual_understanding) || 0) +
+        (Number(dims.answer_relevance) || 0) * (Number(weights.answer_relevance) || 0) +
+        (Number(dims.problem_solving) || 0) * (Number(weights.problem_solving) || 0) +
+        (Number(dims.communication) || 0) * (Number(weights.communication) || 0) +
+        intScore * intWeight;
+      finalScore = Math.round(weightedSum / totalW);
+    }
+  }
+
+  return {
+    ...report,
+    rubric: weights,
+    score: finalScore,
+    integrityScore: intScore,
+    integrityMetrics: {
+      rawInterviewScore: rawScore,
+      noFaceCount: integrity?.noFaceCount || 0,
+      lookAwayCount: integrity?.lookAwayCount || 0,
+      multiFaceCount: integrity?.multiFaceCount || 0,
+      tabSwitchCount: integrity?.tabSwitchCount || 0,
+      noiseSpikeCount: integrity?.noiseSpikeCount || 0,
+      detectorMode: integrity?.detectorMode || 'browser-fallback',
+      warnings: integrity?.warnings || [],
+    },
+  };
+}
 
 async function loadAdaptiveState(interviewId, candidateId) {
   const intRes = await query(
     `SELECT i.*, cp.full_name AS candidate_name, cp.work_experience, cp.skills,
             j.title AS job_title, j.description AS job_description,
+            j.rubric_weights AS job_rubric_weights,
             comp.company_name, comp.user_id AS company_user_id
      FROM interviews i
      JOIN candidate_profiles cp ON cp.id = i.candidate_id
@@ -120,12 +186,15 @@ async function persistAssessmentAndRoadmap({ interviewId, candidateId, applicati
       `INSERT INTO interview_assessments
          (interview_id, overall_score, technical_score, conceptual_score, relevance_score,
           problem_solving_score, communication_score, verdict, overall_summary,
-          strengths, improvement_areas, recommendations, strongest_answers, english_feedback)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb)
+          strengths, improvement_areas, recommendations, strongest_answers, english_feedback,
+          integrity_score, integrity_metrics)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb)
        ON CONFLICT (interview_id) DO UPDATE
        SET overall_score = EXCLUDED.overall_score,
            verdict = EXCLUDED.verdict,
-           overall_summary = EXCLUDED.overall_summary
+           overall_summary = EXCLUDED.overall_summary,
+           integrity_score = EXCLUDED.integrity_score,
+           integrity_metrics = EXCLUDED.integrity_metrics
        RETURNING id`,
       [
         interviewId,
@@ -142,6 +211,8 @@ async function persistAssessmentAndRoadmap({ interviewId, candidateId, applicati
         JSON.stringify(report.recommendations || []),
         JSON.stringify(report.strongestAnswers || []),
         report.englishFeedback ? JSON.stringify(report.englishFeedback) : null,
+        report.integrityScore ?? 100,
+        JSON.stringify(report.integrityMetrics || {}),
       ]
     );
     const assessmentId = assessRes.rows[0].id;
@@ -461,7 +532,8 @@ export async function submitSqlAnswer(req, res, next) {
         [payload.elapsedSeconds, JSON.stringify(updatedMemoryState), dbRow.id]
       );
 
-      const report = await generateFinalReport(engineObj, false);
+      const rawReport = await generateFinalReport(engineObj, false);
+      const report = applyIntegrityToReport(rawReport, payload.integrity, dbRow.job_rubric_weights);
       await persistAssessmentAndRoadmap({
         interviewId: dbRow.id,
         candidateId,
@@ -562,7 +634,8 @@ export async function finishSqlInterview(req, res, next) {
         [payload.elapsedSeconds, dbRow.id]
       );
 
-      const report = await generateFinalReport(engineObj, payload.earlyTermination);
+      const rawReport = await generateFinalReport(engineObj, payload.earlyTermination);
+      const report = applyIntegrityToReport(rawReport, payload.integrity, dbRow.job_rubric_weights);
       await persistAssessmentAndRoadmap({
         interviewId: dbRow.id,
         candidateId,
@@ -610,9 +683,11 @@ export async function getSqlInterviewDetail(req, res, next) {
 
     const intRes = await query(
       `SELECT i.*, cp.full_name AS candidate_name,
+              j.rubric_weights AS job_rubric_weights,
               COALESCE(comp.company_name, 'Latihan Mandiri') AS company_name
        FROM interviews i
        JOIN candidate_profiles cp ON cp.id = i.candidate_id
+       LEFT JOIN jobs j ON j.id = i.job_id
        LEFT JOIN company_profiles comp ON comp.id = i.company_id
        WHERE i.id = $1 AND i.candidate_id = $2
        LIMIT 1`,
