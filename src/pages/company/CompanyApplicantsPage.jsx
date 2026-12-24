@@ -534,6 +534,76 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
                     <InterviewScoreGuide score={effectiveScore} perspective="hr" />
 
+                    {detail.xaiExplanation && (
+                      <div className="space-y-4 p-4 sm:p-5 rounded-3xl bg-[var(--md-surface-container)] border border-[var(--card-border)]">
+                        <div>
+                          <h4 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+                            Explainable AI (XAI) — Bukti &amp; Alasan Penilaian
+                          </h4>
+                          <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0">
+                            Transparansi dasar penilaian AI berdasarkan kutipan langsung jawaban kandidat.
+                          </p>
+                        </div>
+
+                        {detail.xaiExplanation.scoreBreakdown?.length > 0 && (
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {detail.xaiExplanation.scoreBreakdown.map((item) => (
+                              <div
+                                key={item.dimension}
+                                className="p-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-1"
+                              >
+                                <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                                  <span>{item.dimension}</span>
+                                  <span className="font-mono-num text-[var(--md-primary)]">
+                                    {item.score}/100
+                                  </span>
+                                </div>
+                                <p className="text-xs text-[var(--text-secondary)] m-0 leading-relaxed">
+                                  {item.rationale}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {detail.xaiExplanation.evidenceQuotes?.length > 0 && (
+                          <div className="space-y-2.5">
+                            <div className="text-xs font-semibold text-[var(--text-primary)]">
+                              Kutipan Bukti dari Transkrip Wawancara
+                            </div>
+                            {detail.xaiExplanation.evidenceQuotes.slice(0, 4).map((ev) => (
+                              <div
+                                key={ev.turnNumber}
+                                className="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-1.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="font-semibold text-[var(--text-primary)]">
+                                    Pertanyaan #{ev.turnNumber}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-medium">
+                                    {ev.quality}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-[var(--text-secondary)] m-0">
+                                  {ev.question}
+                                </p>
+                                <blockquote className="m-0 pl-3 border-l-2 border-[var(--md-primary)] text-xs italic text-[var(--text-primary)]">
+                                  &ldquo;{ev.quote}
+                                  {ev.quote.length >= 260 ? '...' : ''}&rdquo;
+                                </blockquote>
+                                {ev.summary && (
+                                  <p className="text-xs text-[var(--text-secondary)] m-0">
+                                    <strong className="text-[var(--text-primary)]">Analisis AI:</strong>{' '}
+                                    {ev.summary}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2">
                         <div className="text-xs font-semibold">Kelebihan</div>

@@ -574,7 +574,8 @@ export async function getCompanyApplicantDetail(req, res, next) {
         query(
           `SELECT q.*, ans.answer_text, ans.input_mode, ans.technical_accuracy,
                   ans.conceptual_understanding, ans.answer_relevance, ans.problem_solving,
-                  ans.communication, ans.answer_quality, ans.answer_summary
+                  ans.communication, ans.answer_quality, ans.answer_summary,
+                  ans.strengths AS answer_strengths, ans.gaps AS answer_gaps
            FROM interview_questions q
            LEFT JOIN interview_answers ans ON ans.question_id = q.id
            WHERE q.interview_id = $1
@@ -587,13 +588,67 @@ export async function getCompanyApplicantDetail(req, res, next) {
       assessment = assRes.rows[0] || null;
     }
 
+    const cvAnalysis = cvRes.rows[0] || null;
+    const xaiExplanation = {
+      scoreBreakdown: assessment
+        ? [
+            {
+              dimension: 'Akurasi Teknis',
+              score: Number(assessment.technical_score ?? 0),
+              rationale:
+                (assessment.strengths || [])[0] ||
+                'Dinilai dari ketepatan konsep dan detail teknis pada jawaban wawancara.',
+            },
+            {
+              dimension: 'Komunikasi',
+              score: Number(assessment.communication_score ?? 0),
+              rationale:
+                'Dinilai dari kejelasan penyampaian, struktur jawaban, dan relevansi terhadap pertanyaan.',
+            },
+            {
+              dimension: 'Pemecahan Masalah',
+              score: Number(assessment.problem_solving_score ?? 0),
+              rationale:
+                (assessment.weaknesses || [])[0]
+                  ? `Area perhatian: ${(assessment.weaknesses || [])[0]}`
+                  : 'Dinilai dari pendekatan analitis dan solusi yang diajukan kandidat.',
+            },
+          ]
+        : [],
+      evidenceQuotes: interviewQuestions
+        .filter((q) => q.answer_text && String(q.answer_text).trim().length > 0)
+        .map((q) => ({
+          turnNumber: q.turn_number,
+          question: q.question_text,
+          quote: String(q.answer_text).trim().slice(0, 260),
+          quality: q.answer_quality || 'Memadai',
+          summary: q.answer_summary || '',
+          strengths: Array.isArray(q.answer_strengths) ? q.answer_strengths : [],
+          gaps: Array.isArray(q.answer_gaps) ? q.answer_gaps : [],
+          scores: {
+            technical: Number(q.technical_accuracy ?? 0),
+            communication: Number(q.communication ?? 0),
+            problemSolving: Number(q.problem_solving ?? 0),
+          },
+        })),
+      cvEvidence: cvAnalysis
+        ? {
+            overallScore: Number(cvAnalysis.overall_score ?? 0),
+            matchedSkills: Array.isArray(cvAnalysis.matched_skills) ? cvAnalysis.matched_skills : [],
+            missingSkills: Array.isArray(cvAnalysis.missing_skills) ? cvAnalysis.missing_skills : [],
+            summary: cvAnalysis.summary || '',
+          }
+        : null,
+    };
+
     return res.json({
       success: true,
       data: {
         application: app,
-        cvAnalysis: cvRes.rows[0] || null,
+        cvAnalysis,
         interview: intRes.rows[0] || null,
         assessment,
+        xaiExplanation,
         questionsAndAnswers: interviewQuestions,
         events: eventsRes.rows,
         internalNotes: notesRes.rows,
