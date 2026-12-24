@@ -876,7 +876,7 @@ export async function getCompanyRecruitmentReports(req, res, next) {
         `SELECT j.id, j.title, j.department, j.status,
                 COUNT(a.id)::int AS total_applicants,
                 COUNT(i.id) FILTER (WHERE i.status = 'completed')::int AS completed_interviews,
-                COALESCE(ROUND(AVG(ia.overall_score)), 0)::int AS avg_interview_score
+                COALESCE(AVG(ia.overall_score), 0)::int AS avg_interview_score
          FROM jobs j
          LEFT JOIN applications a ON a.job_id = j.id
          LEFT JOIN interviews i ON i.application_id = a.id
@@ -897,7 +897,7 @@ export async function getCompanyRecruitmentReports(req, res, next) {
         `SELECT
            COUNT(a.id)::int AS total_applications,
            COUNT(i.id) FILTER (WHERE i.status = 'completed')::int AS completed_interviews,
-           COALESCE(ROUND(AVG(ia.overall_score)), 0)::int AS average_score
+           COALESCE(AVG(ia.overall_score), 0)::int AS average_score
          FROM applications a
          LEFT JOIN interviews i ON i.application_id = a.id
          LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
