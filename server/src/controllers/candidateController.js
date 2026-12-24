@@ -60,12 +60,9 @@ export async function getCandidateDashboard(req, res, next) {
       await Promise.all([
         query(`SELECT * FROM candidate_profiles WHERE id = $1`, [candidateId]),
         query(
-          `SELECT
-             COUNT(*)::int AS total_interviews,
-             COALESCE(ROUND(AVG(ia.overall_score)), 0)::int AS avg_score
-           FROM interviews i
-           LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
-           WHERE i.candidate_id = $1 AND i.status = 'completed'`,
+          `SELECT COUNT(*) AS total_interviews
+           FROM interviews
+           WHERE candidate_id = $1 AND status = 'completed'`,
           [candidateId]
         ),
         query(

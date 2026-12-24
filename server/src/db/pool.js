@@ -72,12 +72,29 @@ async function createAdapter() {
     await pglite.waitReady;
   }
 
+  let queue = Promise.resolve();
+  const serialize = (fn) => {
+    const next = queue.then(fn, fn);
+    queue = next.catch(() => {});
+    return next;
+  };
+
   return {
     engine: 'postgresql-embedded',
-    query: (text, params = []) => pglite.query(text, params),
-    exec: (sql) => pglite.exec(sql),
+    query: (text, params = []) =>
+      serialize(async () => {
+        try {
+          return await pglite.query(text, params);
+        } catch (err) {
+          console.error('[DB Query Error]', err?.message, '| SQL:', String(text).slice(0, 200));
+          throw err;
+        }
+      }),
+    exec: (sql) => serialize(() => pglite.exec(sql)),
     transaction: (fn) =>
-      pglite.transaction(async (tx) => fn((text, params = []) => tx.query(text, params))),
+      serialize(() =>
+        pglite.transaction(async (tx) => fn((text, params = []) => tx.query(text, params)))
+      ),
     close: () => pglite.close(),
   };
 }

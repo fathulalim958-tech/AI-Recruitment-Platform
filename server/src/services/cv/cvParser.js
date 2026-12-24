@@ -79,15 +79,44 @@ export async function extractTextFromCv({ buffer, originalname, mimetype }) {
       throw err;
     }
     const pdfParse = require('pdf-parse');
-    const parsed = await pdfParse(buffer);
-    const text = sanitizeExtractedText(parsed?.text || '');
+    let rawText = '';
+    let numPages = 1;
+    try {
+      const parsed = await pdfParse(buffer);
+      rawText = parsed?.text || '';
+      numPages = parsed?.numpages || 1;
+    } catch {
+      try {
+        const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        const loadingTask = pdfjsLib.getDocument({
+          data: new Uint8Array(buffer),
+          useSystemFonts: true,
+          verbosity: 0,
+        });
+        const pdfDoc = await loadingTask.promise;
+        numPages = pdfDoc.numPages || 1;
+        const pageTexts = [];
+        for (let i = 1; i <= numPages; i += 1) {
+          const page = await pdfDoc.getPage(i);
+          const content = await page.getTextContent();
+          pageTexts.push(content.items.map((item) => item.str || '').join(' '));
+        }
+        rawText = pageTexts.join('\n');
+      } catch {
+        const err = new Error('File PDF tidak dapat dibaca atau rusak. Pastikan file tidak terenkripsi dan berformat PDF valid.');
+        err.statusCode = 400;
+        err.code = 'PDF_PARSE_FAILED';
+        throw err;
+      }
+    }
+    const text = sanitizeExtractedText(rawText);
     if (text.length < 20) {
       const err = new Error('Teks tidak dapat diekstrak dari PDF ini. Gunakan PDF berbasis teks atau DOCX.');
       err.statusCode = 422;
       err.code = 'EMPTY_CV_TEXT';
       throw err;
     }
-    return { text, fileType: 'pdf', pages: parsed?.numpages || 1 };
+    return { text, fileType: 'pdf', pages: numPages };
   }
 
   if (!isDocxBuffer(buffer)) {
@@ -97,7 +126,15 @@ export async function extractTextFromCv({ buffer, originalname, mimetype }) {
     throw err;
   }
 
-  const result = await mammoth.extractRawText({ buffer });
+  let result;
+  try {
+    result = await mammoth.extractRawText({ buffer });
+  } catch {
+    const err = new Error('File DOCX tidak dapat dibaca atau rusak. Pastikan file berformat DOCX valid.');
+    err.statusCode = 400;
+    err.code = 'DOCX_PARSE_FAILED';
+    throw err;
+  }
   const text = sanitizeExtractedText(result?.value || '');
   if (text.length < 20) {
     const err = new Error('Teks tidak dapat diekstrak dari dokumen DOCX ini.');

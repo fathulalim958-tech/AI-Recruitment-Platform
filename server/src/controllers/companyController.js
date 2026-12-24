@@ -109,7 +109,7 @@ export async function getCompanyDashboard(req, res, next) {
            (SELECT COUNT(*)::int FROM interviews WHERE company_id = $1 AND status = 'completed') AS completed_interviews,
            (SELECT COUNT(*)::int FROM applications WHERE company_id = $1 AND status IN ('Interview Completed', 'HR Review')) AS awaiting_hr_review,
            (SELECT COUNT(*)::int FROM applications WHERE company_id = $1 AND status IN ('Shortlisted', 'Accepted')) AS shortlisted_count,
-           (SELECT COALESCE(ROUND(AVG(ia.overall_score)), 0)::int
+           (SELECT COALESCE(AVG(ia.overall_score), 0)::int
             FROM interviews i
             JOIN interview_assessments ia ON ia.interview_id = i.id
             WHERE i.company_id = $1 AND i.status = 'completed') AS avg_score`,
