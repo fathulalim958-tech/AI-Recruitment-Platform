@@ -5,6 +5,7 @@ All notable changes to **AI Recruitment Platform (`devinterview-ai-2`)** are doc
 ## [2026-12-25]
 
 ### Added
+- **Filtered CSV Export:** Added an **Export CSV** button in `CompanyApplicantsPage` that downloads the currently filtered applicants (`Nama`, `Email`, `Posisi`, `Skor CV`, `Skor Wawancara`, `Status`, `Tanggal Melamar`) as a clean UTF-8 CSV and respects Blind Screening Mode (`27eba27`).
 - **AI Executive Summary Card:** Added a top summary card in the applicant detail view displaying a recommendation badge (`Disarankan Lanjut`, `Pertimbangkan`, `Belum Sesuai`, or `Menunggu Evaluasi`), summary text, and quick metrics for combined score, CV score, and AI interview score (`98f0d8d`).
 - **Live ATS Readiness Checklist:** Added a real-time ATS score (`0–100%`) and 6-criteria checklist card in `CvBuilderPage` above the A4 preview (`d678887`).
 - **Blind Screening Mode (Anti-Bias):** Toggle `Blind Mode` in `CompanyApplicantsPage` to mask candidate names, emails, avatar initials, and quick contact actions as `Kandidat #N` across List, Kanban, and Detail views (`35a75d8`).
