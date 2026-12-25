@@ -28,6 +28,11 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
   const [applicants, setApplicants] = useState([]);
   const [chartPosition, setChartPosition] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [todayMs] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  });
 
   useEffect(() => {
     Promise.all([api.getCompanyDashboard(), api.listCompanyApplicants()])
@@ -60,8 +65,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
       countsByDay[key] = (countsByDay[key] || 0) + 1;
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(todayMs);
 
     const days = [];
     for (let i = DAYS_WINDOW - 1; i >= 0; i -= 1) {
@@ -86,7 +90,7 @@ export default function CompanyDashboardPage({ onNavigate, onOpenApplicant }) {
       axisMax,
       ticks,
     };
-  }, [applicants, chartPosition]);
+  }, [applicants, chartPosition, todayMs]);
 
   if (loading) {
     return (
