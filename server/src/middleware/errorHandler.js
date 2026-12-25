@@ -25,6 +25,16 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  if (err?.code === '22P02') {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'INVALID_ID',
+        message: 'Format ID atau parameter tidak valid.',
+      },
+    });
+  }
+
   const status = err?.statusCode || err?.status || 500;
   const code = err?.code || 'INTERNAL_SERVER_ERROR';
   const message =
