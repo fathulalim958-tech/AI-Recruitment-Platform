@@ -1,11 +1,13 @@
 process.env.PGLITE_DATA_DIR = 'memory://';
+process.env.DATABASE_URL = '';
 process.env.GROQ_API_KEYS = '';
 process.env.GROQ_API_KEY = '';
 
 import assert from 'assert';
 
 const { createApp } = await import('../index.js');
-const { closeDb, query } = await import('../db/pool.js');
+const { closeDb, query, withTransaction } = await import('../db/pool.js');
+const { generateSessionToken, hashToken } = await import('../middleware/auth.js');
 
 const app = await createApp();
 const server = await new Promise((resolve) => {
@@ -60,7 +62,7 @@ try {
   assert.strictEqual(compA.status, 201);
   const tokenCompA = compA.json.data.token;
 
-  const compB = await req('/auth/register', {
+  const compBBlocked = await req('/auth/register', {
     method: 'POST',
     body: {
       role: 'company',
@@ -70,8 +72,29 @@ try {
       passwordConfirmation: 'password123',
     },
   });
-  assert.strictEqual(compB.status, 201);
-  const tokenCompB = compB.json.data.token;
+  assert.strictEqual(compBBlocked.status, 409);
+  assert.strictEqual(compBBlocked.json.error.code, 'COMPANY_ALREADY_EXISTS');
+
+  // Seed second company directly in DB to verify cross-company data isolation
+  const tokenCompB = generateSessionToken();
+  await withTransaction(async (txQuery) => {
+    const uRes = await txQuery(
+      `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'company') RETURNING id`,
+      ['hr@inovasilain.co.id', 'seeded-test-hash']
+    );
+    const compBUserId = uRes.rows[0].id;
+    const cRes = await txQuery(
+      `INSERT INTO company_profiles (user_id, company_name, contact_email, profile_status)
+       VALUES ($1, $2, $3, 'active') RETURNING id`,
+      [compBUserId, 'PT Inovasi Lain', 'hr@inovasilain.co.id']
+    );
+    await txQuery(`INSERT INTO company_settings (company_id) VALUES ($1)`, [cRes.rows[0].id]);
+    await txQuery(
+      `INSERT INTO user_sessions (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '14 days')`,
+      [compBUserId, hashToken(tokenCompB)]
+    );
+  });
 
   const cand = await req('/auth/register', {
     method: 'POST',
