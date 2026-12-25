@@ -26,7 +26,7 @@ Platform ini mendukung tepat **2 peran publik**:
 
 ### 2. Dashboard & Fitur Pencari Kerja (`user`)
 - **Ringkasan (Dashboard):** Statistik nyata dari SQL (total wawancara, rata-rata skor, kelengkapan profil), daftar lowongan aktif dari perusahaan terdaftar, dan aktivitas wawancara terbaru.
-- **Buat CV (CV Builder):** Membuat CV ATS-friendly dengan pilihan template, pratinjau A4 langsung, sinkronisasi otomatis dari profil, ekspor PDF (`jsPDF`), serta unggah & analisis 1-klik.
+- **Buat CV (CV Builder):** Membuat CV ATS-friendly dengan pilihan template (`modern` & `ATS Klasik`), pratinjau A4 langsung, **Checklist Kesiapan ATS live (0–100%)**, sinkronisasi otomatis dari profil, ekspor PDF teks murni (`jsPDF`), serta unggah & analisis 1-klik.
 - **Analisis CV:** Upload drag-and-drop PDF/DOCX (maks. 5 MB), ekstraksi fakta eksplisit, skor kecocokan, daftar kualifikasi yang belum tercantum (*bullet list*), langkah perbaikan CV (*numbered list*), dan ekspor PDF.
 - **Lowongan Pekerjaan & Wawancara AI:**
   1. Jelajahi daftar lowongan kerja aktif dari perusahaan terdaftar (dengan pencarian & filter perusahaan).
@@ -43,7 +43,8 @@ Platform ini mendukung tepat **2 peran publik**:
 - **Dashboard HR:** 6 KPI rekrutmen SQL, Funnel Rekrutmen, pelamar terbaru, wawancara terbaru, dan lowongan aktif.
 - **Profil & Pengaturan Perusahaan:** Identitas publik perusahaan, bidang industri, kontak, website, alamat, serta pengaturan keamanan & preferensi wawancara.
 - **Lowongan Kerja:** Tambah, edit, aktifkan/nonaktifkan, arsipkan, hapus lowongan, serta atur 5 bobot penilaian wawancara AI (total 100%).
-- **Daftar Pelamar & Tinjau HR:** Filter/urutkan pelamar, buka detail kandidat, ubah status lamaran ke 5 status terstandarisasi (*Lamaran Terkirim*, *Sedang Ditinjau*, *Seleksi Lanjutan*, *Diterima*, *Ditolak*), tambah catatan HR, dan kirim notifikasi otomatis ke akun User.
+- **Daftar Pelamar & Tinjau HR:** Toggle tampilan **List | Kanban (Drag & Drop)** lintas 6 kolom pipeline (`Lamaran Terkirim`, `Menunggu Wawancara`, `Sedang Ditinjau`, `Seleksi Lanjutan`, `Diterima`, `Ditolak`), **Aksi Massal (Bulk Status Update)**, **Blind Screening Mode (Anti-Bias)**, **Export CSV** sesuai filter aktif (otomatis menghormati Blind Mode), kartu **AI Executive Summary** di atas detail pelamar, tombol cepat **Salin Email & WhatsApp**, serta catatan HR dan notifikasi otomatis ke akun User.
+- **Navigasi Cepat:** **Command Palette (`Ctrl+K` / tombol ikon Search di header)** untuk lompat cepat antar menu dan langsung mencari pelamar, serta tombol **Back to Top** global di semua halaman.
 - **Hasil Wawancara & Penjadwalan:** Tinjau hasil wawancara AI, **respon & ubah status lamaran langsung** dari daftar hasil wawancara (terintegrasi ke SQL & notifikasi User), serta kelola jadwal wawancara lanjutan HR.
 - **Seleksi CV, Perbandingan Kandidat & Laporan Rekrutmen:** Penjelasan kecocokan spesifik lowongan, perbandingan antar kandidat, serta ekspor laporan **PDF** dan **Excel (CSV)**.
 
