@@ -23,6 +23,7 @@ import {
   MessageCircle,
   Eye,
   EyeOff,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -616,6 +617,74 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           </aside>
 
           <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-5">
+            {(() => {
+              const cvScore = cvAnalysis?.match_score != null ? Number(cvAnalysis.match_score) : null;
+              const intScore = assessment ? Number(effectiveScore) : null;
+              const combinedScore =
+                cvScore != null && intScore != null
+                  ? Math.round(cvScore * 0.4 + intScore * 0.6)
+                  : intScore != null
+                    ? Math.round(intScore)
+                    : cvScore != null
+                      ? Math.round(cvScore)
+                      : null;
+
+              const rec =
+                combinedScore == null
+                  ? { label: 'Menunggu Evaluasi', cls: 'bg-[var(--md-surface-container-highest)] text-[var(--text-secondary)]' }
+                  : combinedScore >= 80
+                    ? { label: 'Disarankan Lanjut', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' }
+                    : combinedScore >= 60
+                      ? { label: 'Pertimbangkan', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }
+                      : { label: 'Belum Sesuai', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+
+              const summaryText =
+                assessment?.summary ||
+                assessment?.recommendation ||
+                (cvScore != null
+                  ? `Kecocokan CV tercatat ${cvScore}/100. Menunggu penyelesaian wawancara AI untuk rekomendasi akhir.`
+                  : 'Belum ada hasil analisis CV maupun wawancara AI untuk pelamar ini.');
+
+              return (
+                <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--md-primary)]">
+                      <Sparkles size={15} aria-hidden="true" />
+                      <span>AI Executive Summary</span>
+                    </div>
+                    <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${rec.cls}`}>
+                      {rec.label}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed m-0">
+                    {summaryText}
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-[10px] text-[var(--text-muted)]">Skor Gabungan</div>
+                      <div className="font-mono-num text-sm font-bold text-[var(--md-primary)] mt-0.5">
+                        {combinedScore != null ? `${combinedScore}/100` : '-'}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-[10px] text-[var(--text-muted)]">Skor CV</div>
+                      <div className="font-mono-num text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                        {cvScore != null ? `${cvScore}/100` : '-'}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-[10px] text-[var(--text-muted)]">Wawancara AI</div>
+                      <div className="font-mono-num text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                        {intScore != null ? `${intScore}/100` : 'Belum'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div
               role="tablist"
               aria-label="Detail evaluasi dan kolaborasi pelamar"
