@@ -8,12 +8,6 @@ import {
   FileText,
   Save,
   Loader2,
-  Mail,
-  Phone,
-  MapPin,
-  Globe,
-  Link2,
-  Code2,
   CheckCircle2,
   Circle,
 } from 'lucide-react';
@@ -27,16 +21,13 @@ const EMPTY_EXP = () => ({ id: `${Date.now()}_${Math.random()}`, role: '', compa
 const EMPTY_EDU = () => ({ id: `${Date.now()}_${Math.random()}`, school: '', degree: '', period: '', note: '' });
 const EMPTY_PROJ = () => ({ id: `${Date.now()}_${Math.random()}`, name: '', subtitle: '', description: '' });
 
-function buildCvPdf(cv, template) {
+function buildCvPdf(cv) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = 210;
   const pageHeight = 297;
   const margin = 16;
   const contentWidth = pageWidth - margin * 2;
-  let y = margin;
-
-  const isModern = template === 'modern';
-  const accent = isModern ? [26, 86, 219] : [17, 24, 39];
+  let y = 20;
 
   const ensureSpace = (needed = 14) => {
     if (y + needed > pageHeight - 16) {
@@ -45,159 +36,155 @@ function buildCvPdf(cv, template) {
     }
   };
 
-  if (isModern) {
-    doc.setFillColor(accent[0], accent[1], accent[2]);
-    doc.rect(0, 0, pageWidth, 4, 'F');
-    y = 17;
-  }
+  // Classic ATS Header (centered)
+  const centerX = pageWidth / 2;
 
-  // Name & Headline
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(19);
-  doc.setTextColor(17, 24, 39);
-  doc.text(cv.fullName || 'Nama Lengkap', margin, y);
-  y += 6.5;
+  doc.setFontSize(16);
+  doc.setTextColor(0, 0, 0);
+  doc.text((cv.fullName || 'Nama Lengkap').toUpperCase(), centerX, y, { align: 'center' });
+  y += 6;
 
   if (cv.headline) {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(accent[0], accent[1], accent[2]);
-    doc.text(cv.headline, margin, y);
-    y += 5.5;
+    doc.setFontSize(11.5);
+    doc.setTextColor(0, 0, 0);
+    doc.text(cv.headline, centerX, y, { align: 'center' });
+    y += 5;
   }
 
-  // Contact line
-  const contacts = [cv.email, cv.phone, cv.address].filter(Boolean).join('  |  ');
-  const links = [cv.linkedinUrl, cv.githubUrl, cv.portfolioUrl].filter(Boolean).join('  |  ');
+  const classicContacts = [
+    cv.address,
+    cv.phone ? `Phone: ${cv.phone}` : '',
+    cv.email ? `Email: ${cv.email}` : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+  const links = [cv.linkedinUrl, cv.githubUrl, cv.portfolioUrl].filter(Boolean).join(' | ');
+
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(75, 85, 99);
-  if (contacts) {
-    const cLines = doc.splitTextToSize(contacts, contentWidth);
-    doc.text(cLines, margin, y);
-    y += cLines.length * 4;
+  doc.setFontSize(9);
+  doc.setTextColor(0, 0, 0);
+  if (classicContacts) {
+    const cLines = doc.splitTextToSize(classicContacts, contentWidth);
+    doc.text(cLines, centerX, y, { align: 'center' });
+    y += cLines.length * 4.2;
   }
   if (links) {
     const lLines = doc.splitTextToSize(links, contentWidth);
-    doc.text(lLines, margin, y);
-    y += lLines.length * 4;
+    doc.text(lLines, centerX, y, { align: 'center' });
+    y += lLines.length * 4.2;
   }
-
-  y += 2;
-  doc.setDrawColor(accent[0], accent[1], accent[2]);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 6;
+  y += 4;
 
   const addSectionTitle = (title) => {
     ensureSpace(16);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
-    doc.setTextColor(accent[0], accent[1], accent[2]);
+    doc.setTextColor(0, 0, 0);
     doc.text(title.toUpperCase(), margin, y);
-    y += 2;
-    doc.setDrawColor(215, 223, 236);
-    doc.setLineWidth(0.3);
+    y += 1.8;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.45);
     doc.line(margin, y, pageWidth - margin, y);
-    y += 5;
+    y += 5.2;
   };
 
   // Summary
   if (cv.summary.trim()) {
-    addSectionTitle('Ringkasan Profesional');
+    addSectionTitle('Summary');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
-    doc.setTextColor(31, 41, 55);
+    doc.setTextColor(0, 0, 0);
     const lines = doc.splitTextToSize(cv.summary.trim(), contentWidth);
     ensureSpace(lines.length * 4.5 + 3);
     doc.text(lines, margin, y);
-    y += lines.length * 4.5 + 4;
+    y += lines.length * 4.5 + 4.5;
   }
 
   // Experience
   const validExp = cv.experiences.filter((e) => e.role.trim() || e.company.trim());
   if (validExp.length > 0) {
-    addSectionTitle('Pengalaman Kerja');
+    addSectionTitle('Experience');
     for (const exp of validExp) {
       ensureSpace(18);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.setTextColor(17, 24, 39);
-      const header = [exp.role, exp.company].filter(Boolean).join(' — ');
-      doc.text(header, margin, y);
-      if (exp.period) {
+      doc.setTextColor(0, 0, 0);
+      doc.text((exp.company || exp.role || '-').toUpperCase(), margin, y);
+      y += 4.4;
+      const roleLine = exp.role
+        ? `${exp.role}${exp.period ? ` (${exp.period})` : ''}`
+        : exp.period || '';
+      if (roleLine) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text(exp.period, pageWidth - margin, y, { align: 'right' });
+        doc.setFontSize(9.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text(roleLine, margin, y);
+        y += 5;
       }
-      y += 4.8;
 
       if (exp.description.trim()) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(55, 65, 81);
+        doc.setFontSize(9.2);
+        doc.setTextColor(0, 0, 0);
         const bullets = exp.description
           .split('\n')
           .map((l) => l.trim())
           .filter(Boolean);
         for (const b of bullets) {
-          const lineText = b.startsWith('-') || b.startsWith('•') ? b : `• ${b}`;
-          const wrapped = doc.splitTextToSize(lineText, contentWidth - 2);
-          ensureSpace(wrapped.length * 4.2 + 2);
-          doc.text(wrapped, margin + 2, y);
-          y += wrapped.length * 4.2 + 1;
+          const clean = b.replace(/^[-•]\s*/, '');
+          const wrapped = doc.splitTextToSize(clean, contentWidth - 6);
+          ensureSpace(wrapped.length * 4.3 + 2);
+          doc.text('•', margin + 2, y);
+          doc.text(wrapped, margin + 6, y);
+          y += wrapped.length * 4.3 + 0.8;
         }
       }
-      y += 3;
+      y += 3.5;
     }
   }
 
   // Education
   const validEdu = cv.educations.filter((e) => e.school.trim() || e.degree.trim());
   if (validEdu.length > 0) {
-    addSectionTitle('Pendidikan');
+    addSectionTitle('Education');
     for (const edu of validEdu) {
       ensureSpace(14);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.setTextColor(17, 24, 39);
-      doc.text(edu.school || '-', margin, y);
-      if (edu.period) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text(edu.period, pageWidth - margin, y, { align: 'right' });
-      }
+      doc.setTextColor(0, 0, 0);
+      const eduTitle = `${(edu.school || '-').toUpperCase()}${edu.period ? ` (${edu.period})` : ''}`;
+      doc.text(eduTitle, margin, y);
       y += 4.5;
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(55, 65, 81);
-      const sub = [edu.degree, edu.note].filter(Boolean).join(' · ');
+      doc.setFontSize(9.2);
+      doc.setTextColor(0, 0, 0);
+      const sub = [edu.degree, edu.note].filter(Boolean).join(' - ');
       if (sub) {
         const wrapped = doc.splitTextToSize(sub, contentWidth);
         doc.text(wrapped, margin, y);
         y += wrapped.length * 4.2;
       }
-      y += 2.5;
+      y += 3;
     }
   }
 
   // Projects & Certifications
   const validProj = cv.projects.filter((p) => p.name.trim());
   if (validProj.length > 0) {
-    addSectionTitle('Proyek & Sertifikasi');
+    addSectionTitle('Projects & Certifications');
     for (const p of validProj) {
       ensureSpace(14);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
-      doc.setTextColor(17, 24, 39);
+      doc.setTextColor(0, 0, 0);
       doc.text([p.name, p.subtitle].filter(Boolean).join(' — '), margin, y);
       y += 4.5;
       if (p.description.trim()) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
-        doc.setTextColor(55, 65, 81);
+        doc.setTextColor(0, 0, 0);
         const wrapped = doc.splitTextToSize(p.description.trim(), contentWidth);
         ensureSpace(wrapped.length * 4.2 + 2);
         doc.text(wrapped, margin, y);
@@ -211,27 +198,16 @@ function buildCvPdf(cv, template) {
   const softList = cv.softSkills.split(',').map((s) => s.trim()).filter(Boolean);
   const langList = cv.languages.split(',').map((s) => s.trim()).filter(Boolean);
   if (techList.length || softList.length || langList.length) {
-    addSectionTitle('Keahlian & Bahasa');
+    addSectionTitle('Skills');
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(31, 41, 55);
-    if (techList.length) {
-      const l = doc.splitTextToSize(`Keahlian Teknis: ${techList.join(', ')}`, contentWidth);
-      ensureSpace(l.length * 4.2 + 2);
-      doc.text(l, margin, y);
-      y += l.length * 4.2 + 1.5;
-    }
-    if (softList.length) {
-      const l = doc.splitTextToSize(`Soft Skills: ${softList.join(', ')}`, contentWidth);
-      ensureSpace(l.length * 4.2 + 2);
-      doc.text(l, margin, y);
-      y += l.length * 4.2 + 1.5;
-    }
-    if (langList.length) {
-      const l = doc.splitTextToSize(`Bahasa: ${langList.join(', ')}`, contentWidth);
-      ensureSpace(l.length * 4.2 + 2);
-      doc.text(l, margin, y);
-      y += l.length * 4.2 + 1.5;
+    doc.setFontSize(9.2);
+    doc.setTextColor(0, 0, 0);
+    const combinedSkills = [...techList, ...softList, ...langList];
+    for (const skill of combinedSkills) {
+      ensureSpace(5);
+      doc.text('•', margin + 6, y);
+      doc.text(skill, margin + 10, y);
+      y += 4.3;
     }
   }
 
@@ -240,7 +216,6 @@ function buildCvPdf(cv, template) {
 
 export default function CvBuilderPage({ onNavigate }) {
   const { candidateProfile, addToast, refreshMe } = useApp();
-  const [template, setTemplate] = useState('modern');
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingToAnalyzer, setUploadingToAnalyzer] = useState(false);
 
@@ -362,7 +337,7 @@ export default function CvBuilderPage({ onNavigate }) {
       return;
     }
     haptics.confirm();
-    const doc = buildCvPdf(cv, template);
+    const doc = buildCvPdf(cv);
     const safeName = cv.fullName.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     doc.save(`CV-${safeName}.pdf`);
     addToast('File CV PDF berhasil diunduh.', 'success');
@@ -419,7 +394,7 @@ export default function CvBuilderPage({ onNavigate }) {
     haptics.confirm();
     try {
       setUploadingToAnalyzer(true);
-      const doc = buildCvPdf(cv, template);
+      const doc = buildCvPdf(cv);
       const pdfBlob = doc.output('blob');
       const safeName = cv.fullName.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
       const file = new File([pdfBlob], `CV-${safeName}.pdf`, { type: 'application/pdf' });
@@ -471,38 +446,6 @@ export default function CvBuilderPage({ onNavigate }) {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Form Editor */}
         <div className="xl:col-span-7 space-y-5">
-          {/* Template Switcher */}
-          <div className="surface-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-semibold text-[var(--text-primary)]">Gaya Template CV</div>
-              <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                Kedua template menghasilkan PDF teks murni yang mudah dibaca sistem ATS.
-              </p>
-            </div>
-            <div className="inline-flex gap-1.5 p-1 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] shrink-0">
-              {[
-                { id: 'modern', label: 'Modern Biru' },
-                { id: 'classic', label: 'ATS Klasik' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    haptics.tap();
-                    setTemplate(t.id);
-                  }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border-0 cursor-pointer transition-colors ${
-                    template === t.id
-                      ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
-                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* 1. Informasi Pribadi */}
           <div className="surface-card p-5 sm:p-6 space-y-4">
             <h2 className="font-display text-base font-semibold m-0 pb-3 border-b border-[var(--card-border)]">
@@ -922,68 +865,65 @@ export default function CvBuilderPage({ onNavigate }) {
 
           {/* Crisp White A4 Paper Sheet */}
           <div className="bg-white text-slate-900 rounded-2xl border border-[var(--card-border)] shadow-[var(--card-shadow-elevated)] overflow-hidden">
-            {template === 'modern' && <div className="h-2 w-full bg-[#1a56db]" />}
             <div className="p-6 sm:p-7 space-y-5 text-xs leading-relaxed">
               {/* Header */}
-              <div className={`pb-4 border-b-2 ${template === 'modern' ? 'border-[#1a56db]' : 'border-slate-800'}`}>
-                <h3 className="text-xl font-bold text-slate-900 m-0">
-                  {cv.fullName || 'Nama Lengkap Anda'}
+              <div className="text-center pt-1 pb-2 space-y-0.5">
+                <h3 className="text-lg font-bold uppercase tracking-wide text-black m-0">
+                  {cv.fullName || 'NAMA LENGKAP ANDA'}
                 </h3>
                 {cv.headline && (
-                  <div className={`text-sm font-semibold mt-0.5 ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-700'}`}>
+                  <div className="text-xs font-bold text-black">
                     {cv.headline}
                   </div>
                 )}
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 mt-2.5">
-                  {cv.email && (
-                    <span className="inline-flex items-center gap-1"><Mail size={11} />{cv.email}</span>
-                  )}
-                  {cv.phone && (
-                    <span className="inline-flex items-center gap-1"><Phone size={11} />{cv.phone}</span>
-                  )}
-                  {cv.address && (
-                    <span className="inline-flex items-center gap-1"><MapPin size={11} />{cv.address}</span>
-                  )}
-                  {cv.linkedinUrl && (
-                    <span className="inline-flex items-center gap-1"><Link2 size={11} />{cv.linkedinUrl}</span>
-                  )}
-                  {cv.githubUrl && (
-                    <span className="inline-flex items-center gap-1"><Code2 size={11} />{cv.githubUrl}</span>
-                  )}
-                  {cv.portfolioUrl && (
-                    <span className="inline-flex items-center gap-1"><Globe size={11} />{cv.portfolioUrl}</span>
-                  )}
+                <div className="text-[11px] text-black pt-0.5">
+                  {[
+                    cv.address,
+                    cv.phone ? `Phone: ${cv.phone}` : '',
+                    cv.email ? `Email: ${cv.email}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')}
                 </div>
+                {(cv.linkedinUrl || cv.githubUrl || cv.portfolioUrl) && (
+                  <div className="text-[10.5px] text-black">
+                    {[cv.linkedinUrl, cv.githubUrl, cv.portfolioUrl].filter(Boolean).join(' | ')}
+                  </div>
+                )}
               </div>
 
               {/* Summary */}
               {cv.summary.trim() && (
-                <div className="space-y-1">
-                  <div className={`text-[11px] font-bold uppercase tracking-wider ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-900'}`}>
-                    Ringkasan Profesional
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-black border-b border-black pb-0.5">
+                    Summary
                   </div>
-                  <p className="text-slate-700 m-0 whitespace-pre-line">{cv.summary}</p>
+                  <p className="text-black m-0 whitespace-pre-line">
+                    {cv.summary}
+                  </p>
                 </div>
               )}
 
               {/* Experience */}
               {cv.experiences.some((e) => e.role.trim() || e.company.trim()) && (
                 <div className="space-y-2.5">
-                  <div className={`text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 pb-1 ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-900'}`}>
-                    Pengalaman Kerja
+                  <div className="text-[11px] font-bold uppercase tracking-wide border-b border-black pb-0.5 text-black">
+                    Experience
                   </div>
                   {cv.experiences
                     .filter((e) => e.role.trim() || e.company.trim())
                     .map((exp) => (
                       <div key={exp.id} className="space-y-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <div className="font-bold text-slate-900">
-                            {[exp.role, exp.company].filter(Boolean).join(' — ')}
+                        <div>
+                          <div className="font-bold uppercase text-black">
+                            {exp.company || exp.role}
                           </div>
-                          {exp.period && <span className="text-[10px] text-slate-500 shrink-0">{exp.period}</span>}
+                          <div className="text-black">
+                            {exp.role ? `${exp.role}${exp.period ? ` (${exp.period})` : ''}` : exp.period}
+                          </div>
                         </div>
                         {exp.description.trim() && (
-                          <ul className="pl-4 m-0 space-y-0.5 text-slate-700">
+                          <ul className="pl-5 m-0 space-y-0.5 list-disc text-black">
                             {exp.description
                               .split('\n')
                               .map((l) => l.trim())
@@ -1001,18 +941,17 @@ export default function CvBuilderPage({ onNavigate }) {
               {/* Education */}
               {cv.educations.some((e) => e.school.trim() || e.degree.trim()) && (
                 <div className="space-y-2">
-                  <div className={`text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 pb-1 ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-900'}`}>
-                    Pendidikan
+                  <div className="text-[11px] font-bold uppercase tracking-wide border-b border-black pb-0.5 text-black">
+                    Education
                   </div>
                   {cv.educations
                     .filter((e) => e.school.trim() || e.degree.trim())
                     .map((edu) => (
                       <div key={edu.id}>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-bold text-slate-900">{edu.school}</span>
-                          {edu.period && <span className="text-[10px] text-slate-500">{edu.period}</span>}
+                        <div className="font-bold uppercase text-black">
+                          {edu.school}{edu.period ? ` (${edu.period})` : ''}
                         </div>
-                        <div className="text-slate-600">{[edu.degree, edu.note].filter(Boolean).join(' · ')}</div>
+                        <div className="text-black">{[edu.degree, edu.note].filter(Boolean).join(' - ')}</div>
                       </div>
                     ))}
                 </div>
@@ -1021,17 +960,21 @@ export default function CvBuilderPage({ onNavigate }) {
               {/* Projects */}
               {cv.projects.some((p) => p.name.trim()) && (
                 <div className="space-y-2">
-                  <div className={`text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 pb-1 ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-900'}`}>
-                    Proyek &amp; Sertifikasi
+                  <div className="text-[11px] font-bold uppercase tracking-wide border-b border-black pb-0.5 text-black">
+                    Projects &amp; Certifications
                   </div>
                   {cv.projects
                     .filter((p) => p.name.trim())
                     .map((proj) => (
                       <div key={proj.id}>
-                        <div className="font-bold text-slate-900">
+                        <div className="font-bold text-black">
                           {[proj.name, proj.subtitle].filter(Boolean).join(' — ')}
                         </div>
-                        {proj.description && <p className="text-slate-600 m-0 mt-0.5">{proj.description}</p>}
+                        {proj.description && (
+                          <p className="text-black m-0 mt-0.5">
+                            {proj.description}
+                          </p>
+                        )}
                       </div>
                     ))}
                 </div>
@@ -1040,27 +983,18 @@ export default function CvBuilderPage({ onNavigate }) {
               {/* Skills & Languages */}
               {(techChips.length > 0 || softChips.length > 0 || cv.languages.trim()) && (
                 <div className="space-y-1.5">
-                  <div className={`text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 pb-1 ${template === 'modern' ? 'text-[#1a56db]' : 'text-slate-900'}`}>
-                    Keahlian &amp; Bahasa
+                  <div className="text-[11px] font-bold uppercase tracking-wide border-b border-black pb-0.5 text-black">
+                    Skills
                   </div>
-                  {techChips.length > 0 && (
-                    <div>
-                      <span className="font-semibold text-slate-800">Teknis: </span>
-                      <span className="text-slate-700">{techChips.join(', ')}</span>
-                    </div>
-                  )}
-                  {softChips.length > 0 && (
-                    <div>
-                      <span className="font-semibold text-slate-800">Soft Skills: </span>
-                      <span className="text-slate-700">{softChips.join(', ')}</span>
-                    </div>
-                  )}
-                  {cv.languages.trim() && (
-                    <div>
-                      <span className="font-semibold text-slate-800">Bahasa: </span>
-                      <span className="text-slate-700">{cv.languages}</span>
-                    </div>
-                  )}
+                  <ul className="pl-7 m-0 space-y-0.5 list-disc text-black">
+                    {[
+                      ...techChips,
+                      ...softChips,
+                      ...cv.languages.split(',').map((s) => s.trim()).filter(Boolean),
+                    ].map((skill, idx) => (
+                      <li key={`${skill}-${idx}`}>{skill}</li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>

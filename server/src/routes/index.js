@@ -58,6 +58,8 @@ import {
   reviewCompanyApplicant,
   getCompanyCvScreening,
   getCompanyCandidateComparison,
+  getCompanyComparisonEvidence,
+  generateCompanyComparisonInsights,
   getCompanyRecruitmentReports,
   getCompanySettings,
   updateCompanySettings,
@@ -177,6 +179,8 @@ router.put('/company/schedules/:scheduleId', requireAuth, requireRole('company')
 router.get('/schedules/:scheduleId/ics', requireAuth, downloadScheduleIcs);
 router.get('/company/cv-screening', requireAuth, requireRole('company'), getCompanyCvScreening);
 router.get('/company/comparison', requireAuth, requireRole('company'), getCompanyCandidateComparison);
+router.get('/company/comparison/evidence', requireAuth, requireRole('company'), getCompanyComparisonEvidence);
+router.post('/company/comparison/insights', requireAuth, requireRole('company'), generateCompanyComparisonInsights);
 router.get('/company/reports', requireAuth, requireRole('company'), getCompanyRecruitmentReports);
 router.get('/company/settings', requireAuth, requireRole('company'), getCompanySettings);
 router.put('/company/settings', requireAuth, requireRole('company'), updateCompanySettings);

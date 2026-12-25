@@ -37,40 +37,24 @@ async function createAdapter() {
     };
   }
 
+  const repositoryRoot = path.resolve(__dirname, '../../../');
+  const configuredDataDir =
+    process.env.PGLITE_DATA_DIR || path.join(repositoryRoot, 'data', 'pgdata_run_1798213589024');
   const pgDataDir =
-    process.env.PGLITE_DATA_DIR || path.resolve(__dirname, '../../../data/pgdata');
+    configuredDataDir === 'memory://' ? configuredDataDir : path.resolve(repositoryRoot, configuredDataDir);
   if (pgDataDir !== 'memory://') {
     fs.mkdirSync(pgDataDir, { recursive: true });
   }
 
-  let pglite;
-  const candidateDirs = [
-    pgDataDir,
-    path.resolve(__dirname, '../../../data/pgdata_runtime'),
-  ];
-  let lastErr = null;
-  for (const dir of candidateDirs) {
-    try {
-      if (dir !== 'memory://') fs.mkdirSync(dir, { recursive: true });
-      pglite = new PGlite(dir === 'memory://' ? undefined : dir);
-      await pglite.waitReady;
-      if (dir !== pgDataDir) {
-        console.warn(`[DB] Menggunakan folder PGlite aktif: ${dir}`);
-      }
-      lastErr = null;
-      break;
-    } catch (err) {
-      lastErr = err;
-      if (dir === 'memory://') break;
-    }
-  }
-  if (!pglite) {
-    const fallbackMem = path.resolve(__dirname, `../../../data/pgdata_run_${Date.now()}`);
-    console.warn(`[DB] Membuat folder PGlite baru (${lastErr?.message}): ${fallbackMem}`);
-    fs.mkdirSync(fallbackMem, { recursive: true });
-    pglite = new PGlite(fallbackMem);
+  const pglite = new PGlite(pgDataDir === 'memory://' ? undefined : pgDataDir);
+  try {
     await pglite.waitReady;
+  } catch (err) {
+    throw new Error(
+      `[DB] Gagal membuka database PGlite di "${pgDataDir}". Backend dihentikan agar tidak berpindah ke database kosong. Detail: ${err.message}`
+    );
   }
+  console.info(`[DB] Menggunakan database PGlite: ${pgDataDir}`);
 
   let queue = Promise.resolve();
   const serialize = (fn) => {

@@ -9,7 +9,7 @@ import {
   BookOpen,
   Trash2,
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
+import { generateInterviewReportPdf } from '../utils/interviewReportPdf';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
@@ -112,40 +112,7 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail })
   const exportPdf = () => {
     if (!detail?.interview || !detail?.assessment) return;
     haptics.confirm();
-    const { interview, assessment, questionsAndAnswers } = detail;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.text('AI RECRUITMENT - LAPORAN HASIL WAWANCARA', 15, 18);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.text(
-      `Kandidat: ${interview.candidate_name} | Perusahaan: ${interview.company_name} | Posisi: ${interview.target_position}`,
-      15,
-      26
-    );
-    doc.text(`Skor Akhir: ${assessment.overall_score}/100 (${assessment.verdict})`, 15, 32);
-
-    const sumLines = doc.splitTextToSize(assessment.overall_summary || '', 180);
-    doc.text(sumLines, 15, 40);
-
-    let y = 44 + sumLines.length * 4.5;
-    for (const qa of questionsAndAnswers) {
-      if (y > 265) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFont('helvetica', 'bold');
-      const qL = doc.splitTextToSize(`P${qa.turn_number}: ${qa.question_text}`, 180);
-      doc.text(qL, 15, y);
-      y += qL.length * 4.2;
-      doc.setFont('helvetica', 'normal');
-      const aL = doc.splitTextToSize(`Jawaban: ${qa.answer_text || '[Dilewati]'}`, 178);
-      doc.text(aL, 17, y);
-      y += aL.length * 4.2 + 3;
-    }
-
-    doc.save(`Hasil-Wawancara-${interview.target_position.replace(/\s+/g, '-')}.pdf`);
+    generateInterviewReportPdf(detail);
   };
 
   if (selectedDetailId) {

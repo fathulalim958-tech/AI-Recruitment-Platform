@@ -120,7 +120,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Profil & Pengaturan"
         subtitle="Kelola biodata karier, dokumen CV tersimpan, serta keamanan kata sandi akun Anda."

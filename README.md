@@ -55,7 +55,7 @@ Platform ini mendukung tepat **2 peran publik**:
 - **Frontend:** React 19, Vite 8, Tailwind CSS v4, Three.js (`@react-three/fiber`, `@react-three/drei`), `jspdf`, `lucide-react`.
 - **Backend:** Node.js, Express 4, Helmet, CORS, Rate Limiting, Multer (validasi memori), `pdf-parse`, `mammoth`, `bcryptjs` (hash password), dan Zod.
 - **Database (PostgreSQL — Tanpa phpMyAdmin/MySQL):**
-  - Mendukung server PostgreSQL eksternal melalui `DATABASE_URL` (`pg`), serta dilengkapi mesin PostgreSQL tersemat (`@electric-sql/pglite`) otomatis di `server/data/pgdata` bila `DATABASE_URL` belum diisi.
+  - Mendukung server PostgreSQL eksternal melalui `DATABASE_URL` (`pg`), serta dilengkapi mesin PostgreSQL tersemat (`@electric-sql/pglite`) otomatis di `data/pgdata` pada root repository bila `DATABASE_URL` belum diisi. Lokasi dapat diubah dengan `PGLITE_DATA_DIR`.
   - Tidak memerlukan export/import ke phpMyAdmin karena menggunakan sintaks PostgreSQL dan migrasi SQL otomatis.
   - Skema relasional di `server/src/db/migrations/001_init.sql` mencakup **22 tabel** untuk akun, profil, lowongan, lamaran, CV, wawancara, penilaian, materi belajar, notifikasi, dan audit.
 - **AI Engine & Keamanan:** Groq LLM + Groq Whisper (`whisper-large-v3-turbo`) dengan validasi skema Zod, timeout, retry terbatas, isolasi data antar-perusahaan (`company_id`), dan tanpa mengekspos API key di frontend.
@@ -102,7 +102,7 @@ server/
 - Password disimpan sebagai hash, bukan sebagai teks biasa.
 - API key Groq harus disimpan di `server/.env`, tidak di kode frontend atau repository.
 - Akses data perusahaan dibatasi berdasarkan `company_id`.
-- Database PGlite lokal disimpan di `server/data/pgdata`. Cadangkan folder ini jika berisi data yang perlu dipertahankan.
+- Database PGlite lokal disimpan di `data/pgdata` pada root repository. Cadangkan folder ini jika berisi data yang perlu dipertahankan.
 
 ---
 
@@ -158,6 +158,7 @@ Variabel disimpan di `server/.env`. Nilai default berikut berasal dari `server/.
 | `PORT` | `3001` | Port backend Express. |
 | `CLIENT_ORIGIN` | `http://localhost:5174` | Origin frontend yang diizinkan oleh CORS. |
 | `DATABASE_URL` | kosong | Connection string PostgreSQL eksternal. Kosong berarti menggunakan PGlite lokal. |
+| `PGLITE_DATA_DIR` | `data/pgdata` | Folder data PGlite lokal (path relatif dihitung dari root repository). Backend tidak berpindah otomatis ke folder database lain jika folder ini gagal dibuka. |
 | `GROQ_API_KEY` | — | API key Groq untuk fitur AI dan transkripsi. Jangan commit nilai rahasia ini. |
 | `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Model utama untuk permintaan chat AI. |
 | `GROQ_FALLBACK_MODELS` | beberapa model | Daftar model alternatif, dipisahkan dengan koma. |
@@ -187,7 +188,8 @@ Untuk pratinjau build produksi, jalankan `npm run build`, kemudian `npm run prev
 - **Port sudah digunakan:** hentikan proses lain yang memakai port `5174` atau `3001`; port frontend development diatur di `vite.config.js`.
 - **Frontend tidak dapat mengakses API:** pastikan backend berjalan dan `CLIENT_ORIGIN` sesuai dengan alamat frontend. Periksa `http://localhost:3001/api/health`.
 - **Fitur AI tidak bekerja:** pastikan `GROQ_API_KEY` valid di `server/.env`, lalu mulai ulang backend.
-- **Perlu mencadangkan data lokal:** hentikan backend terlebih dahulu, lalu cadangkan folder `server/data/pgdata`.
+- **Lowongan lama tidak terlihat:** periksa log backend untuk direktori setelah `[DB] Menggunakan database PGlite`, lalu set `PGLITE_DATA_DIR` ke folder database lama yang benar. Jangan hapus atau pindahkan folder database sebelum mencadangkannya.
+- **Perlu mencadangkan data lokal:** hentikan backend terlebih dahulu, lalu cadangkan folder `data/pgdata` (atau folder yang ditentukan oleh `PGLITE_DATA_DIR`).
 
 ## Daftar Endpoint REST API
 

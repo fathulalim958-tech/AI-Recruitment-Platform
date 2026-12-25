@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ArrowRight,
   ClipboardEdit,
-  CalendarPlus,
   Calendar,
   ExternalLink,
   Download,
@@ -30,39 +29,34 @@ import { useApp } from '../../contexts/AppContext';
 import { useBreadcrumbTitle } from '../../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
 import CustomSelect from '../../components/common/CustomSelect';
-import ScoreGauge, { InterviewScoreGuide } from '../../components/common/ScoreGauge';
+import ScoreGauge from '../../components/common/ScoreGauge';
+import { generateInterviewReportPdf } from '../../utils/interviewReportPdf';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
 import haptics from '../../utils/haptics';
 
 const STATUS_SELECT_OPTIONS = [
-  { value: 'Applied', label: 'Lamaran Terkirim' },
-  { value: 'HR Review', label: 'Sedang Ditinjau' },
   { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
   { value: 'Accepted', label: 'Diterima' },
   { value: 'Rejected', label: 'Ditolak' },
 ];
 const KANBAN_COLUMNS = [
-  { value: 'Applied', label: 'Lamaran Terkirim' },
+  { value: 'Applied', label: 'Belum Ditinjau' },
   { value: 'Interview Pending', label: 'Menunggu Wawancara' },
-  { value: 'HR Review', label: 'Sedang Ditinjau' },
+  { value: 'HR Review', label: 'Belum Ditinjau' },
   { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
   { value: 'Accepted', label: 'Diterima' },
   { value: 'Rejected', label: 'Ditolak' },
 ];
 const FILTER_STATUS_OPTIONS = [
   { value: 'ALL', label: 'Semua Status Lamaran' },
+  { value: 'HR Review', label: 'Belum Ditinjau' },
   ...STATUS_SELECT_OPTIONS,
 ];
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Urutkan: Terbaru' },
-  { value: 'score', label: 'Urutkan: Skor Wawancara Tertinggi' },
+  { value: 'score', label: 'Urutkan: Skor Wawancara AI Tertinggi' },
   { value: 'cv_score', label: 'Urutkan: Skor CV Tertinggi' },
-];
-const INTERVIEW_FILTER_OPTIONS = [
-  { value: 'ALL', label: 'Semua Wawancara' },
-  { value: 'done', label: 'Sudah Wawancara' },
-  { value: 'pending', label: 'Belum Wawancara' },
 ];
 const MODE_OPTIONS = [
   { value: 'online', label: 'Video Conference Daring (Meet / Zoom / Teams)' },
@@ -146,7 +140,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
   const maskName = (id, realName) => (blindMode ? blindLabelById[id] || 'Kandidat' : realName);
   const maskEmail = (realEmail) => (blindMode ? 'Identitas disembunyikan' : realEmail);
-  const [interviewFilter, setInterviewFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
   const [detail, setDetail] = useState(null);
@@ -176,6 +169,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     isPinned: false,
   });
   const [savingNote, setSavingNote] = useState(false);
+  const [cvViewerOpen, setCvViewerOpen] = useState(false);
 
   useBreadcrumbTitle(
     selectedAppId && detail?.application?.full_name ? detail.application.full_name : ''
@@ -280,7 +274,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
       return `"${safe.replace(/"/g, '""')}"`;
     };
-    const headers = ['Nama', 'Email', 'Posisi', 'Skor CV', 'Skor Wawancara', 'Status', 'Tanggal Melamar'];
+    const headers = ['Nama', 'Email', 'Posisi', 'Skor CV', 'Skor Wawancara AI', 'Status', 'Tanggal Melamar'];
     const rows = filtered.map((a) => [
       maskName(a.id, a.candidate_name),
       maskEmail(a.candidate_email),
@@ -344,6 +338,41 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const handleSaveReview = async (e) => {
     e.preventDefault();
     haptics.confirm();
+
+    if (reviewForm.status === 'Shortlisted') {
+      const startDate = new Date(scheduleForm.scheduledStart);
+      const endDate = new Date(scheduleForm.scheduledEnd);
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+        addToast('Waktu selesai harus lebih akhir daripada waktu mulai wawancara.', 'error');
+        return;
+      }
+
+      try {
+        setSavingReview(true);
+        await api.createApplicantSchedule(selectedAppId, {
+          stageTitle: scheduleForm.stageTitle,
+          interviewMode: scheduleForm.interviewMode,
+          scheduledStart: startDate.toISOString(),
+          scheduledEnd: endDate.toISOString(),
+          timezone: scheduleForm.timezone,
+          locationOrUrl: scheduleForm.locationOrUrl,
+          interviewerName: scheduleForm.interviewerName || reviewForm.actorName,
+          candidateInstructions: scheduleForm.candidateInstructions,
+          moveToShortlisted: true,
+          sendEmail: scheduleForm.sendEmail,
+        });
+        addToast('Status diperbarui ke Seleksi Lanjutan dan jadwal wawancara berhasil dibuat.', 'success');
+        setReviewModalOpen(false);
+        await reloadDetail(selectedAppId);
+        loadList();
+      } catch (err) {
+        addToast(err.message, 'error');
+      } finally {
+        setSavingReview(false);
+      }
+      return;
+    }
+
     try {
       setSavingReview(true);
       await api.reviewCompanyApplicant(selectedAppId, {
@@ -364,12 +393,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     } finally {
       setSavingReview(false);
     }
-  };
-
-  const openNewScheduleModal = () => {
-    haptics.tap();
-    setScheduleForm(createDefaultScheduleForm(defaultReviewerName));
-    setScheduleModalOpen(true);
   };
 
   const openEditScheduleModal = (sc) => {
@@ -532,10 +555,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={openNewScheduleModal} className="btn-tonal">
-              <CalendarPlus size={16} aria-hidden="true" />
-              <span>Jadwalkan Wawancara</span>
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -550,66 +569,68 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <aside className="lg:col-span-4 surface-card p-6 text-center space-y-4">
-            <div
-              aria-hidden="true"
-              className="w-16 h-16 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display text-2xl font-bold flex items-center justify-center mx-auto"
-            >
-              {blindMode ? '?' : app.full_name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-semibold m-0">
-                {maskName(app.id, app.full_name)}
-              </h1>
-              <div className="text-xs font-semibold text-[var(--md-primary)] mt-1">
-                {app.job_title}
-              </div>
-              <div className="mt-3">
-                <StatusBadge status={app.status} />
-              </div>
-              {!blindMode && (
-                <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-                  {app.email && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        haptics.tap();
-                        try {
-                          await navigator.clipboard.writeText(app.email);
-                          addToast(`Email disalin: ${app.email}`, 'success');
-                        } catch {
-                          addToast('Gagal menyalin email.', 'error');
-                        }
-                      }}
-                      className="btn-tonal text-xs px-3 py-1.5"
-                    >
-                      <Copy size={14} aria-hidden="true" />
-                      <span>Salin Email</span>
-                    </button>
-                  )}
-                  {toWhatsAppUrl(app.phone, app.full_name, app.job_title) && (
-                    <a
-                      href={toWhatsAppUrl(app.phone, app.full_name, app.job_title)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-tonal text-xs px-3 py-1.5 no-underline"
-                    >
-                      <MessageCircle size={14} aria-hidden="true" />
-                      <span>WhatsApp</span>
-                    </a>
-                  )}
+        <div className="space-y-6">
+          <aside className="surface-card p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 text-center sm:text-left">
+                <div
+                  aria-hidden="true"
+                  className="w-16 h-16 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display text-2xl font-bold flex items-center justify-center mx-auto sm:mx-0 shrink-0"
+                >
+                  {blindMode ? '?' : app.full_name.charAt(0).toUpperCase()}
                 </div>
-              )}
+                <div>
+                  <h1 className="font-display text-xl font-semibold m-0">
+                    {maskName(app.id, app.full_name)}
+                  </h1>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
+                    <span className="text-xs font-semibold text-[var(--md-primary)]">
+                      {app.job_title}
+                    </span>
+                    <StatusBadge status={app.status} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+                {!blindMode && app.email && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      haptics.tap();
+                      try {
+                        await navigator.clipboard.writeText(app.email);
+                        addToast(`Email disalin: ${app.email}`, 'success');
+                      } catch {
+                        addToast('Gagal menyalin email.', 'error');
+                      }
+                    }}
+                    className="btn-tonal text-xs px-3 py-1.5"
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    <span>Salin Email</span>
+                  </button>
+                )}
+                {!blindMode && toWhatsAppUrl(app.phone, app.full_name, app.job_title) && (
+                  <a
+                    href={toWhatsAppUrl(app.phone, app.full_name, app.job_title)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-tonal text-xs px-3 py-1.5 no-underline"
+                  >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+                {cvAnalysis && (
+                  <div className="px-3.5 py-2 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] tabular-nums text-xs font-semibold">
+                    Skor Kecocokan CV: {cvAnalysis.match_score}/100
+                  </div>
+                )}
+              </div>
             </div>
 
-            {cvAnalysis && (
-              <div className="p-3.5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-mono-num text-xs font-semibold">
-                Skor Kecocokan CV: {cvAnalysis.match_score}/100
-              </div>
-            )}
-
-            <div className="text-left text-xs text-[var(--text-secondary)] space-y-2.5 pt-3 border-t border-[var(--card-border)]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[var(--text-secondary)] pt-4 border-t border-[var(--card-border)]">
               <div>
                 <div className="text-[var(--text-muted)]">Tanggal melamar</div>
                 <div className="font-semibold text-[var(--text-primary)] mt-0.5">
@@ -639,18 +660,19 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   {schedules.filter((s) => s.status === 'scheduled' || s.status === 'rescheduled').length} sesi terjadwal
                 </div>
               </div>
-              {app.hr_notes && (
-                <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)]">
-                  <div className="font-semibold text-[var(--text-primary)] mb-1">
-                    Ringkasan Catatan Keputusan Terakhir
-                  </div>
-                  <div className="leading-relaxed">{app.hr_notes}</div>
-                </div>
-              )}
             </div>
+
+            {app.hr_notes && (
+              <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] text-xs text-[var(--text-secondary)]">
+                <div className="font-semibold text-[var(--text-primary)] mb-1">
+                  Ringkasan Catatan Keputusan Terakhir
+                </div>
+                <div className="leading-relaxed">{app.hr_notes}</div>
+              </div>
+            )}
           </aside>
 
-          <section className="lg:col-span-8 surface-card p-5 sm:p-6 space-y-5">
+          <section className="surface-card p-5 sm:p-6 space-y-5">
             {(() => {
               const cvScore = cvAnalysis?.match_score != null ? Number(cvAnalysis.match_score) : null;
               const intScore = assessment ? Number(effectiveScore) : null;
@@ -691,26 +713,26 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     </span>
                   </div>
 
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed m-0">
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
                     {summaryText}
                   </p>
 
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
-                      <div className="text-[10px] text-[var(--text-muted)]">Skor Gabungan</div>
-                      <div className="font-mono-num text-sm font-bold text-[var(--md-primary)] mt-0.5">
+                  <div className="grid grid-cols-3 gap-3 pt-1">
+                    <div className="p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Skor Gabungan</div>
+                      <div className="tabular-nums text-lg font-bold text-[var(--md-primary)] mt-1">
                         {combinedScore != null ? `${combinedScore}/100` : '-'}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
-                      <div className="text-[10px] text-[var(--text-muted)]">Skor CV</div>
-                      <div className="font-mono-num text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                    <div className="p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Skor CV</div>
+                      <div className="tabular-nums text-lg font-bold text-[var(--text-primary)] mt-1">
                         {cvScore != null ? `${cvScore}/100` : '-'}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
-                      <div className="text-[10px] text-[var(--text-muted)]">Wawancara AI</div>
-                      <div className="font-mono-num text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                    <div className="p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Wawancara AI</div>
+                      <div className="tabular-nums text-lg font-bold text-[var(--text-primary)] mt-1">
                         {intScore != null ? `${intScore}/100` : 'Belum'}
                       </div>
                     </div>
@@ -727,9 +749,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               {[
                 { id: 'assessment', label: 'Hasil Evaluasi' },
                 { id: 'candidate', label: 'Profil & CV' },
-                { id: 'transcript', label: 'Transkrip AI' },
                 { id: 'schedules', label: `Jadwal Lanjutan (${schedules.length})` },
-                { id: 'notes', label: `Catatan HR (${internalNotes.length})` },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -759,13 +779,39 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   </p>
                 ) : (
                   <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                      <div className="text-xs text-[var(--text-secondary)]">
+                        Laporan lengkap hasil wawancara AI kandidat termasuk riwayat pertanyaan dan rekomendasi sistem.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptics.confirm();
+                          generateInterviewReportPdf({
+                            interview: {
+                              ...(interview || {}),
+                              candidate_name: interview?.candidate_name || app.candidate_name,
+                              company_name: interview?.company_name || app.company_name,
+                              target_position: interview?.target_position || app.job_title,
+                            },
+                            assessment,
+                            questionsAndAnswers: questionsAndAnswers || [],
+                          });
+                        }}
+                        className="btn-primary text-xs px-4 py-2"
+                      >
+                        <Download size={14} aria-hidden="true" />
+                        <span>Unduh Laporan PDF</span>
+                      </button>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                       <div className="md:col-span-5 flex flex-col items-center justify-center p-4 rounded-3xl bg-[var(--md-surface-container)]">
                         <ScoreGauge
                           score={effectiveScore}
                           size="md"
                           label={assessment.verdict || undefined}
-                          caption="Skor wawancara"
+                          caption="Skor wawancara AI"
                           perspective="hr"
                           showDescription
                         />
@@ -780,17 +826,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         ].map(([lbl, sc]) => (
                           <div
                             key={lbl}
-                            className="flex items-center justify-between text-xs p-3.5 rounded-2xl bg-[var(--md-surface-container)]"
+                            className="flex items-center justify-between text-sm px-4 py-3.5 rounded-2xl bg-[var(--md-surface-container)]"
                           >
-                            <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                            <span className="flex items-center gap-2.5 font-medium text-[var(--text-primary)]">
                               <CheckCircle2
-                                size={15}
-                                className="text-[var(--md-primary)]"
+                                size={16}
+                                className="text-[var(--md-primary)] shrink-0"
                                 aria-hidden="true"
                               />
                               {lbl}
                             </span>
-                            <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                            <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
                               {sc}
                             </span>
                           </div>
@@ -798,129 +844,297 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       </div>
                     </div>
 
-                    <InterviewScoreGuide score={effectiveScore} perspective="hr" />
-
-                    {detail.xaiExplanation && (
-                      <div className="space-y-4 p-4 sm:p-5 rounded-3xl bg-[var(--md-surface-container)] border border-[var(--card-border)]">
-                        <div>
-                          <h4 className="text-sm font-semibold text-[var(--text-primary)] m-0">
-                            Explainable AI (XAI) — Bukti &amp; Alasan Penilaian
-                          </h4>
-                          <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0">
-                            Transparansi dasar penilaian AI berdasarkan kutipan langsung jawaban kandidat.
-                          </p>
-                        </div>
-
-                        {detail.xaiExplanation.scoreBreakdown?.length > 0 && (
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            {detail.xaiExplanation.scoreBreakdown.map((item) => (
-                              <div
-                                key={item.dimension}
-                                className="p-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-1"
-                              >
-                                <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
-                                  <span>{item.dimension}</span>
-                                  <span className="font-mono-num text-[var(--md-primary)]">
-                                    {item.score}/100
-                                  </span>
-                                </div>
-                                <p className="text-xs text-[var(--text-secondary)] m-0 leading-relaxed">
-                                  {item.rationale}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {detail.xaiExplanation.evidenceQuotes?.length > 0 && (
-                          <div className="space-y-2.5">
-                            <div className="text-xs font-semibold text-[var(--text-primary)]">
-                              Kutipan Bukti dari Transkrip Wawancara
-                            </div>
-                            {detail.xaiExplanation.evidenceQuotes.slice(0, 4).map((ev) => (
-                              <div
-                                key={ev.turnNumber}
-                                className="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-1.5"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                  <span className="font-semibold text-[var(--text-primary)]">
-                                    Pertanyaan #{ev.turnNumber}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-medium">
-                                    {ev.quality}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-[var(--text-secondary)] m-0">
-                                  {ev.question}
-                                </p>
-                                <blockquote className="m-0 pl-3 border-l-2 border-[var(--md-primary)] text-xs italic text-[var(--text-primary)]">
-                                  &ldquo;{ev.quote}
-                                  {ev.quote.length >= 260 ? '...' : ''}&rdquo;
-                                </blockquote>
-                                {ev.summary && (
-                                  <p className="text-xs text-[var(--text-secondary)] m-0">
-                                    <strong className="text-[var(--text-primary)]">Analisis AI:</strong>{' '}
-                                    {ev.summary}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                      <div className="p-4 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2">
-                        <div className="text-xs font-semibold">Kelebihan</div>
-                        <ul className="pl-4 m-0 space-y-1 text-xs">
+                      <div className="p-5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2.5">
+                        <div className="text-xs font-semibold uppercase tracking-wide">
+                          Kelebihan
+                        </div>
+                        <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm leading-relaxed">
                           {(assessment.strengths || []).map((s, i) => (
                             <li key={i}>{s}</li>
                           ))}
                         </ul>
                       </div>
-                      <div className="p-4 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] space-y-2">
-                        <div className="text-xs font-semibold">Area Peningkatan</div>
-                        <ul className="pl-4 m-0 space-y-1 text-xs">
+                      <div className="p-5 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] space-y-2.5">
+                        <div className="text-xs font-semibold uppercase tracking-wide">
+                          Area Peningkatan
+                        </div>
+                        <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm leading-relaxed">
                           {(assessment.improvement_areas || []).map((w, i) => (
                             <li key={i}>{w}</li>
                           ))}
                         </ul>
                       </div>
                     </div>
+
+                    {/* Summary Hasil Wawancara */}
+                    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-2.5">
+                      <h4 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                        Summary Hasil Wawancara
+                      </h4>
+                      <p className="text-sm text-[var(--text-secondary)] leading-7 m-0">
+                        {assessment.overall_summary ||
+                          'Wawancara telah diproses oleh sistem AI. Belum ada ringkasan tambahan yang tercatat.'}
+                      </p>
+                    </div>
+
+                    {/* Transkrip Wawancara */}
+                    <div className="space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                          Transkrip Wawancara
+                        </h4>
+                        <span className="text-xs font-medium text-[var(--text-muted)]">
+                          {questionsAndAnswers?.length || 0} pertanyaan
+                        </span>
+                      </div>
+                      {!questionsAndAnswers || questionsAndAnswers.length === 0 ? (
+                        <div className="p-5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+                          Belum ada transkrip pertanyaan yang tercatat pada sesi wawancara ini.
+                        </div>
+                      ) : (
+                        <div className="space-y-3.5">
+                          {questionsAndAnswers.map((qa) => {
+                            const rawAns = (qa.answer_text || '').trim();
+                            const isSkipped = !rawAns || rawAns.toLowerCase() === '[dilewati]';
+                            return (
+                              <div
+                                key={qa.id || qa.turn_number}
+                                className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-3"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--md-surface-container)] text-[var(--text-secondary)]">
+                                    PERTANYAAN {qa.turn_number} (P{qa.turn_number})
+                                  </span>
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                      isSkipped
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {isSkipped ? 'Dilewati' : 'Terjawab'}
+                                  </span>
+                                </div>
+                                <div className="text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
+                                  {qa.question_text}
+                                </div>
+                                <div
+                                  className={`p-3.5 rounded-xl border-l-4 text-sm leading-relaxed ${
+                                    isSkipped
+                                      ? 'bg-amber-500/10 border-amber-500 text-[var(--text-secondary)] italic'
+                                      : 'bg-[var(--md-surface-container)] border-[var(--md-primary)] text-[var(--text-secondary)]'
+                                  }`}
+                                >
+                                  {isSkipped ? 'Jawaban: [Dilewati]' : rawAns}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
             )}
 
-            {activeTab === 'candidate' && (
-              <div className="space-y-3.5 text-sm text-[var(--text-secondary)]">
-                <div>
-                  <strong className="text-[var(--text-primary)]">Email:</strong> {app.email} /{' '}
-                  <strong className="text-[var(--text-primary)]">Telepon:</strong> {app.phone || '-'}
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Pendidikan:</strong>{' '}
-                  {app.education || '-'}
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Keahlian:</strong>{' '}
-                  {app.skills || '-'}
-                </div>
-                <div>
-                  <strong className="text-[var(--text-primary)]">Pengalaman Kerja:</strong>{' '}
-                  {app.work_experience || '-'}
-                </div>
-                {cvAnalysis && (
-                  <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--md-primary)]">
-                      Ringkasan Seleksi CV
+            {activeTab === 'candidate' && (() => {
+              const cvDoc = detail?.cvDocument || null;
+              const matchScore = cvAnalysis ? Number(cvAnalysis.match_score ?? 0) : null;
+              const barColor =
+                matchScore >= 75
+                  ? 'var(--color-success, #16a34a)'
+                  : matchScore >= 50
+                    ? 'var(--md-primary)'
+                    : 'var(--md-warning)';
+
+              return (
+                <div className="space-y-5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {/* Skor Kesesuaian CV dengan Bidang yang Dilamar */}
+                  {cvAnalysis && (
+                    <div className="p-5 sm:p-6 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-semibold text-[var(--md-primary)] tracking-wide">
+                            Skor Kesesuaian CV dengan Posisi
+                          </div>
+                          <div className="text-base font-semibold text-[var(--text-primary)] mt-1">
+                            {app.job_title}{' '}
+                            <span className="font-normal text-[var(--text-muted)]">
+                              ({app.department})
+                            </span>
+                          </div>
+                        </div>
+                        <span className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
+                          {matchScore}
+                          <span className="text-sm font-medium text-[var(--text-muted)]">/100</span>
+                        </span>
+                      </div>
+
+                      <div className="h-2.5 w-full rounded-full bg-[var(--md-surface-container-highest)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.max(4, Math.min(100, matchScore))}%`,
+                            backgroundColor: barColor,
+                          }}
+                        />
+                      </div>
+
+                      <p className="m-0 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {cvAnalysis.ai_explanation}
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        {Array.isArray(cvAnalysis.strengths) && cvAnalysis.strengths.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-semibold uppercase tracking-wide text-[var(--text-primary)]">
+                              Kesesuaian / Kelebihan CV
+                            </div>
+                            <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                              {cvAnalysis.strengths.map((st, idx) => (
+                                <li key={idx}>{st}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {Array.isArray(cvAnalysis.missing_qualifications) &&
+                          cvAnalysis.missing_qualifications.length > 0 && (
+                            <div className="space-y-2">
+                              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--md-warning)]">
+                                Kualifikasi yang Belum Tercantum
+                              </div>
+                              <ul className="list-disc pl-5 m-0 space-y-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                                {cvAnalysis.missing_qualifications.map((mq, idx) => (
+                                  <li key={idx}>{mq}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                      </div>
                     </div>
-                    <p className="m-0 leading-relaxed">{cvAnalysis.ai_explanation}</p>
+                  )}
+
+                  {/* Dokumen CV Kandidat */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[var(--text-muted)]">
+                        Dokumen CV yang Dikirim Kandidat
+                      </div>
+                      {cvDoc ? (
+                        <div className="mt-1">
+                          <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            {cvDoc.file_name}
+                          </div>
+                          <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                            {cvDoc.file_size ? `${Math.max(1, Math.round(cvDoc.file_size / 1024))} KB · ` : ''}
+                            Diunggah{' '}
+                            {new Date(cvDoc.created_at).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-sm text-[var(--text-muted)] mt-1">
+                          Kandidat melamar tanpa melampirkan dokumen CV.
+                        </div>
+                      )}
+                    </div>
+
+                    {cvDoc && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptics.tap();
+                          setCvViewerOpen(true);
+                        }}
+                        className="btn-primary text-xs px-4 min-h-[40px]"
+                      >
+                        <span>Lihat CV Kandidat</span>
+                      </button>
+                    )}
                   </div>
-                )}
-              </div>
-            )}
+
+                  {/* Biodata Kandidat */}
+                  <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Email</div>
+                      <div className="text-sm font-medium text-[var(--text-primary)] mt-1">
+                        {app.email || '-'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Telepon</div>
+                      <div className="text-sm font-medium text-[var(--text-primary)] mt-1 tabular-nums">
+                        {app.phone || '-'}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Pendidikan</div>
+                      <div className="text-sm font-medium text-[var(--text-primary)] mt-1 leading-relaxed">
+                        {app.education || '-'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Pengalaman Kerja</div>
+                      <div className="text-sm font-medium text-[var(--text-primary)] mt-1 leading-relaxed">
+                        {app.work_experience || '-'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-[var(--text-muted)]">Keahlian</div>
+                      {app.skills ? (
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {String(app.skills)
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((skill) => (
+                              <span
+                                key={skill}
+                                className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--md-surface-container)] text-[var(--text-primary)] border border-[var(--card-border)]"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                        </div>
+                      ) : (
+                        <div className="text-sm font-medium text-[var(--text-primary)] mt-1">-</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Modal Pratinjau Isi CV Kandidat */}
+                  <Modal
+                    open={cvViewerOpen}
+                    onClose={() => setCvViewerOpen(false)}
+                    title={cvDoc ? `CV: ${cvDoc.file_name}` : 'CV Kandidat'}
+                    maxWidth="max-w-3xl"
+                  >
+                    <div className="space-y-4">
+                      <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] max-h-[60vh] overflow-y-auto">
+                        <pre className="whitespace-pre-wrap break-words font-sans text-xs sm:text-sm leading-relaxed text-[var(--text-primary)] m-0">
+                          {cvDoc?.extracted_text || 'Teks dokumen CV tidak tersedia.'}
+                        </pre>
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setCvViewerOpen(false)}
+                          className="btn-secondary text-xs"
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    </div>
+                  </Modal>
+                </div>
+              );
+            })()}
 
             {activeTab === 'transcript' && (
               <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -953,23 +1167,13 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
             {activeTab === 'schedules' && (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-base sm:text-lg font-semibold m-0">
-                      Jadwal Wawancara Lanjutan
-                    </h2>
-                    <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                      Atur sesi wawancara video atau tatap muka beserta tautan Google Calendar dan undangan <code>.ics</code>.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={openNewScheduleModal}
-                    className="btn-primary text-xs"
-                  >
-                    <CalendarPlus size={15} aria-hidden="true" />
-                    <span>Tambah Jadwal</span>
-                  </button>
+                <div>
+                  <h2 className="font-display text-base sm:text-lg font-semibold m-0">
+                    Jadwal Wawancara Lanjutan
+                  </h2>
+                  <p className="text-sm text-[var(--text-secondary)] m-0 mt-1 leading-relaxed">
+                    Atur sesi wawancara video atau tatap muka beserta tautan Google Calendar dan undangan .ics.
+                  </p>
                 </div>
 
                 {schedules.length === 0 ? (
@@ -982,7 +1186,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     <div className="text-sm font-semibold text-[var(--text-primary)]">
                       Belum ada jadwal wawancara lanjutan
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] m-0 max-w-md mx-auto leading-relaxed">
+                    <p className="text-sm text-[var(--text-secondary)] m-0 max-w-md mx-auto leading-relaxed">
                       Buat jadwal wawancara tatap muka atau video conference setelah kandidat lolos seleksi awal.
                     </p>
                   </div>
@@ -993,14 +1197,14 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       return (
                         <article
                           key={sc.id}
-                          className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3 text-xs"
+                          className="p-5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-4 text-sm leading-relaxed"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                              <div className="text-sm font-semibold text-[var(--text-primary)]">
+                              <div className="text-base font-semibold text-[var(--text-primary)]">
                                 {sc.stage_title}
                               </div>
-                              <div className="text-[var(--text-secondary)] mt-0.5">
+                              <div className="text-sm text-[var(--text-secondary)] mt-0.5">
                                 {new Date(sc.scheduled_start).toLocaleString('id-ID', {
                                   weekday: 'long',
                                   day: 'numeric',
@@ -1020,25 +1224,35 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                             <StatusBadge status={sc.status} />
                           </div>
 
-                          <div className="space-y-1 text-[var(--text-secondary)]">
-                            <div className="flex items-center gap-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[var(--text-secondary)]">
+                            <div className="sm:col-span-2 flex items-center gap-2">
                               {sc.interview_mode === 'onsite' ? (
-                                <MapPin size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                                <MapPin size={15} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
                               ) : (
-                                <Video size={14} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                                <Video size={15} className="text-[var(--md-primary)] shrink-0" aria-hidden="true" />
                               )}
-                              <span className="break-all">{sc.location_or_url}</span>
+                              <span className="font-medium text-[var(--text-primary)] break-all">
+                                {sc.location_or_url}
+                              </span>
                             </div>
                             {sc.interviewer_name && (
                               <div>
-                                <strong className="text-[var(--text-primary)]">Pewawancara:</strong>{' '}
-                                {sc.interviewer_name}
+                                <div className="text-xs font-medium text-[var(--text-muted)]">
+                                  Pewawancara
+                                </div>
+                                <div className="text-sm font-medium text-[var(--text-primary)] mt-0.5">
+                                  {sc.interviewer_name}
+                                </div>
                               </div>
                             )}
                             {sc.candidate_instructions && (
                               <div>
-                                <strong className="text-[var(--text-primary)]">Instruksi kandidat:</strong>{' '}
-                                {sc.candidate_instructions}
+                                <div className="text-xs font-medium text-[var(--text-muted)]">
+                                  Instruksi Kandidat
+                                </div>
+                                <div className="text-sm text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                                  {sc.candidate_instructions}
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1348,6 +1562,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
           open={reviewModalOpen}
           title="Tinjauan HR & Pembaruan Status"
           onClose={closeReviewModal}
+          maxWidth={reviewForm.status === 'Shortlisted' ? 'max-w-2xl' : undefined}
         >
           <form onSubmit={handleSaveReview} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1355,7 +1570,16 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 id="hr-status"
                 label="Status Lamaran"
                 value={reviewForm.status}
-                onChange={(val) => setReviewForm((prev) => ({ ...prev, status: val }))}
+                onChange={(val) => {
+                  if (val === 'Shortlisted') {
+                    setScheduleForm((prev) =>
+                      prev.scheduledStart && prev.scheduledEnd
+                        ? { ...prev, interviewerName: prev.interviewerName || reviewForm.actorName || defaultReviewerName }
+                        : createDefaultScheduleForm(reviewForm.actorName || defaultReviewerName)
+                    );
+                  }
+                  setReviewForm((prev) => ({ ...prev, status: val }));
+                }}
                 options={STATUS_SELECT_OPTIONS}
               />
 
@@ -1376,78 +1600,239 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               </div>
             </div>
 
-            <div>
-              <label htmlFor="hr-score" className="field-label">
-                Koreksi Skor HR (Opsional, 0 hingga 100)
-              </label>
-              <input
-                id="hr-score"
-                type="number"
-                min={0}
-                max={100}
-                className="input-field font-mono-num"
-                value={reviewForm.hrOverrideScore}
-                onChange={(e) =>
-                  setReviewForm((prev) => ({ ...prev, hrOverrideScore: e.target.value }))
-                }
-                placeholder="Kosongkan untuk mempertahankan skor sistem"
-              />
-            </div>
+            {reviewForm.status === 'Shortlisted' ? (
+              <>
+                <div className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label htmlFor="review-sched-title" className="field-label">
+                        Nama Tahap Wawancara
+                      </label>
+                      <input
+                        id="review-sched-title"
+                        type="text"
+                        className="input-field"
+                        value={scheduleForm.stageTitle}
+                        onChange={(e) =>
+                          setScheduleForm((prev) => ({ ...prev, stageTitle: e.target.value }))
+                        }
+                        placeholder="Misalnya: Wawancara User & Tech Lead"
+                        required
+                      />
+                    </div>
 
-            <div>
-              <label htmlFor="hr-notes" className="field-label">
-                Catatan Keputusan Internal HR (Hanya Internal)
-              </label>
-              <textarea
-                id="hr-notes"
-                rows={2}
-                className="input-field"
-                value={reviewForm.hrNotes}
-                onChange={(e) => setReviewForm((prev) => ({ ...prev, hrNotes: e.target.value }))}
-                placeholder="Alasan perubahan status untuk audit internal tim HR..."
-              />
-            </div>
+                    <CustomSelect
+                      id="review-sched-mode"
+                      label="Metode Pelaksanaan"
+                      value={scheduleForm.interviewMode}
+                      onChange={(val) =>
+                        setScheduleForm((prev) => ({ ...prev, interviewMode: val }))
+                      }
+                      options={MODE_OPTIONS}
+                    />
 
-            <div>
-              <label htmlFor="hr-public-msg" className="field-label">
-                Pesan Tambahan untuk Kandidat di Email (Opsional)
-              </label>
-              <textarea
-                id="hr-public-msg"
-                rows={2}
-                className="input-field"
-                value={reviewForm.publicCandidateMessage}
-                onChange={(e) =>
-                  setReviewForm((prev) => ({ ...prev, publicCandidateMessage: e.target.value }))
-                }
-                placeholder="Pesan sopan yang boleh dibaca kandidat apabila status berubah..."
-              />
-            </div>
+                    <div>
+                      <label htmlFor="review-sched-start" className="field-label">
+                        Waktu Mulai
+                      </label>
+                      <input
+                        id="review-sched-start"
+                        type="datetime-local"
+                        className="input-field font-mono-num"
+                        value={scheduleForm.scheduledStart}
+                        onChange={(e) =>
+                          setScheduleForm((prev) => ({ ...prev, scheduledStart: e.target.value }))
+                        }
+                        required
+                      />
+                    </div>
 
-            <label
-              htmlFor="hr-send-email"
-              className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
-            >
-              <input
-                id="hr-send-email"
-                type="checkbox"
-                checked={reviewForm.sendEmail}
-                onChange={(e) =>
-                  setReviewForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
-                }
-                className="w-4 h-4"
-              />
-              <span>Kirim email pemberitahuan otomatis ke kandidat jika status berubah</span>
-            </label>
+                    <div>
+                      <label htmlFor="review-sched-end" className="field-label">
+                        Waktu Selesai
+                      </label>
+                      <input
+                        id="review-sched-end"
+                        type="datetime-local"
+                        className="input-field font-mono-num"
+                        value={scheduleForm.scheduledEnd}
+                        onChange={(e) =>
+                          setScheduleForm((prev) => ({ ...prev, scheduledEnd: e.target.value }))
+                        }
+                        required
+                      />
+                    </div>
 
-            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-              <button type="button" onClick={closeReviewModal} className="btn-ghost">
-                Batal
-              </button>
-              <button type="submit" className="btn-primary" disabled={savingReview}>
-                {savingReview ? 'Menyimpan...' : 'Simpan Keputusan HR'}
-              </button>
-            </div>
+                    <CustomSelect
+                      id="review-sched-tz"
+                      label="Zona Waktu"
+                      value={scheduleForm.timezone}
+                      onChange={(val) =>
+                        setScheduleForm((prev) => ({ ...prev, timezone: val }))
+                      }
+                      options={TIMEZONE_OPTIONS}
+                    />
+
+                    <div>
+                      <label htmlFor="review-sched-interviewer" className="field-label">
+                        Pewawancara (PIC)
+                      </label>
+                      <input
+                        id="review-sched-interviewer"
+                        type="text"
+                        className="input-field"
+                        value={scheduleForm.interviewerName}
+                        onChange={(e) =>
+                          setScheduleForm((prev) => ({ ...prev, interviewerName: e.target.value }))
+                        }
+                        placeholder="Nama pewawancara atau panel"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="review-sched-loc" className="field-label">
+                      {scheduleForm.interviewMode === 'onsite'
+                        ? 'Alamat Lengkap Kantor / Ruang Rapat'
+                        : 'Tautan Video Conference (Google Meet / Zoom / Teams)'}
+                    </label>
+                    <input
+                      id="review-sched-loc"
+                      type="text"
+                      className="input-field"
+                      value={scheduleForm.locationOrUrl}
+                      onChange={(e) =>
+                        setScheduleForm((prev) => ({ ...prev, locationOrUrl: e.target.value }))
+                      }
+                      placeholder={
+                        scheduleForm.interviewMode === 'onsite'
+                          ? 'Gedung Menara Utama Lt. 12, Jakarta Selatan'
+                          : 'https://meet.google.com/...'
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="review-sched-inst" className="field-label">
+                      Instruksi Persiapan untuk Kandidat (Opsional)
+                    </label>
+                    <textarea
+                      id="review-sched-inst"
+                      rows={2}
+                      className="input-field"
+                      value={scheduleForm.candidateInstructions}
+                      onChange={(e) =>
+                        setScheduleForm((prev) => ({
+                          ...prev,
+                          candidateInstructions: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <label
+                    htmlFor="review-sched-email"
+                    className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    <input
+                      id="review-sched-email"
+                      type="checkbox"
+                      checked={scheduleForm.sendEmail}
+                      onChange={(e) =>
+                        setScheduleForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                      }
+                      className="w-4 h-4"
+                    />
+                    <span>Kirim email undangan beserta lampiran kalender (.ics) kepada kandidat</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                  <button type="button" onClick={closeReviewModal} className="btn-ghost">
+                    Batal
+                  </button>
+                  <button type="submit" className="btn-primary" disabled={savingReview}>
+                    {savingReview ? 'Menyimpan...' : 'Simpan & Undang Kandidat'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="hr-score" className="field-label">
+                    Koreksi Skor HR (Opsional, 0 hingga 100)
+                  </label>
+                  <input
+                    id="hr-score"
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="input-field font-mono-num"
+                    value={reviewForm.hrOverrideScore}
+                    onChange={(e) =>
+                      setReviewForm((prev) => ({ ...prev, hrOverrideScore: e.target.value }))
+                    }
+                    placeholder="Kosongkan untuk mempertahankan skor sistem"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="hr-notes" className="field-label">
+                    Catatan Keputusan Internal HR (Hanya Internal)
+                  </label>
+                  <textarea
+                    id="hr-notes"
+                    rows={2}
+                    className="input-field"
+                    value={reviewForm.hrNotes}
+                    onChange={(e) => setReviewForm((prev) => ({ ...prev, hrNotes: e.target.value }))}
+                    placeholder="Alasan perubahan status untuk audit internal tim HR..."
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="hr-public-msg" className="field-label">
+                    Pesan Tambahan untuk Kandidat di Email (Opsional)
+                  </label>
+                  <textarea
+                    id="hr-public-msg"
+                    rows={2}
+                    className="input-field"
+                    value={reviewForm.publicCandidateMessage}
+                    onChange={(e) =>
+                      setReviewForm((prev) => ({ ...prev, publicCandidateMessage: e.target.value }))
+                    }
+                    placeholder="Pesan sopan yang boleh dibaca kandidat apabila status berubah..."
+                  />
+                </div>
+
+                <label
+                  htmlFor="hr-send-email"
+                  className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  <input
+                    id="hr-send-email"
+                    type="checkbox"
+                    checked={reviewForm.sendEmail}
+                    onChange={(e) =>
+                      setReviewForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                    }
+                    className="w-4 h-4"
+                  />
+                  <span>Kirim email pemberitahuan otomatis ke kandidat jika status berubah</span>
+                </label>
+
+                <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                  <button type="button" onClick={closeReviewModal} className="btn-ghost">
+                    Batal
+                  </button>
+                  <button type="submit" className="btn-primary" disabled={savingReview}>
+                    {savingReview ? 'Menyimpan...' : 'Simpan Keputusan HR'}
+                  </button>
+                </div>
+              </>
+            )}
           </form>
         </Modal>
 
@@ -1659,8 +2044,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     .filter((a) => {
       if (positionFilter !== 'ALL' && a.job_title !== positionFilter) return false;
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
-      if (interviewFilter === 'done' && a.interview_score == null) return false;
-      if (interviewFilter === 'pending' && a.interview_score != null) return false;
       if (
         search &&
         !`${a.candidate_name} ${a.candidate_email} ${a.job_title}`
@@ -1680,8 +2063,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const hasActiveFilters =
     Boolean(search) ||
     positionFilter !== 'ALL' ||
-    statusFilter !== 'ALL' ||
-    interviewFilter !== 'ALL';
+    statusFilter !== 'ALL';
 
   return (
     <div className="space-y-6">
@@ -1719,7 +2101,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <CustomSelect
                 id="app-position"
                 ariaLabel="Filter posisi"
@@ -1735,15 +2117,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 value={statusFilter}
                 onChange={setStatusFilter}
                 options={FILTER_STATUS_OPTIONS}
-                searchable={false}
-              />
-
-              <CustomSelect
-                id="app-interview"
-                ariaLabel="Filter status wawancara"
-                value={interviewFilter}
-                onChange={setInterviewFilter}
-                options={INTERVIEW_FILTER_OPTIONS}
                 searchable={false}
               />
 
@@ -1801,7 +2174,6 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       setSearch('');
                       setPositionFilter('ALL');
                       setStatusFilter('ALL');
-                      setInterviewFilter('ALL');
                     }}
                     className="text-xs font-semibold text-[var(--md-primary)] hover:underline bg-transparent border-0 cursor-pointer p-0"
                   >
@@ -2056,12 +2428,12 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                           className="accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
                         />
                       </th>
-                      <th className="py-3 pr-4">Kandidat</th>
-                      <th className="py-3 px-3">Posisi</th>
-                      <th className="py-3 px-3">Skor CV</th>
-                      <th className="py-3 px-3">Skor Wawancara</th>
-                      <th className="py-3 px-3">Status</th>
-                      <th className="py-3 pl-3 text-right">Aksi</th>
+                      <th className="py-3 pr-4 text-center">Kandidat</th>
+                      <th className="py-3 px-3 text-center">Posisi</th>
+                      <th className="py-3 px-3 text-center">Skor CV</th>
+                      <th className="py-3 px-3 text-center">Skor Wawancara AI</th>
+                      <th className="py-3 px-3 text-center">Status</th>
+                      <th className="py-3 pl-3 text-center">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--card-border)]">
@@ -2076,7 +2448,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                             className="accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
                           />
                         </td>
-                        <td className="py-3.5 pr-4">
+                        <td className="py-3.5 pr-4 text-center">
                           <div className="font-semibold text-[var(--text-primary)]">
                             {maskName(a.id, a.candidate_name)}
                           </div>
@@ -2084,26 +2456,26 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                             {maskEmail(a.candidate_email)}
                           </div>
                         </td>
-                        <td className="py-3.5 px-3 font-medium text-[var(--text-primary)]">
+                        <td className="py-3.5 px-3 text-center font-medium text-[var(--text-primary)]">
                           {a.job_title}
                         </td>
-                        <td className="py-3.5 px-3 font-mono-num text-xs font-semibold text-[var(--text-primary)]">
+                        <td className="py-3.5 px-3 text-center font-mono-num text-xs font-semibold text-[var(--text-primary)]">
                           {a.cv_match_score != null ? `${a.cv_match_score}/100` : '-'}
                         </td>
-                        <td className="py-3.5 px-3 font-mono-num text-xs font-semibold text-[var(--md-primary)]">
+                        <td className="py-3.5 px-3 text-center font-mono-num text-xs font-semibold text-[var(--md-primary)]">
                           {a.interview_score != null ? `${a.interview_score}/100` : 'Belum selesai'}
                         </td>
-                        <td className="py-3.5 px-3">
+                        <td className="py-3.5 px-3 text-center">
                           <StatusBadge status={a.status} />
                         </td>
-                        <td className="py-3.5 pl-3 text-right">
+                        <td className="py-3.5 pl-3 text-center">
                           <button
                             type="button"
                             onClick={() => {
                               haptics.tap();
                               onSelectApp(a.id);
                             }}
-                            className="btn-ghost text-xs px-3"
+                            className="btn-ghost text-xs px-3 mx-auto"
                           >
                             <span>Detail</span>
                             <ArrowRight size={14} aria-hidden="true" />

@@ -146,6 +146,13 @@ export const api = {
   getCompanyCvScreening: () => request('/company/cv-screening'),
   getCompanyComparison: (jobId) =>
     request(`/company/comparison${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`),
+  getCompanyComparisonEvidence: (applicationIds) =>
+    request(`/company/comparison/evidence?applicationIds=${encodeURIComponent(applicationIds.join(','))}`),
+  generateCompanyComparisonInsights: ({ jobId, applicationIds }) =>
+    request('/company/comparison/insights', {
+      method: 'POST',
+      body: JSON.stringify({ jobId, applicationIds }),
+    }),
   getCompanyReports: () => request('/company/reports'),
   getCompanyRecruitmentReports: () => request('/company/reports'),
   getCompanySettings: () => request('/company/settings'),

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useApp } from '../../contexts/AppContext';
 import haptics from '../../utils/haptics';
 
 export function BrandLogo({ compact = false, dark = false }) {
@@ -84,6 +85,8 @@ export function ScoreRing({
 }
 
 export function StatusBadge({ status }) {
+  const { user } = useApp();
+  const isCompany = user?.role === 'company';
   const s = String(status || '').toLowerCase();
   let cls = 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--card-border)]';
   let label = status || 'Menunggu';
@@ -100,9 +103,9 @@ export function StatusBadge({ status }) {
   } else if (['in_progress', 'interview pending', 'interview completed', 'cv screening', 'hr review', 'applied', 'rescheduled'].includes(s)) {
     cls = 'bg-[var(--color-warning-soft)] text-[var(--md-warning)] border border-[var(--color-warning-border)]';
     if (s === 'in_progress') label = 'Berlangsung';
-    if (s === 'applied') label = 'Lamaran Terkirim';
+    if (s === 'applied') label = isCompany ? 'Belum Ditinjau' : 'Lamaran Terkirim';
     if (s === 'cv screening' || s === 'interview pending' || s === 'interview completed' || s === 'hr review') {
-      label = 'Sedang Ditinjau';
+      label = isCompany ? 'Belum Ditinjau' : 'Sedang Ditinjau';
     }
     if (s === 'rescheduled') label = 'Dijadwal Ulang';
   } else if (['inactive', 'nonaktif', 'rejected', 'archived', 'abandoned', 'cancelled'].includes(s)) {

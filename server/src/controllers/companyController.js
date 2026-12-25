@@ -4,6 +4,7 @@ import { DEFAULT_RUBRIC } from '../validators/schemas.js';
 import { recordAuditLog, createNotification } from '../middleware/auth.js';
 import { enrichScheduleWithCalendar } from './collaborationController.js';
 import { sendApplicationStatusEmail } from '../services/email/emailService.js';
+import { generateComparativeInsights } from '../services/ai/comparisonInsightsService.js';
 
 const jobRubricWeightsSchema = z
   .object({
@@ -519,7 +520,7 @@ export async function getCompanyApplicantDetail(req, res, next) {
     }
     const app = appRes.rows[0];
 
-    const [cvRes, intRes, eventsRes, notesRes, statusLogsRes, schedulesRes, emailLogsRes] =
+    const [cvRes, docRes, intRes, eventsRes, notesRes, statusLogsRes, schedulesRes, emailLogsRes] =
       await Promise.all([
         query(
           `SELECT * FROM cv_analyses
@@ -527,6 +528,22 @@ export async function getCompanyApplicantDetail(req, res, next) {
            ORDER BY analyzed_at DESC LIMIT 1`,
           [applicationId, app.candidate_id]
         ),
+        app.document_id
+          ? query(
+              `SELECT id, file_name, file_type, file_size, extracted_text, created_at
+               FROM candidate_documents
+               WHERE id = $1
+               LIMIT 1`,
+              [app.document_id]
+            )
+          : query(
+              `SELECT id, file_name, file_type, file_size, extracted_text, created_at
+               FROM candidate_documents
+               WHERE candidate_id = $1
+               ORDER BY created_at DESC
+               LIMIT 1`,
+              [app.candidate_id]
+            ),
         query(
           `SELECT * FROM interviews
            WHERE application_id = $1
@@ -646,6 +663,7 @@ export async function getCompanyApplicantDetail(req, res, next) {
       data: {
         application: app,
         cvAnalysis,
+        cvDocument: docRes.rows[0] || null,
         interview: intRes.rows[0] || null,
         assessment,
         xaiExplanation,
@@ -832,18 +850,28 @@ export async function getCompanyCandidateComparison(req, res, next) {
 
     const { rows } = await query(
       `SELECT a.id AS application_id, a.status AS application_status, a.job_id,
-              j.title AS job_title,
-              cp.full_name AS candidate_name, cp.work_experience, cp.skills,
+              j.title AS job_title, j.department AS job_department,
+              j.rubric_weights AS job_rubric_weights,
+              cp.full_name AS candidate_name, cp.email AS candidate_email,
+              cp.work_experience, cp.skills,
               COALESCE(ca.match_score, 0) AS cv_match_score,
               ca.strengths AS cv_strengths,
               ca.missing_qualifications AS cv_gaps,
+              i.id AS interview_id,
               i.status AS interview_status,
+              i.completed_at AS interview_completed_at,
+              COALESCE(i.duration_seconds, 0) AS duration_seconds,
+              COALESCE(qa_stats.total_questions, 0)::int AS total_questions,
+              COALESCE(qa_stats.answered_count, 0)::int AS answered_count,
+              (i.status = 'completed' AND ia.id IS NOT NULL AND COALESCE(qa_stats.answered_count, 0) > 0) AS is_interview_complete,
               COALESCE(ia.hr_override_score, ia.overall_score, 0) AS overall_score,
               COALESCE(ia.technical_score, 0) AS technical_score,
               COALESCE(ia.problem_solving_score, 0) AS problem_solving_score,
               COALESCE(ia.communication_score, 0) AS communication_score,
               COALESCE(ia.conceptual_score, 0) AS conceptual_score,
               COALESCE(ia.relevance_score, 0) AS relevance_score,
+              COALESCE(ia.integrity_score, 100) AS integrity_score,
+              ia.integrity_metrics,
               ia.verdict, ia.overall_summary,
               ia.strengths, ia.improvement_areas
        FROM applications a
@@ -854,14 +882,191 @@ export async function getCompanyCandidateComparison(req, res, next) {
          WHERE application_id = a.id OR candidate_id = a.candidate_id
          ORDER BY analyzed_at DESC LIMIT 1
        ) ca ON TRUE
-       LEFT JOIN interviews i ON i.application_id = a.id AND i.status = 'completed'
+       LEFT JOIN LATERAL (
+         SELECT id, status, completed_at, duration_seconds
+         FROM interviews
+         WHERE application_id = a.id
+         ORDER BY (status = 'completed') DESC, started_at DESC
+         LIMIT 1
+       ) i ON TRUE
        LEFT JOIN interview_assessments ia ON ia.interview_id = i.id
+       LEFT JOIN LATERAL (
+         SELECT
+           COUNT(q.id)::int AS total_questions,
+           COUNT(ans.id) FILTER (
+             WHERE TRIM(COALESCE(ans.answer_text, '')) <> ''
+               AND LOWER(TRIM(ans.answer_text)) <> '[dilewati]'
+           )::int AS answered_count
+         FROM interview_questions q
+         LEFT JOIN interview_answers ans ON ans.question_id = q.id
+         WHERE q.interview_id = i.id
+       ) qa_stats ON TRUE
        WHERE a.company_id = $1 ${jobFilter}
-       ORDER BY overall_score DESC, cv_match_score DESC`,
+       ORDER BY is_interview_complete DESC, overall_score DESC, a.created_at DESC`,
       params
     );
 
     return res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getCompanyComparisonEvidence(req, res, next) {
+  try {
+    const companyId = req.auth.companyId;
+    const rawIds = String(req.query.applicationIds || '')
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .slice(0, 5);
+
+    if (rawIds.length === 0) {
+      return res.json({ success: true, data: {} });
+    }
+
+    const { rows: appRows } = await query(
+      `SELECT a.id AS application_id, i.id AS interview_id
+       FROM applications a
+       LEFT JOIN LATERAL (
+         SELECT id FROM interviews
+         WHERE application_id = a.id AND status = 'completed'
+         ORDER BY completed_at DESC NULLS LAST, started_at DESC
+         LIMIT 1
+       ) i ON TRUE
+       WHERE a.company_id = $1 AND a.id = ANY($2::int[])`,
+      [companyId, rawIds]
+    );
+
+    const interviewIds = appRows.map((r) => r.interview_id).filter(Boolean);
+    const appByInterview = new Map(
+      appRows.filter((r) => r.interview_id).map((r) => [r.interview_id, r.application_id])
+    );
+
+    const evidenceMap = {};
+    for (const r of appRows) {
+      evidenceMap[r.application_id] = {
+        interview_id: r.interview_id || null,
+        questions_and_answers: [],
+      };
+    }
+
+    if (interviewIds.length > 0) {
+      const { rows: qaRows } = await query(
+        `SELECT q.id, q.interview_id, q.turn_number, q.stage, q.difficulty, q.topic, q.question_text,
+                ans.answer_text, ans.technical_accuracy, ans.conceptual_understanding,
+                ans.answer_relevance, ans.problem_solving, ans.communication,
+                ans.answer_quality, ans.answer_summary, ans.strengths, ans.gaps
+         FROM interview_questions q
+         LEFT JOIN interview_answers ans ON ans.question_id = q.id
+         WHERE q.interview_id = ANY($1::int[])
+         ORDER BY q.interview_id ASC, q.turn_number ASC`,
+        [interviewIds]
+      );
+
+      for (const qa of qaRows) {
+        const appId = appByInterview.get(qa.interview_id);
+        if (appId && evidenceMap[appId]) {
+          evidenceMap[appId].questions_and_answers.push(qa);
+        }
+      }
+    }
+
+    return res.json({ success: true, data: evidenceMap });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function generateCompanyComparisonInsights(req, res, next) {
+  try {
+    const companyId = req.auth.companyId;
+    const jobId = Number(req.body?.jobId);
+    const applicationIds = Array.isArray(req.body?.applicationIds)
+      ? req.body.applicationIds.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+      : [];
+
+    const uniqueIds = [...new Set(applicationIds)];
+    if (!Number.isInteger(jobId) || jobId <= 0) {
+      return res.status(400).json({ success: false, message: 'Pilih posisi pekerjaan terlebih dahulu.' });
+    }
+    if (uniqueIds.length < 2 || uniqueIds.length > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Pilih minimal 2 dan maksimal 5 kandidat untuk dianalisis.',
+      });
+    }
+
+    const { rows: candidateRows } = await query(
+      `SELECT a.id AS application_id, a.job_id,
+              j.title AS job_title, j.department AS job_department, j.rubric_weights,
+              cp.full_name AS candidate_name,
+              i.id AS interview_id, i.status AS interview_status,
+              COALESCE(ia.hr_override_score, ia.overall_score, 0) AS overall_score,
+              COALESCE(ia.technical_score, 0) AS technical_score,
+              COALESCE(ia.conceptual_score, 0) AS conceptual_score,
+              COALESCE(ia.relevance_score, 0) AS relevance_score,
+              COALESCE(ia.problem_solving_score, 0) AS problem_solving_score,
+              COALESCE(ia.communication_score, 0) AS communication_score,
+              COALESCE(ia.integrity_score, 100) AS integrity_score,
+              ia.verdict, ia.overall_summary, ia.strengths, ia.improvement_areas
+       FROM applications a
+       JOIN candidate_profiles cp ON cp.id = a.candidate_id
+       JOIN jobs j ON j.id = a.job_id
+       JOIN interviews i ON i.application_id = a.id AND i.status = 'completed'
+       JOIN interview_assessments ia ON ia.interview_id = i.id
+       WHERE a.company_id = $1 AND a.job_id = $2 AND a.id = ANY($3::int[])
+       ORDER BY overall_score DESC`,
+      [companyId, jobId, uniqueIds]
+    );
+
+    if (candidateRows.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Minimal 2 kandidat dengan sesi wawancara lengkap dibutuhkan untuk AI Comparative Insights.',
+      });
+    }
+
+    const interviewIds = candidateRows.map((c) => c.interview_id);
+    const { rows: qaRows } = await query(
+      `SELECT q.interview_id, q.turn_number, q.question_text,
+              ans.answer_text, ans.technical_accuracy, ans.conceptual_understanding,
+              ans.answer_relevance, ans.problem_solving, ans.communication,
+              ans.answer_summary
+       FROM interview_questions q
+       LEFT JOIN interview_answers ans ON ans.question_id = q.id
+       WHERE q.interview_id = ANY($1::int[])
+       ORDER BY q.interview_id ASC, q.turn_number ASC`,
+      [interviewIds]
+    );
+
+    const qaByInterview = new Map();
+    for (const qa of qaRows) {
+      if (!qaByInterview.has(qa.interview_id)) qaByInterview.set(qa.interview_id, []);
+      qaByInterview.get(qa.interview_id).push(qa);
+    }
+
+    const enrichedCandidates = candidateRows.map((c) => ({
+      ...c,
+      questions_and_answers: qaByInterview.get(c.interview_id) || [],
+    }));
+
+    const aiRes = await generateComparativeInsights({
+      jobTitle: candidateRows[0].job_title,
+      department: candidateRows[0].job_department,
+      rubricWeights: candidateRows[0].rubric_weights,
+      candidates: enrichedCandidates,
+    });
+
+    if (!aiRes.ok) {
+      return res.status(503).json({
+        success: false,
+        message: 'Analisis AI sementara tidak tersedia. Data skor dan grafik tetap dapat digunakan, silakan coba lagi.',
+        detail: aiRes.error,
+      });
+    }
+
+    return res.json({ success: true, data: aiRes.data });
   } catch (err) {
     next(err);
   }

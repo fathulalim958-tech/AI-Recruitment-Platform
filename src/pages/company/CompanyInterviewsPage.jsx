@@ -226,7 +226,7 @@ export default function CompanyInterviewsPage({ onOpenApplicant }) {
                     <th className="py-3 pr-4">Kandidat</th>
                     <th className="py-3 px-3">Posisi Lowongan</th>
                     <th className="py-3 px-3">Durasi</th>
-                    <th className="py-3 px-3">Skor Wawancara</th>
+                    <th className="py-3 px-3">Skor Wawancara AI</th>
                     <th className="py-3 px-3">Status Lamaran</th>
                     <th className="py-3 pl-3 text-right">Aksi</th>
                   </tr>

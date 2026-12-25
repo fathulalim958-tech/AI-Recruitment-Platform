@@ -46,7 +46,7 @@ export default function AnalyticsPage({ onStartInterview }) {
       <div className="space-y-6">
         <PageHeader
           title="Analisis Performa"
-          subtitle="Pantau perkembangan skor wawancara dan kekuatan kompetensi Anda dari waktu ke waktu."
+          subtitle="Pantau perkembangan skor wawancara AI dan kekuatan kompetensi Anda dari waktu ke waktu."
         />
         <EmptyState
           icon={BarChart3}
@@ -129,7 +129,7 @@ export default function AnalyticsPage({ onStartInterview }) {
             viewBox={`0 0 ${W} ${H}`}
             className="w-full h-56 block"
             role="img"
-            aria-label="Grafik perkembangan skor wawancara"
+            aria-label="Grafik perkembangan skor wawancara AI"
           >
             <defs>
               <linearGradient id="perfArea" x1="0" y1="0" x2="0" y2="1">

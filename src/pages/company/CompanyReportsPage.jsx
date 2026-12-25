@@ -104,7 +104,7 @@ export default function CompanyReportsPage() {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
         <div className="md:col-span-5 surface-card p-5 flex flex-col items-center justify-center text-center">
           <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">
-            Rata-rata Skor Wawancara
+            Rata-rata Skor Wawancara AI
           </div>
           <ScoreGauge
             score={report.summary.average_score || 0}

@@ -29,7 +29,7 @@ import { speakText, stopSpeaking } from '../services/speech/tts';
 import { createIntegrityMonitor } from '../services/proctoring/faceMonitor';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader } from '../components/common/UIPrimitives';
+import { PageHeader, Modal } from '../components/common/UIPrimitives';
 import ScoreGauge, { InterviewScoreGuide } from '../components/common/ScoreGauge';
 import InterviewerAvatar3D from '../components/avatar/InterviewerAvatar3D';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -45,6 +45,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJob, setSelectedJob] = useState(null);
+  const [detailJob, setDetailJob] = useState(null);
 
   // Upload CV & Confirmation state
   const [dragActive, setDragActive] = useState(false);
@@ -616,7 +617,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 score={rep.score || 0}
                 size="md"
                 label={rep.verdict || undefined}
-                caption="Skor wawancara"
+                caption="Skor wawancara AI"
                 showDescription
               />
             </div>
@@ -1409,27 +1410,6 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     </div>
                   )}
 
-                  {(job.opened_at || job.closed_at) && (
-                    <div className="text-xs text-[var(--text-muted)]">
-                      Periode:{' '}
-                      {job.opened_at
-                        ? new Date(job.opened_at).toLocaleDateString('id-ID', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })
-                        : 'Sekarang'}{' '}
-                      –{' '}
-                      {job.closed_at
-                        ? new Date(job.closed_at).toLocaleDateString('id-ID', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })
-                        : 'Seterusnya'}
-                    </div>
-                  )}
-
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed m-0 line-clamp-2">
                     {job.description}
                   </p>
@@ -1448,22 +1428,224 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--card-border)]">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-[var(--card-border)]">
                   <span className="text-xs text-[var(--text-muted)]">{job.department}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectJob(job)}
-                    className="btn-primary text-xs px-4 min-h-[38px]"
-                  >
-                    <span>{hasApplied ? 'Lanjutkan Wawancara' : 'Lamar & Wawancara'}</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setDetailJob(job);
+                      }}
+                      className="btn-secondary text-xs px-3.5 min-h-[38px]"
+                    >
+                      <span>Detail</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectJob(job)}
+                      className="btn-primary text-xs px-4 min-h-[38px]"
+                    >
+                      <span>{hasApplied ? 'Lanjutkan Wawancara' : 'Lamar & Wawancara'}</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+
+      {/* Modal Detail Lowongan */}
+      <Modal
+        open={Boolean(detailJob)}
+        onClose={() => setDetailJob(null)}
+        title={detailJob?.title || 'Detail Lowongan'}
+        maxWidth="max-w-2xl"
+      >
+        {detailJob && (() => {
+          const w = detailJob.rubric_weights || null;
+          const rubricItems = w
+            ? [
+                ['Akurasi Teknis', w.technical_accuracy],
+                ['Pemahaman Konsep', w.conceptual_understanding],
+                ['Relevansi Jawaban', w.answer_relevance],
+                ['Pemecahan Masalah', w.problem_solving],
+                ['Komunikasi', w.communication],
+                ['Integritas & Fokus', w.integrity],
+              ].filter(([, val]) => Number(val) > 0)
+            : [];
+
+          return (
+            <div className="space-y-5">
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center font-display font-bold text-lg shrink-0">
+                  {(detailJob.company_name || 'P').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="text-sm font-semibold text-[var(--md-primary)] flex items-center gap-1.5">
+                    <Building2 size={14} aria-hidden="true" />
+                    <span>{detailJob.company_name}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={13} aria-hidden="true" />
+                      {detailJob.location}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Briefcase size={13} aria-hidden="true" />
+                      {detailJob.employment_type} · {detailJob.department}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Globe size={13} aria-hidden="true" />
+                      Wawancara: {detailJob.interview_language === 'en' ? 'Bahasa Inggris' : 'Bahasa Indonesia'}
+                    </span>
+                  </div>
+                  {detailJob.salary_range && (
+                    <div className="text-sm font-semibold text-[var(--text-primary)] pt-0.5">
+                      {detailJob.salary_range}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {(detailJob.min_education || detailJob.min_experience) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[var(--md-surface-container)] border border-[var(--card-border)] text-xs">
+                  {detailJob.min_education && (
+                    <div>
+                      <div className="text-[var(--text-muted)] font-medium">Pendidikan Minimum</div>
+                      <div className="text-[var(--text-primary)] font-semibold mt-0.5">{detailJob.min_education}</div>
+                    </div>
+                  )}
+                  {detailJob.min_experience && (
+                    <div>
+                      <div className="text-[var(--text-muted)] font-medium">Pengalaman</div>
+                      <div className="text-[var(--text-primary)] font-semibold mt-0.5">{detailJob.min_experience}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {detailJob.description && (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Deskripsi Pekerjaan
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-line m-0">
+                    {detailJob.description}
+                  </p>
+                </div>
+              )}
+
+              {detailJob.responsibilities && (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Tanggung Jawab Utama
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-line m-0">
+                    {detailJob.responsibilities}
+                  </p>
+                </div>
+              )}
+
+              {detailJob.requirements?.length > 0 && (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Persyaratan
+                  </h3>
+                  <ul className="list-disc pl-5 m-0 space-y-1 text-sm text-[var(--text-secondary)]">
+                    {detailJob.requirements.map((req, idx) => (
+                      <li key={idx}>{req}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {detailJob.technicalSkills?.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Keahlian Teknis
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailJob.technicalSkills.map((sk) => (
+                      <span
+                        key={sk}
+                        className="px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                      >
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {detailJob.softSkills?.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Soft Skills
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailJob.softSkills.map((sk) => (
+                      <span
+                        key={sk}
+                        className="px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--md-surface-container)] text-[var(--text-secondary)] border border-[var(--card-border)]"
+                      >
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {rubricItems.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] m-0">
+                    Bobot Penilaian Wawancara AI
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {rubricItems.map(([lbl, val]) => (
+                      <div
+                        key={lbl}
+                        className="px-3 py-2 rounded-xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="text-[var(--text-secondary)] truncate">{lbl}</span>
+                        <span className="font-mono-num font-semibold text-[var(--md-primary)] shrink-0">
+                          {val}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--card-border)]">
+                <button
+                  type="button"
+                  onClick={() => setDetailJob(null)}
+                  className="btn-secondary text-xs"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosen = detailJob;
+                    setDetailJob(null);
+                    handleSelectJob(chosen);
+                  }}
+                  className="btn-primary text-xs px-5"
+                >
+                  <span>
+                    {detailJob.existingApplication ? 'Lanjutkan Wawancara' : 'Lamar & Wawancara'}
+                  </span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 }
