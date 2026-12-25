@@ -112,6 +112,9 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [draggedAppId, setDraggedAppId] = useState(null);
   const [dragOverStatus, setDragOverStatus] = useState(null);
   const [movingAppId, setMovingAppId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkStatus, setBulkStatus] = useState('HR Review');
+  const [bulkSaving, setBulkSaving] = useState(false);
   const [interviewFilter, setInterviewFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
@@ -220,6 +223,56 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       addToast(err.message, 'error');
     } finally {
       setMovingAppId(null);
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = filtered.map((a) => a.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds(allSelected ? [] : visibleIds);
+  };
+
+  const handleBulkUpdateStatus = async () => {
+    if (selectedIds.length === 0) return;
+    const label =
+      KANBAN_COLUMNS.find((opt) => opt.value === bulkStatus)?.label || bulkStatus;
+    haptics.confirm();
+    setBulkSaving(true);
+    try {
+      const results = await Promise.allSettled(
+        selectedIds.map((id) =>
+          api.reviewCompanyApplicant(id, {
+            status: bulkStatus,
+            actorName: defaultReviewerName,
+            sendEmail: false,
+          })
+        )
+      );
+      const succeededIds = selectedIds.filter((_, idx) => results[idx].status === 'fulfilled');
+      const failedCount = results.length - succeededIds.length;
+      if (succeededIds.length > 0) {
+        setApplicants((prev) =>
+          prev.map((item) =>
+            succeededIds.includes(item.id) ? { ...item, status: bulkStatus } : item
+          )
+        );
+        addToast(
+          `${succeededIds.length} pelamar berhasil dipindahkan ke ${label}.`,
+          'success'
+        );
+      }
+      if (failedCount > 0) {
+        addToast(`${failedCount} pelamar gagal diperbarui.`, 'error');
+      }
+      setSelectedIds([]);
+    } finally {
+      setBulkSaving(false);
     }
   };
 
@@ -1699,19 +1752,69 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             </div>
           ) : (
             <>
+              {selectedIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] mb-3">
+                  <span className="text-xs font-semibold">
+                    {selectedIds.length} pelamar dipilih
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Pilih status massal"
+                      value={bulkStatus}
+                      onChange={(e) => setBulkStatus(e.target.value)}
+                      className="text-xs font-semibold rounded-xl px-2.5 py-1.5 bg-[var(--card-bg)] text-[var(--text-primary)] border border-[var(--card-border)]"
+                    >
+                      {STATUS_SELECT_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={bulkSaving}
+                      onClick={handleBulkUpdateStatus}
+                      className="btn-primary text-xs px-3 py-1.5"
+                    >
+                      {bulkSaving ? 'Menyimpan...' : 'Terapkan'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds([])}
+                      className="btn-ghost text-xs px-2.5 py-1.5"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-3 md:hidden">
                 {filtered.map((a) => (
                   <article
                     key={a.id}
-                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-3"
+                    className={`p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-3 border ${
+                      selectedIds.includes(a.id)
+                        ? 'border-[var(--md-primary)]'
+                        : 'border-transparent'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                          {a.candidate_name}
-                        </div>
-                        <div className="text-xs text-[var(--text-secondary)] truncate">
-                          {a.job_title}
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${a.candidate_name}`}
+                          checked={selectedIds.includes(a.id)}
+                          onChange={() => toggleSelectOne(a.id)}
+                          className="mt-1 shrink-0 accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                            {a.candidate_name}
+                          </div>
+                          <div className="text-xs text-[var(--text-secondary)] truncate">
+                            {a.job_title}
+                          </div>
                         </div>
                       </div>
                       <StatusBadge status={a.status} />
@@ -1743,6 +1846,18 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-[var(--card-border)] text-xs font-semibold text-[var(--text-muted)]">
+                      <th className="py-3 pr-3 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label="Pilih semua pelamar yang tampil"
+                          checked={
+                            filtered.length > 0 &&
+                            filtered.every((a) => selectedIds.includes(a.id))
+                          }
+                          onChange={toggleSelectAllVisible}
+                          className="accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
+                        />
+                      </th>
                       <th className="py-3 pr-4">Kandidat</th>
                       <th className="py-3 px-3">Posisi</th>
                       <th className="py-3 px-3">Skor CV</th>
@@ -1754,6 +1869,15 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   <tbody className="divide-y divide-[var(--card-border)]">
                     {filtered.map((a) => (
                       <tr key={a.id} className="hover:bg-[var(--state-hover)] transition-colors">
+                        <td className="py-3.5 pr-3 w-8">
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih ${a.candidate_name}`}
+                            checked={selectedIds.includes(a.id)}
+                            onChange={() => toggleSelectOne(a.id)}
+                            className="accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
+                          />
+                        </td>
                         <td className="py-3.5 pr-4">
                           <div className="font-semibold text-[var(--text-primary)]">
                             {a.candidate_name}
