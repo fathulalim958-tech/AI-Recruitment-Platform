@@ -23,6 +23,7 @@ import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
 import CommandPalette from '../components/common/CommandPalette';
+import BackToTop from '../components/common/BackToTop';
 import haptics from '../utils/haptics';
 
 const RAIL_STORAGE_KEY = 'ai-recruitment-rail';
@@ -594,6 +595,7 @@ export default function AppLayout({ activeRoute, onNavigate, onOpenApplicant, ch
           </div>
         </div>
       )}
+      <BackToTop />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
