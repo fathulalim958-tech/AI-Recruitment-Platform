@@ -19,6 +19,8 @@ import {
   XCircle,
   LayoutGrid,
   List,
+  Copy,
+  MessageCircle,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -74,6 +76,20 @@ function toLocalInputValue(isoOrDate) {
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function toWhatsAppUrl(phone, candidateName, jobTitle) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return null;
+  const normalized = digits.startsWith('0')
+    ? `62${digits.slice(1)}`
+    : digits.startsWith('8')
+      ? `62${digits}`
+      : digits;
+  const text = encodeURIComponent(
+    `Halo ${candidateName || ''}, kami dari tim HR ingin menindaklanjuti lamaran Anda untuk posisi ${jobTitle || ''}.`
+  );
+  return `https://wa.me/${normalized}?text=${text}`;
 }
 
 function createDefaultScheduleForm(defaultInterviewer = '') {
@@ -500,6 +516,37 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               </div>
               <div className="mt-3">
                 <StatusBadge status={app.status} />
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                {app.email && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      haptics.tap();
+                      try {
+                        await navigator.clipboard.writeText(app.email);
+                        addToast(`Email disalin: ${app.email}`, 'success');
+                      } catch {
+                        addToast('Gagal menyalin email.', 'error');
+                      }
+                    }}
+                    className="btn-tonal text-xs px-3 py-1.5"
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    <span>Salin Email</span>
+                  </button>
+                )}
+                {toWhatsAppUrl(app.phone, app.full_name, app.job_title) && (
+                  <a
+                    href={toWhatsAppUrl(app.phone, app.full_name, app.job_title)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-tonal text-xs px-3 py-1.5 no-underline"
+                  >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
               </div>
             </div>
 
