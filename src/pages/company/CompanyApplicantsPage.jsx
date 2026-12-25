@@ -269,6 +269,36 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     setSelectedIds(allSelected ? [] : visibleIds);
   };
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      addToast('Tidak ada data pelamar untuk diekspor.', 'error');
+      return;
+    }
+    haptics.tap();
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Nama', 'Email', 'Posisi', 'Skor CV', 'Skor Wawancara', 'Status', 'Tanggal Melamar'];
+    const rows = filtered.map((a) => [
+      maskName(a.id, a.candidate_name),
+      maskEmail(a.candidate_email),
+      a.job_title || '',
+      a.cv_match_score ?? '',
+      a.interview_score ?? '',
+      a.status || '',
+      a.created_at ? new Date(a.created_at).toLocaleDateString('id-ID') : '',
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `pelamar-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    addToast(`${filtered.length} pelamar berhasil diekspor ke CSV.`, 'success');
+  };
+
   const handleBulkUpdateStatus = async () => {
     if (selectedIds.length === 0) return;
     const label =
@@ -1729,6 +1759,15 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 {applicants.length} pelamar
               </span>
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors bg-[var(--md-surface-container)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>Export CSV</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
