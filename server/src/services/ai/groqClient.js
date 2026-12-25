@@ -175,9 +175,15 @@ export async function transcribeAudioBuffer({
       requestFn: (apiKey) => {
         const formData = new FormData();
         const blob = new Blob([buffer], { type: mimeType });
+        const promptHint =
+          normalizedLang === 'en'
+            ? 'Job interview in English. Common terms: software engineer, computer science, experience, project, frontend, backend, database, React, Node.js, Python, SQL, API.'
+            : 'Wawancara kerja dalam Bahasa Indonesia. Istilah umum: mahasiswa, teknik informatika, pengalaman, proyek, frontend, backend, full stack, database, JavaScript, React, Node.js, Python, SQL, API.';
         formData.append('file', blob, filename);
         formData.append('model', env.GROQ_TRANSCRIPTION_MODEL);
         formData.append('language', normalizedLang);
+        formData.append('temperature', '0');
+        formData.append('prompt', promptHint);
 
         return fetchWithTimeout(
           env.GROQ_TRANSCRIPTION_ENDPOINT,

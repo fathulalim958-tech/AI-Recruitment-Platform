@@ -82,7 +82,7 @@ export const env = {
   GROQ_CHAT_ENDPOINT: 'https://api.groq.com/openai/v1/chat/completions',
   GROQ_TRANSCRIPTION_ENDPOINT: 'https://api.groq.com/openai/v1/audio/transcriptions',
   GROQ_MODELS: [...new Set([primaryModel, ...fallbackList])],
-  GROQ_TRANSCRIPTION_MODEL: (process.env.GROQ_TRANSCRIPTION_MODEL || 'whisper-large-v3-turbo').trim(),
+  GROQ_TRANSCRIPTION_MODEL: (process.env.GROQ_TRANSCRIPTION_MODEL || 'whisper-large-v3').trim(),
   AI_REQUEST_TIMEOUT_MS: Number(process.env.AI_REQUEST_TIMEOUT_MS) || 25000,
   EMAIL_PROVIDER: hasEmailCredentials ? resolvedEmailProvider : 'log',
   HAS_EMAIL_CONFIG: hasEmailCredentials,
