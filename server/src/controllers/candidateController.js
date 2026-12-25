@@ -460,7 +460,7 @@ export async function listCandidateApplications(req, res, next) {
 
     if (appIds.length > 0) {
       const logsRes = await query(
-        `SELECT id, application_id, actor_name, from_status, to_status, reason_note, created_at
+        `SELECT id, application_id, actor_name, from_status, to_status, created_at
          FROM application_status_logs
          WHERE application_id = ANY($1::int[])
          ORDER BY created_at DESC, id DESC`,

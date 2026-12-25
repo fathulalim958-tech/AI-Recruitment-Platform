@@ -320,15 +320,22 @@ export async function startSqlInterview(req, res, next) {
          LIMIT 1`,
         [applicationId, candidateId]
       );
-      if (appRes.rows[0]) {
-        const appRow = appRes.rows[0];
-        companyId = appRow.company_id;
-        jobId = appRow.job_id;
-        targetPosition = appRow.title;
-        language = payload.language || appRow.interview_language || 'id';
-        jobDetailsText = `Deskripsi Lowongan: ${appRow.description || ''}`;
-        jobRubric = appRow.job_rubric_weights || null;
+      if (!appRes.rows[0]) {
+        return res.status(404).json({
+          success: false,
+          error: {
+            code: 'APPLICATION_NOT_FOUND',
+            message: 'Lamaran tidak ditemukan atau bukan milik akun Anda.',
+          },
+        });
       }
+      const appRow = appRes.rows[0];
+      companyId = appRow.company_id;
+      jobId = appRow.job_id;
+      targetPosition = appRow.title;
+      language = payload.language || appRow.interview_language || 'id';
+      jobDetailsText = `Deskripsi Lowongan: ${appRow.description || ''}`;
+      jobRubric = appRow.job_rubric_weights || null;
     } else if (jobId) {
       const jRes = await query(`SELECT * FROM jobs WHERE id = $1 LIMIT 1`, [jobId]);
       if (jRes.rows[0]) {
