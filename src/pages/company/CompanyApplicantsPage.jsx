@@ -275,7 +275,11 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       return;
     }
     haptics.tap();
-    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCell = (val) => {
+      const str = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const headers = ['Nama', 'Email', 'Posisi', 'Skor CV', 'Skor Wawancara', 'Status', 'Tanggal Melamar'];
     const rows = filtered.map((a) => [
       maskName(a.id, a.candidate_name),

@@ -347,7 +347,7 @@ export async function forgotPassword(req, res, next) {
         [user.id, tokenHash]
       );
 
-      const baseUrl = req.headers.origin || env.CLIENT_ORIGIN || 'http://localhost:3002';
+      const baseUrl = (env.CLIENT_ORIGIN || 'http://localhost:3002').replace(/\/+$/, '');
       const resetUrl = `${baseUrl.replace(/\/$/, '')}/?resetToken=${encodeURIComponent(rawToken)}`;
 
       await dispatchTransactionalEmail({

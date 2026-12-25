@@ -111,7 +111,15 @@ router.get('/health', async (_req, res) => {
 router.get('/auth/meta', getAuthMeta);
 router.post('/auth/register', register);
 router.post('/auth/login', login);
-router.post('/auth/quick-login', quickLogin);
+router.post('/auth/quick-login', (req, res, next) => {
+  if (process.env.ENABLE_QUICK_LOGIN !== 'true') {
+    return res.status(404).json({
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'Endpoint quick-login dinonaktifkan.' },
+    });
+  }
+  return quickLogin(req, res, next);
+});
 router.post('/auth/forgot-password', forgotPassword);
 router.post('/auth/reset-password', resetPassword);
 router.post('/auth/logout', requireAuth, logout);
