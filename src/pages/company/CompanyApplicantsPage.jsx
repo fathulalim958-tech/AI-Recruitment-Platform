@@ -21,6 +21,8 @@ import {
   List,
   Copy,
   MessageCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -131,6 +133,18 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkStatus, setBulkStatus] = useState('HR Review');
   const [bulkSaving, setBulkSaving] = useState(false);
+  const [blindMode, setBlindMode] = useState(false);
+
+  const blindLabelById = React.useMemo(() => {
+    const map = {};
+    applicants.forEach((item, index) => {
+      map[item.id] = `Kandidat #${index + 1}`;
+    });
+    return map;
+  }, [applicants]);
+
+  const maskName = (id, realName) => (blindMode ? blindLabelById[id] || 'Kandidat' : realName);
+  const maskEmail = (realEmail) => (blindMode ? 'Identitas disembunyikan' : realEmail);
   const [interviewFilter, setInterviewFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
@@ -507,47 +521,51 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
               aria-hidden="true"
               className="w-16 h-16 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-display text-2xl font-bold flex items-center justify-center mx-auto"
             >
-              {app.full_name.charAt(0).toUpperCase()}
+              {blindMode ? '?' : app.full_name.charAt(0).toUpperCase()}
             </div>
             <div>
-              <h1 className="font-display text-xl font-semibold m-0">{app.full_name}</h1>
+              <h1 className="font-display text-xl font-semibold m-0">
+                {maskName(app.id, app.full_name)}
+              </h1>
               <div className="text-xs font-semibold text-[var(--md-primary)] mt-1">
                 {app.job_title}
               </div>
               <div className="mt-3">
                 <StatusBadge status={app.status} />
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-                {app.email && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      haptics.tap();
-                      try {
-                        await navigator.clipboard.writeText(app.email);
-                        addToast(`Email disalin: ${app.email}`, 'success');
-                      } catch {
-                        addToast('Gagal menyalin email.', 'error');
-                      }
-                    }}
-                    className="btn-tonal text-xs px-3 py-1.5"
-                  >
-                    <Copy size={14} aria-hidden="true" />
-                    <span>Salin Email</span>
-                  </button>
-                )}
-                {toWhatsAppUrl(app.phone, app.full_name, app.job_title) && (
-                  <a
-                    href={toWhatsAppUrl(app.phone, app.full_name, app.job_title)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-tonal text-xs px-3 py-1.5 no-underline"
-                  >
-                    <MessageCircle size={14} aria-hidden="true" />
-                    <span>WhatsApp</span>
-                  </a>
-                )}
-              </div>
+              {!blindMode && (
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                  {app.email && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        haptics.tap();
+                        try {
+                          await navigator.clipboard.writeText(app.email);
+                          addToast(`Email disalin: ${app.email}`, 'success');
+                        } catch {
+                          addToast('Gagal menyalin email.', 'error');
+                        }
+                      }}
+                      className="btn-tonal text-xs px-3 py-1.5"
+                    >
+                      <Copy size={14} aria-hidden="true" />
+                      <span>Salin Email</span>
+                    </button>
+                  )}
+                  {toWhatsAppUrl(app.phone, app.full_name, app.job_title) && (
+                    <a
+                      href={toWhatsAppUrl(app.phone, app.full_name, app.job_title)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-tonal text-xs px-3 py-1.5 no-underline"
+                    >
+                      <MessageCircle size={14} aria-hidden="true" />
+                      <span>WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             {cvAnalysis && (
@@ -1641,7 +1659,28 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 Menampilkan <strong className="text-[var(--text-primary)]">{filtered.length}</strong> dari{' '}
                 {applicants.length} pelamar
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setBlindMode((prev) => !prev);
+                  }}
+                  aria-pressed={blindMode}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                    blindMode
+                      ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] border-[var(--md-primary)]'
+                      : 'bg-[var(--md-surface-container)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {blindMode ? (
+                    <EyeOff size={14} aria-hidden="true" />
+                  ) : (
+                    <Eye size={14} aria-hidden="true" />
+                  )}
+                  <span>Blind Mode</span>
+                </button>
+
                 {hasActiveFilters && (
                   <button
                     type="button"
@@ -1774,7 +1813,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                             >
                               <div className="min-w-0">
                                 <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
-                                  {a.candidate_name}
+                                  {maskName(a.id, a.candidate_name)}
                                 </div>
                                 <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                                   {a.job_title}
@@ -1857,7 +1896,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         />
                         <div className="min-w-0">
                           <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                            {a.candidate_name}
+                            {maskName(a.id, a.candidate_name)}
                           </div>
                           <div className="text-xs text-[var(--text-secondary)] truncate">
                             {a.job_title}
@@ -1927,10 +1966,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         </td>
                         <td className="py-3.5 pr-4">
                           <div className="font-semibold text-[var(--text-primary)]">
-                            {a.candidate_name}
+                            {maskName(a.id, a.candidate_name)}
                           </div>
                           <div className="text-xs text-[var(--text-secondary)]">
-                            {a.candidate_email}
+                            {maskEmail(a.candidate_email)}
                           </div>
                         </td>
                         <td className="py-3.5 px-3 font-medium text-[var(--text-primary)]">
