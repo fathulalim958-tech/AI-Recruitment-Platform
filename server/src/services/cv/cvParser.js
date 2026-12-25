@@ -128,14 +128,31 @@ export async function extractTextFromCv({ buffer, originalname, mimetype }) {
 
   let result;
   try {
-    result = await mammoth.extractRawText({ buffer });
-  } catch {
-    const err = new Error('File DOCX tidak dapat dibaca atau rusak. Pastikan file berformat DOCX valid.');
-    err.statusCode = 400;
-    err.code = 'DOCX_PARSE_FAILED';
+    result = await Promise.race([
+      mammoth.extractRawText({ buffer }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('DOCX_PARSE_TIMEOUT')), 8000)
+      ),
+    ]);
+  } catch (parseErr) {
+    const isTimeout = parseErr?.message === 'DOCX_PARSE_TIMEOUT';
+    const err = new Error(
+      isTimeout
+        ? 'Waktu pembacaan file DOCX terlalu lama. Pastikan file tidak terlalu besar atau rusak.'
+        : 'File DOCX tidak dapat dibaca atau rusak. Pastikan file berformat DOCX valid.'
+    );
+    err.statusCode = isTimeout ? 413 : 400;
+    err.code = isTimeout ? 'DOCX_PARSE_TIMEOUT' : 'DOCX_PARSE_FAILED';
     throw err;
   }
-  const text = sanitizeExtractedText(result?.value || '');
+  const rawValue = String(result?.value || '');
+  if (rawValue.length > 200000) {
+    const err = new Error('Isi teks dokumen DOCX terlalu besar (maksimal 200.000 karakter).');
+    err.statusCode = 413;
+    err.code = 'DOCX_TEXT_TOO_LARGE';
+    throw err;
+  }
+  const text = sanitizeExtractedText(rawValue);
   if (text.length < 20) {
     const err = new Error('Teks tidak dapat diekstrak dari dokumen DOCX ini.');
     err.statusCode = 422;

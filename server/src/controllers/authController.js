@@ -442,7 +442,8 @@ export async function quickLogin(req, res, next) {
     } else {
       const defaultEmail = role === 'company' ? 'hr@perusahaan.local' : 'kandidat@demo.local';
       const defaultName = role === 'company' ? 'PT Teknologi Nusantara' : 'Kandidat Demo';
-      const passwordHash = await bcrypt.hash('DemoPass123!', 12);
+      const randomPassword = crypto.randomBytes(32).toString('base64url');
+      const passwordHash = await bcrypt.hash(randomPassword, 12);
 
       userId = await withTransaction(async (txQuery) => {
         const uRes = await txQuery(
