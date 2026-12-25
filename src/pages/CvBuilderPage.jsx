@@ -14,6 +14,8 @@ import {
   Globe,
   Link2,
   Code2,
+  CheckCircle2,
+  Circle,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
@@ -814,6 +816,94 @@ export default function CvBuilderPage({ onNavigate }) {
 
         {/* Right: Sticky Live A4 CV Preview */}
         <div className="xl:col-span-5 xl:sticky xl:top-20 space-y-4">
+          {(() => {
+            const techCount = String(cv.technicalSkills || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean).length;
+            const hasExpOrProj =
+              cv.experiences.some((e) => e.role.trim() && e.description.trim()) ||
+              cv.projects.some((p) => p.name.trim() && p.description.trim());
+            const combinedDesc = [
+              ...cv.experiences.map((e) => e.description || ''),
+              ...cv.projects.map((p) => p.description || ''),
+            ].join(' ');
+            const hasMetrics = /\d/.test(combinedDesc);
+            const hasEducation = cv.educations.some((e) => e.school.trim() && e.degree.trim());
+
+            const atsChecks = [
+              {
+                label: 'Nama, email & HP lengkap',
+                ok: Boolean(cv.fullName.trim() && cv.email.trim() && cv.phone.trim()),
+              },
+              {
+                label: 'Ringkasan profesional (≥ 40 karakter)',
+                ok: String(cv.summary || '').trim().length >= 40,
+              },
+              {
+                label: `Minimal 5 skill teknis (${techCount}/5)`,
+                ok: techCount >= 5,
+              },
+              {
+                label: 'Pengalaman atau proyek terisi',
+                ok: hasExpOrProj,
+              },
+              {
+                label: 'Mencantumkan angka / metrik dampak',
+                ok: hasMetrics,
+              },
+              {
+                label: 'Riwayat pendidikan lengkap',
+                ok: hasEducation,
+              },
+            ];
+            const passedCount = atsChecks.filter((c) => c.ok).length;
+            const atsScore = Math.round((passedCount / atsChecks.length) * 100);
+
+            return (
+              <div className="surface-card p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                      Checklist Kesiapan ATS
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {passedCount}/{atsChecks.length} kriteria terpenuhi
+                    </div>
+                  </div>
+                  <div className="font-mono-num text-sm font-bold text-[var(--md-primary)]">
+                    {atsScore}%
+                  </div>
+                </div>
+                <div className="h-2 rounded-full bg-[var(--md-surface-container-highest)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--md-primary)] transition-all duration-300"
+                    style={{ width: `${atsScore}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {atsChecks.map((item) => (
+                    <div
+                      key={item.label}
+                      className={`flex items-center gap-1.5 text-[11px] ${
+                        item.ok
+                          ? 'text-[var(--text-primary)] font-medium'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {item.ok ? (
+                        <CheckCircle2 size={13} className="text-emerald-500 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Circle size={13} className="opacity-50 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <FileText size={16} className="text-[var(--md-primary)]" />
