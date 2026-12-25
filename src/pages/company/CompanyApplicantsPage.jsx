@@ -17,6 +17,8 @@ import {
   Mail,
   History,
   XCircle,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
@@ -30,6 +32,14 @@ import haptics from '../../utils/haptics';
 
 const STATUS_SELECT_OPTIONS = [
   { value: 'Applied', label: 'Lamaran Terkirim' },
+  { value: 'HR Review', label: 'Sedang Ditinjau' },
+  { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
+  { value: 'Accepted', label: 'Diterima' },
+  { value: 'Rejected', label: 'Ditolak' },
+];
+const KANBAN_COLUMNS = [
+  { value: 'Applied', label: 'Lamaran Terkirim' },
+  { value: 'Interview Pending', label: 'Menunggu Wawancara' },
   { value: 'HR Review', label: 'Sedang Ditinjau' },
   { value: 'Shortlisted', label: 'Seleksi Lanjutan' },
   { value: 'Accepted', label: 'Diterima' },
@@ -98,6 +108,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [search, setSearch] = useState('');
   const [positionFilter, setPositionFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState('list');
+  const [draggedAppId, setDraggedAppId] = useState(null);
+  const [dragOverStatus, setDragOverStatus] = useState(null);
+  const [movingAppId, setMovingAppId] = useState(null);
   const [interviewFilter, setInterviewFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
@@ -177,6 +191,37 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       .catch((err) => addToast(err.message, 'error'))
       .finally(() => setLoadingDetail(false));
   }, [selectedAppId, reloadDetail, addToast]);
+
+  const handleMoveApplicantStatus = async (appId, nextStatus) => {
+    const target = applicants.find((item) => item.id === appId);
+    if (!target || target.status === nextStatus) return;
+
+    const prevStatus = target.status;
+    const label =
+      KANBAN_COLUMNS.find((opt) => opt.value === nextStatus)?.label || nextStatus;
+
+    haptics.confirm();
+    setMovingAppId(appId);
+    setApplicants((prev) =>
+      prev.map((item) => (item.id === appId ? { ...item, status: nextStatus } : item))
+    );
+
+    try {
+      await api.reviewCompanyApplicant(appId, {
+        status: nextStatus,
+        actorName: defaultReviewerName,
+        sendEmail: false,
+      });
+      addToast(`Status ${target.candidate_name} dipindahkan ke ${label}.`, 'success');
+    } catch (err) {
+      setApplicants((prev) =>
+        prev.map((item) => (item.id === appId ? { ...item, status: prevStatus } : item))
+      );
+      addToast(err.message, 'error');
+    } finally {
+      setMovingAppId(null);
+    }
+  };
 
   const handleSaveReview = async (e) => {
     e.preventDefault();
@@ -1496,21 +1541,62 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                 Menampilkan <strong className="text-[var(--text-primary)]">{filtered.length}</strong> dari{' '}
                 {applicants.length} pelamar
               </span>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.tap();
-                    setSearch('');
-                    setPositionFilter('ALL');
-                    setStatusFilter('ALL');
-                    setInterviewFilter('ALL');
-                  }}
-                  className="text-xs font-semibold text-[var(--md-primary)] hover:underline bg-transparent border-0 cursor-pointer p-0"
+              <div className="flex items-center gap-3">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setSearch('');
+                      setPositionFilter('ALL');
+                      setStatusFilter('ALL');
+                      setInterviewFilter('ALL');
+                    }}
+                    className="text-xs font-semibold text-[var(--md-primary)] hover:underline bg-transparent border-0 cursor-pointer p-0"
+                  >
+                    Reset Filter
+                  </button>
+                )}
+
+                <div
+                  role="group"
+                  aria-label="Mode tampilan daftar pelamar"
+                  className="inline-flex items-center p-1 rounded-xl bg-[var(--md-surface-container)] border border-[var(--card-border)]"
                 >
-                  Reset Filter
-                </button>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setViewMode('list');
+                    }}
+                    aria-pressed={viewMode === 'list'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+                      viewMode === 'list'
+                        ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                        : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <List size={14} aria-hidden="true" />
+                    <span>List</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setViewMode('board');
+                    }}
+                    aria-pressed={viewMode === 'board'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+                      viewMode === 'board'
+                        ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                        : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <LayoutGrid size={14} aria-hidden="true" />
+                    <span>Kanban</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1518,6 +1604,99 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
             <p className="text-sm text-[var(--text-secondary)] py-6 text-center m-0">
               Tidak ada pelamar yang cocok dengan filter saat ini.
             </p>
+          ) : viewMode === 'board' ? (
+            <div className="overflow-x-auto pb-2">
+              <div className="grid grid-flow-col auto-cols-[minmax(240px,1fr)] gap-3 min-w-[1100px]">
+                {KANBAN_COLUMNS.map((col) => {
+                  const colApps = filtered.filter((a) => a.status === col.value);
+                  const isDragOver = dragOverStatus === col.value;
+                  return (
+                    <section
+                      key={col.value}
+                      aria-label={col.label}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverStatus !== col.value) setDragOverStatus(col.value);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverStatus === col.value) setDragOverStatus(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const droppedId = draggedAppId || e.dataTransfer.getData('text/plain');
+                        setDragOverStatus(null);
+                        setDraggedAppId(null);
+                        if (droppedId) {
+                          handleMoveApplicantStatus(droppedId, col.value);
+                        }
+                      }}
+                      className={`flex flex-col rounded-2xl p-3 bg-[var(--md-surface-container)] border transition-all min-h-[260px] ${
+                        isDragOver
+                          ? 'border-[var(--md-primary)] ring-2 ring-[var(--md-primary)]/30'
+                          : 'border-[var(--card-border)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--card-border)]">
+                        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {col.label}
+                        </span>
+                        <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--md-surface-container-highest)] text-[var(--text-secondary)]">
+                          {colApps.length}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5 flex-1">
+                        {colApps.length === 0 ? (
+                          <div className="text-[11px] text-[var(--text-muted)] text-center py-6 border border-dashed border-[var(--card-border)] rounded-xl">
+                            Tarik kartu ke sini
+                          </div>
+                        ) : (
+                          colApps.map((a) => (
+                            <article
+                              key={a.id}
+                              draggable={movingAppId !== a.id}
+                              onDragStart={(e) => {
+                                setDraggedAppId(a.id);
+                                e.dataTransfer.setData('text/plain', String(a.id));
+                                e.dataTransfer.effectAllowed = 'move';
+                              }}
+                              onDragEnd={() => {
+                                setDraggedAppId(null);
+                                setDragOverStatus(null);
+                              }}
+                              onClick={() => {
+                                haptics.tap();
+                                onSelectApp(a.id);
+                              }}
+                              className={`p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2 cursor-grab active:cursor-grabbing hover:border-[var(--md-primary)] transition-colors ${
+                                draggedAppId === a.id || movingAppId === a.id ? 'opacity-60' : ''
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
+                                  {a.candidate_name}
+                                </div>
+                                <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                                  {a.job_title}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[var(--card-border)]">
+                                <span className="font-mono-num text-[var(--text-muted)]">
+                                  CV: {a.cv_match_score != null ? a.cv_match_score : '-'}
+                                </span>
+                                <span className="font-mono-num font-semibold text-[var(--md-primary)]">
+                                  AI: {a.interview_score != null ? a.interview_score : '-'}
+                                </span>
+                              </div>
+                            </article>
+                          ))
+                        )}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <>
               <div className="space-y-3 md:hidden">
