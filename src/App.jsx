@@ -117,6 +117,7 @@ function MainRouter() {
       <AppLayout
         activeRoute={route}
         onNavigate={handleNavigate}
+        onOpenApplicant={openApplicantDetail}
         subBreadcrumb={companySubBreadcrumb}
       >
         {route === 'company-dashboard' && (

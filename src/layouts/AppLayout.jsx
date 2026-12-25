@@ -16,11 +16,13 @@ import {
   LogOut,
   ChevronLeft,
   MoreHorizontal,
+  Search,
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandLogo } from '../components/common/UIPrimitives';
 import ThemeToggle from '../components/common/ThemeToggle';
+import CommandPalette from '../components/common/CommandPalette';
 import haptics from '../utils/haptics';
 
 const RAIL_STORAGE_KEY = 'ai-recruitment-rail';
@@ -84,12 +86,13 @@ function getInitialRailCollapsed() {
   }
 }
 
-export default function AppLayout({ activeRoute, onNavigate, children }) {
+export default function AppLayout({ activeRoute, onNavigate, onOpenApplicant, children }) {
   const { user, candidateProfile, companyProfile, logout } = useApp();
   const shouldReduceMotion = useReducedMotion();
   const [railCollapsed, setRailCollapsed] = useState(getInitialRailCollapsed);
   const [railTip, setRailTip] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const moreTriggerRef = useRef(null);
 
   const isCompany = user?.role === 'company';
@@ -137,6 +140,17 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileOpen]);
+
+  useEffect(() => {
+    const onShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   const handleSelect = (id) => {
     haptics.tap();
@@ -358,6 +372,18 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setPaletteOpen(true);
+              }}
+              aria-label="Buka pencarian cepat"
+              title="Pencarian cepat (Ctrl+K)"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-transparent border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--state-hover)] transition-colors cursor-pointer"
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
             <ThemeToggle />
 
             <button
@@ -568,6 +594,14 @@ export default function AppLayout({ activeRoute, onNavigate, children }) {
           </div>
         </div>
       )}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        navItems={flatItems}
+        isCompany={isCompany}
+        onNavigate={onNavigate}
+        onOpenApplicant={onOpenApplicant}
+      />
     </div>
   );
 }
