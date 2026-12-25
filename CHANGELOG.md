@@ -2,7 +2,25 @@
 
 All notable changes to **AI Recruitment Platform (`devinterview-ai-2`)** are documented in this file.
 
+## [2026-12-26]
+
+### Added
+- **Enhanced Recruiting & Comparison Tools:** Added AI comparison insights (`comparisonInsightsService.js`), `CompetencyBarChart` and `CompetencyRadarChart` components, new PDF report generators (`comparisonReportPdf.js`, `interviewReportPdf.js`), and expanded workflows across `CompanyComparisonPage`, `CompanyApplicantsPage`, `CompanyJobsPage`, `CvBuilderPage`, and `InterviewPage` (`9f01160`).
+
+### Fixed
+- **Auth Crypto Import:** Imported Node `crypto` module in `authController.js` to fix `crypto.randomBytes is not a function` in `quickLogin` (`29f999a`).
+
 ## [2026-12-25]
+
+### Security
+- **AI Prompt Hardening:** Wrapped CV text in `<cv_data>` untrusted tags, removed candidate input from system prompts, escaped delimiters, and relabeled CV context as untrusted claims (`09acc72` — SA-08, SA-09, SA-23).
+- **API & Error Hardening:** Mapped PostgreSQL `22P02` errors to `400 INVALID_ID` and added `Cache-Control: no-store` for `/api` responses (`09acc72` — SA-35, SA-37).
+- **Demo Password & DOCX Guards:** Randomized seeded demo passwords and added 8s timeout + 200k-char cap to DOCX extraction (`1680df5` — SA-02, SA-03).
+- **Access Control & Privacy:** Enforced `applicationId` ownership (`404`) when starting interviews and stripped internal HR `reason_note` from candidate responses (`8c7a14b` — SA-04, SA-06).
+- **Quick-Login, Reset Link & CSV Safety:** Gated `/auth/quick-login` behind `ENABLE_QUICK_LOGIN=true`, locked reset password links to `CLIENT_ORIGIN`, and neutralized CSV formula prefixes (`721add0` — SA-01, SA-05, SA-15).
+
+### Fixed
+- **Speech-to-Text Accuracy:** Switched default Groq Whisper model to `whisper-large-v3` with `temperature=0` and interview context prompts (`c972fbb`).
 
 ### Added
 - **Filtered CSV Export:** Added an **Export CSV** button in `CompanyApplicantsPage` that downloads the currently filtered applicants (`Nama`, `Email`, `Posisi`, `Skor CV`, `Skor Wawancara`, `Status`, `Tanggal Melamar`) as a clean UTF-8 CSV and respects Blind Screening Mode (`27eba27`).
