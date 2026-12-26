@@ -1,224 +1,187 @@
 # AI Recruitment — Platform Rekrutmen & Wawancara Berbasis AI
 
-AI Recruitment adalah platform rekrutmen dan wawancara berbasis kecerdasan buatan untuk **1 perusahaan** yang menghubungkan **Kandidat (`user`)** dan **Tim HR Perusahaan (`company`)**. Platform menyediakan alur terpadu dari publikasi lowongan perusahaan, pendaftaran kandidat, analisis CV, wawancara AI 3D berbasis suara + kamera live, hingga peninjauan dan keputusan akhir oleh tim HR.
+AI Recruitment adalah platform rekrutmen dan wawancara berbasis kecerdasan buatan untuk **1 perusahaan** yang menghubungkan **Kandidat (`user`)** dan **Tim HR Perusahaan (`company`)**. Platform menyediakan alur terpadu mulai dari landing page scrollytelling, publikasi lowongan, pendaftaran kandidat, analisis CV berbasis AI, wawancara AI 3D berbasis suara + kamera wajib aktif dengan deteksi wajah, hingga perbandingan kandidat dan laporan rekrutmen PDF.
 
 ---
 
 ## Akun & Autentikasi (2 Role)
 
-Platform ini mendukung tepat **2 peran publik**:
-1. **`user` (Pencari Kerja)** — Buat CV ATS-friendly, Analisis CV berbasis AI, jelajahi & lamar lowongan pekerjaan aktif, ikuti wawancara AI 3D berbasis suara + kamera live, pantau status & riwayat lamaran di **Lamaran Saya**, serta lihat riwayat wawancara dan analitik performa.
-2. **`company` (Perusahaan)** — Mengelola profil perusahaan, mempublikasikan lowongan kerja beserta bobot penilaian, meninjau pelamar, AI CV Screening, merespon hasil wawancara AI dan memperbarui status lamaran kandidat secara real-time, perbandingan kandidat, dan laporan rekrutmen (PDF/Excel CSV).
+Platform mendukung tepat **2 peran publik**:
+1. **`user` (Pencari Kerja)** — Buat CV ATS-friendly, Analisis CV berbasis AI (termasuk Radar Chart 6 indikator kompetensi), jelajahi & lamar lowongan aktif, ikuti wawancara AI 3D berbasis suara (5 pertanyaan adaptif + kamera wajib aktif), pantau status di **Lamaran Saya**, serta lihat riwayat wawancara dan analitik performa.
+2. **`company` (Perusahaan / HR)** — Mengelola profil perusahaan, mempublikasikan lowongan beserta bobot penilaian, meninjau pelamar, membandingkan 2–5 kandidat (CV & Wawancara AI), melihat **Laporan Rekrutmen** interaktif, dan mengekspor laporan PDF.
 
 > **Catatan Konsep 1 Perusahaan & Login Cepat:**
->
-> - Platform ini dirancang khusus untuk **1 perusahaan** (registrasi akun `company` kedua otomatis ditolak jika perusahaan sudah terdaftar).
-> - Tersedia fitur **Login Cepat (1 Klik)** di halaman masuk untuk **Kandidat** (`POST /api/auth/quick-login` dengan `role: 'user'`) dan **Perusahaan / HR** (`role: 'company'`).
-> - Jika database masih kosong, login cepat otomatis membuat akun awal sehingga aplikasi langsung dapat digunakan.
-> - Buka `http://localhost:5174` (Landing Page publik), lalu klik **Masuk** untuk menggunakan login cepat atau mendaftar sebagai kandidat.
+> - Platform dirancang untuk **1 perusahaan** (registrasi akun `company` kedua otomatis ditolak).
+> - Tersedia fitur **Login Cepat (1 Klik)** di halaman masuk (aktifkan dengan `ENABLE_QUICK_LOGIN=true` di `server/.env`):
+>   - **Kandidat (`user`):** `kandidat@demo.local`
+>   - **Perusahaan / HR (`company`):** `hr@perusahaan.local`
+> - Buka `http://localhost:5174` (Landing Page publik), lalu klik **Masuk** untuk login cepat atau mendaftar sebagai kandidat.
 
 ---
 
 ## Fitur Utama
 
-### 1. Public Landing Page
-- Menjelaskan manfaat platform, cara kerja 3 langkah, fitur unggulan, perbedaan keuntungan untuk Pencari Kerja dan Perusahaan, serta tombol **Masuk** dan **Mulai Sekarang**.
+### 1. Public Landing Page (Scrollytelling)
+- Desain modern adaptif **Light & Dark Mode** dengan navbar glassmorphism dan scroll progress bar (`Framer Motion`).
+- **Hero Section 2 kolom** dengan ambient glow mengikuti kursor, toggle bahasa kartu **ID / EN**, simulasi scanning CV, audio waveform, dan efek mengetik pertanyaan.
+- **Alur Kerja Scrollytelling 4 Tahap** (sticky split-screen), **Bento Grid Kemampuan** dengan efek spotlight hover, dan **Role Switcher** (*Pengalaman Kandidat* / *Ruang Kerja Tim HR*).
 
 ### 2. Dashboard & Fitur Pencari Kerja (`user`)
-- **Ringkasan (Dashboard):** Statistik nyata dari SQL (total wawancara, rata-rata skor, kelengkapan profil), daftar lowongan aktif dari perusahaan terdaftar, dan aktivitas wawancara terbaru.
-- **Buat CV (CV Builder):** Membuat CV ATS-friendly dengan pilihan template (`modern` & `ATS Klasik`), pratinjau A4 langsung, **Checklist Kesiapan ATS live (0–100%)**, sinkronisasi otomatis dari profil, ekspor PDF teks murni (`jsPDF`), serta unggah & analisis 1-klik.
-- **Analisis CV:** Upload drag-and-drop PDF/DOCX (maks. 5 MB), ekstraksi fakta eksplisit, skor kecocokan, daftar kualifikasi yang belum tercantum (*bullet list*), langkah perbaikan CV (*numbered list*), dan ekspor PDF.
-- **Lowongan Pekerjaan & Wawancara AI:**
-  1. Jelajahi daftar lowongan kerja aktif dari perusahaan terdaftar (dengan pencarian & filter perusahaan).
-  2. Pilih lowongan untuk masuk ke halaman **Upload CV & Konfirmasi** (wajib mengunggah CV PDF/DOCX sebagai bahan pembahasan wawancara).
-  3. Masuk ke ruang **Wawancara AI Adaptif 3D** bertema gelap imersif dengan:
-     - **Kamera Live (Picture-in-Picture)** seperti wawancara video sungguhan dengan tombol On/Off.
-     - **Jawaban Suara Otomatis (Voice-to-Text Auto-Send)** menggunakan Groq Whisper STT — setelah selesai berbicara, suara otomatis diubah ke teks dan langsung dikirim ke pewawancara AI.
-     - **Tombol On/Off Subtitle & Transkrip** yang dapat diatur kapan saja selama sesi berlangsung.
-- **Lamaran Saya:** Memantau seluruh lamaran pekerjaan yang dikirim secara real-time dari SQL, lengkap dengan 5 status (*Lamaran Terkirim*, *Sedang Ditinjau*, *Seleksi Lanjutan*, *Diterima*, *Ditolak*), *progress stepper*, *timeline* riwayat perubahan status (`application_status_logs`), notifikasi otomatis saat status berubah, serta fitur **hapus** khusus untuk lamaran yang sudah mencapai tahap akhir (*Diterima* / *Ditolak*).
-- **Riwayat Wawancara & Detail:** Filter perusahaan/status, pencarian, paginasi, evaluasi per jawaban (*Kelebihan*, *Kekurangan*, *Rekomendasi Belajar*), ekspor PDF, serta fitur **hapus** untuk setiap sesi wawancara.
-- **Analisis Performa:** Grafik tren skor antar sesi dan rincian skor kompetensi (Komunikasi, Problem Solving, Technical Skill, Pemahaman Konsep, Relevansi).
+- **Ringkasan (Dashboard):** KPI skor dengan **Donut Progress Ring** minimalis, kartu **CV Competency Analysis** (Radar Chart 6 indikator: *Technical Skills*, *Work Experience*, *Education*, *Problem Solving*, *Communication Evidence*, *Leadership Evidence*), daftar status lamaran, dan modal **Detail** undangan wawancara lanjutan.
+- **Buat CV (CV Builder):**
+  - 1 template **ATS Klasik** rapi (header tengah, garis bawah penuh, periode rata kanan, *Experience* & *Education* otomatis terurai dari profil, *Skills & Languages* ringkas).
+  - Tombol **Isi Otomatis** (siklus *Frontend Developer → Backend Developer → Data Analyst*) lengkap dengan bukti **Leadership & Communication Evidence**, sementara data diri tetap mengikuti profil akun.
+  - Pratinjau A4 langsung, **Checklist Kesiapan ATS**, sinkronisasi profil, ekspor PDF (`jsPDF`), dan tombol **Simpan & Analisis AI**.
+- **Analisis CV:**
+  - Upload drag-and-drop PDF/DOCX (maks. 5 MB), analisis deterministik (`temperature: 0`, bobot tetap **50% keahlian, 30% pengalaman, 20% pendidikan**), dan caching berbasis isi teks CV.
+  - Kartu **CV Competency Analysis** (Radar Chart 6 indikator dengan status *Insufficient Evidence* bila bukti tidak memadai).
+  - Riwayat analisis CV dan kartu **Pratinjau CV yang Dipilih** (default menampilkan **Teks Asli CV** utuh tanpa diubah/dipotong + tab opsi *Ringkasan Ekstraksi*).
+- **Lowongan Pekerjaan & Wawancara AI 3D:**
+  - Lihat detail lowongan, unggah CV wajib, lalu masuk ke ruang **Wawancara AI Adaptif 3D** **layar penuh** adaptif Light/Dark mode (dengan toggle tema di bar atas).
+  - **5 pertanyaan adaptif** menggunakan Groq LLM (optimasi latensi dengan `maxTokens: 550`, `maxRetries: 0`, `timeoutMs: 9000`).
+  - **Suara AI Natural:** Edge TTS (`id-ID-ArdiNeural` / `en-US-AndrewNeural`) dengan *persistent unlocked audio element*, batas timeout cepat 3 detik, dan fallback otomatis ke suara browser (`speechSynthesis`).
+  - **Transkripsi Suara Otomatis:** Groq Whisper STT (`whisper-large-v3`).
+  - **Kamera Wajib Selalu Aktif:** Tidak ada tombol *Kamera Off* selama sesi berlangsung. Menggunakan deteksi wajah **`@mediapipe/tasks-vision` `FaceDetector`** dengan fallback YCbCr untuk mencegah false-positive.
+  - **Pengurangan Skor Pelanggaran Nyata:** Pelanggaran langsung memotong skor akhir wawancara:
+    - Wajah Hilang: **`-4`** poin / kejadian
+    - Multi-Wajah: **`-10`** poin / kejadian
+    - Pindah Tab: **`-8`** poin / kejadian
+- **Lamaran Saya, Riwayat Wawancara & Analisis Performa:** Pantau status lamaran real-time, buka transkrip & evaluasi lengkap, ekspor PDF, dan lihat tren perkembangan skor.
 
 ### 3. Dashboard & Fitur Perusahaan (`company`)
-- **Dashboard HR:** 6 KPI rekrutmen SQL, Funnel Rekrutmen, pelamar terbaru, wawancara terbaru, dan lowongan aktif.
-- **Profil & Pengaturan Perusahaan:** Identitas publik perusahaan, bidang industri, kontak, website, alamat, serta pengaturan keamanan & preferensi wawancara.
-- **Lowongan Kerja:** Tambah, edit, aktifkan/nonaktifkan, arsipkan, hapus lowongan, serta atur 5 bobot penilaian wawancara AI (total 100%).
-- **Daftar Pelamar & Tinjau HR:** Toggle tampilan **List | Kanban (Drag & Drop)** lintas 6 kolom pipeline (`Lamaran Terkirim`, `Menunggu Wawancara`, `Sedang Ditinjau`, `Seleksi Lanjutan`, `Diterima`, `Ditolak`), **Aksi Massal (Bulk Status Update)**, **Blind Screening Mode (Anti-Bias)**, **Export CSV** sesuai filter aktif (otomatis menghormati Blind Mode), kartu **AI Executive Summary** di atas detail pelamar, tombol cepat **Salin Email & WhatsApp**, serta catatan HR dan notifikasi otomatis ke akun User.
-- **Navigasi Cepat:** **Command Palette (`Ctrl+K` / tombol ikon Search di header)** untuk lompat cepat antar menu dan langsung mencari pelamar, serta tombol **Back to Top** global di semua halaman.
-- **Hasil Wawancara & Penjadwalan:** Tinjau hasil wawancara AI, **respon & ubah status lamaran langsung** dari daftar hasil wawancara (terintegrasi ke SQL & notifikasi User), serta kelola jadwal wawancara lanjutan HR.
-- **Seleksi CV, Perbandingan Kandidat & Laporan Rekrutmen:** Penjelasan kecocokan spesifik lowongan, perbandingan antar kandidat, serta ekspor laporan **PDF** dan **Excel (CSV)**.
+- **Lowongan Kerja:** Tabel 7 kolom profesional (`Posisi`, `Departemen`, `Lokasi & Tipe Kerja`, `Pelamar`, `Bobot Penilaian`, `Status`, `Aksi ⋯`).
+- **Daftar Pelamar & Tinjau HR:**
+  - Status khusus HRD **`Belum Ditinjau`** (menggantikan *Sedang Ditinjau* di sisi HR).
+  - Kolom **`Skor Total`** (`40% CV + 60% Wawancara AI`), tata letak *Profil Kandidat* dan *Hasil Lamaran* tersusun atas-bawah.
+  - Kartu **AI Executive Summary** menampilkan rumus skor gabungan sekaligus **rincian pengurangan pelanggaran** bila terdeteksi.
+  - Kartu **Hasil Deteksi Wajah & Integritas**, **Summary Hasil Wawancara**, **Transkrip Wawancara**, serta tombol **Unduh Laporan PDF**.
+  - Modal tinjau lamaran mempertahankan *Status Lamaran* & *Nama Peninjau HR* saat memilih **`Seleksi Lanjutan`** (dengan input jadwal wawancara inline).
+- **Perbandingan Kandidat:**
+  - Bandingkan 2–5 kandidat pada posisi yang sama, otomatis diurutkan dari **Skor Gabungan tertinggi** (`40% CV + 60% Wawancara AI`).
+  - Grafik **kanan-kiri**: *Radar Chart Wawancara AI | Radar Chart Analisis CV* dan *Bar Chart Wawancara AI | Bar Chart Analisis CV*.
+  - Parameter perbandingan CV disesuaikan dengan **3 aspek kecocokan lowongan** (`Keahlian 50%`, `Pengalaman 30%`, `Pendidikan 20%`) agar selaras langsung dengan `Skor Kesesuaian CV` (`cv_analyses.match_score`).
+  - Matriks perbandingan skor mencakup baris **`Pengurangan Pelanggaran`**, klik sel untuk melihat bukti jawaban (Q&A) & metrik integritas.
+  - Kartu **Rekomendasi AI Rekrutmen** beserta alasan pemilihan, peringkat kandidat, dan **Ekspor PDF**.
+- **Laporan Rekrutmen:**
+  - 2 kartu KPI (**Total Lamaran Masuk** & **Wawancara Selesai**).
+  - **Bar Chart Total Pelamar per Lowongan** (interaktif, klik bar untuk membuka drawer kandidat).
+  - Tabel full-width **Lamaran per Lowongan** dengan kolom pencarian lowongan.
+  - **Slide-Over Detail Drawer** menampilkan daftar kandidat dengan **Skor ATS CV** & **Skor Wawancara AI** terpisah, dropdown ubah status review *real-time*, serta tombol cepat menuju *Perbandingan Kandidat* & *Lihat Laporan*.
+  - **Ekspor PDF** (`jsPDF`) yang selaras dengan tampilan halaman (2 KPI, bar chart vektor, dan tabel).
 
 ---
 
 ## Teknologi & Arsitektur
 
-- **Frontend:** React 19, Vite 8, Tailwind CSS v4, Three.js (`@react-three/fiber`, `@react-three/drei`), `jspdf`, `lucide-react`.
-- **Backend:** Node.js, Express 4, Helmet, CORS, Rate Limiting, Multer (validasi memori), `pdf-parse`, `mammoth`, `bcryptjs` (hash password), dan Zod.
-- **Database (PostgreSQL — Tanpa phpMyAdmin/MySQL):**
-  - Mendukung server PostgreSQL eksternal melalui `DATABASE_URL` (`pg`), serta dilengkapi mesin PostgreSQL tersemat (`@electric-sql/pglite`) otomatis di `data/pgdata` pada root repository bila `DATABASE_URL` belum diisi. Lokasi dapat diubah dengan `PGLITE_DATA_DIR`.
-  - Tidak memerlukan export/import ke phpMyAdmin karena menggunakan sintaks PostgreSQL dan migrasi SQL otomatis.
-  - Skema relasional di `server/src/db/migrations/001_init.sql` mencakup **22 tabel** untuk akun, profil, lowongan, lamaran, CV, wawancara, penilaian, materi belajar, notifikasi, dan audit.
-- **AI Engine & Keamanan:** Groq LLM + Groq Whisper (`whisper-large-v3-turbo`) dengan validasi skema Zod, timeout, retry terbatas, isolasi data antar-perusahaan (`company_id`), dan tanpa mengekspos API key di frontend.
-
-### Kegunaan teknologi utama
-
-- **React** membangun UI berbasis komponen dan tampilan berbeda untuk kandidat maupun perusahaan.
-- **Vite** menjalankan frontend saat development dan membuat bundle produksi.
-- **Tailwind CSS** menyediakan styling responsif; **Three.js** digunakan untuk avatar pewawancara 3D.
-- **Framer Motion** menyediakan animasi UI, sedangkan **Lucide React** menyediakan ikon.
-- **Express** menangani REST API, autentikasi, validasi, dan akses data.
-- **PGlite** menyediakan PostgreSQL lokal tanpa server database terpisah. Untuk deployment, backend juga bisa memakai server PostgreSQL eksternal.
-- **Groq** menyediakan model bahasa untuk analisis CV/wawancara adaptif serta model Whisper untuk transkripsi suara.
-- **pdf-parse** dan **Mammoth** mengekstrak teks CV PDF dan DOCX; **jsPDF** membantu membuat laporan PDF di frontend.
-
-### Alur teknis singkat
-
-1. Browser memuat aplikasi React di `http://localhost:5174`.
-2. Frontend mengirim permintaan ke endpoint REST dengan prefix `/api`; pada development Vite mem-proxy permintaan tersebut ke backend `http://localhost:3001`.
-3. Backend memvalidasi permintaan, menjalankan query/transaksi PostgreSQL, dan memanggil Groq dari sisi server untuk fitur AI.
-4. Backend mengembalikan hasil ke frontend. API key Groq tidak dikirim ke browser.
-
-### Struktur folder
-
-```text
-src/
-  components/       Komponen UI bersama
-  contexts/         State aplikasi dan autentikasi
-  layouts/          Layout dashboard
-  pages/            Halaman kandidat dan perusahaan
-  services/         Klien API frontend
-server/
-  src/
-    config/         Konfigurasi environment
-    controllers/    Logika endpoint API
-    db/             Koneksi database dan migrasi SQL
-    middleware/     Autentikasi dan penanganan error
-    routes/         Pemetaan endpoint API
-    services/       Layanan AI, CV, wawancara, dan laporan
-```
-
-### Keamanan dan penyimpanan
-
-- Password disimpan sebagai hash, bukan sebagai teks biasa.
-- API key Groq harus disimpan di `server/.env`, tidak di kode frontend atau repository.
-- Akses data perusahaan dibatasi berdasarkan `company_id`.
-- Database PGlite lokal disimpan di `data/pgdata` pada root repository. Cadangkan folder ini jika berisi data yang perlu dipertahankan.
+- **Frontend:** React 19, Vite 8, Tailwind CSS v4, Framer Motion, Three.js (`@react-three/fiber`, `@react-three/drei`), `@mediapipe/tasks-vision`, `jspdf`, `lucide-react`.
+- **Backend:** Node.js, Express 4, Helmet, CORS, Rate Limiting, Multer, `pdf-parse`, `mammoth`, `msedge-tts`, `bcryptjs`, dan Zod.
+- **Database (PostgreSQL):**
+  - Mendukung PostgreSQL eksternal via `DATABASE_URL` (`pg`), atau PGlite embedded lokal (`@electric-sql/pglite`, default `data/pgdata_live_3` atau sesuai `PGLITE_DATA_DIR`).
+  - Skema relasional di `server/src/db/migrations/001_init.sql` (22 tabel) dengan migrasi otomatis saat backend mulai.
+- **AI Engine & Keamanan:** Groq LLM + Groq Whisper dengan rotasi API key (`groqKeyPool`), validasi Zod, isolasi `company_id`, dan tanpa mengekspos API key di frontend.
 
 ---
 
-## Prasyarat
+## Prasyarat & Cara Menjalankan Proyek
 
-- **Node.js** yang kompatibel dengan Vite 8 (disarankan Node.js 20.19+ atau 22.12+).
-- **npm**, biasanya sudah terpasang bersama Node.js.
-- **Groq API key** untuk menggunakan layanan AI dan transkripsi Groq.
-- Opsional: server PostgreSQL eksternal jika tidak menggunakan PGlite lokal.
+### Prasyarat
+- **Node.js** 20.19+ atau 22.12+ (disarankan LTS terbaru)
+- **Groq API Key** (untuk analisis CV, wawancara adaptif, dan transkripsi Whisper)
+- Opsional: **PostgreSQL server** eksternal jika tidak ingin memakai PGlite lokal
 
-## Cara Menjalankan Proyek
+### Langkah Menjalankan
+Jalankan dari folder root `Ai-Interview 2.0`:
 
-Jalankan semua perintah dari folder root proyek.
-
-1. **Instal dependensi frontend dan backend:**
+1. **Instal dependensi frontend & backend:**
    ```powershell
    npm install
    npm install --prefix server
    ```
 
-2. **Buat konfigurasi backend** dari file contoh:
+2. **Siapkan environment backend (`server/.env`):**
    ```powershell
    Copy-Item server\.env.example server\.env
    ```
-   Buka `server/.env`, lalu isi `GROQ_API_KEY` dengan API key Groq Anda. Biarkan `DATABASE_URL` kosong untuk menggunakan PGlite lokal, atau isi connection string PostgreSQL eksternal.
+   Isi `GROQ_API_KEY` (atau `GROQ_API_KEYS`), dan tambahkan `ENABLE_QUICK_LOGIN=true` bila ingin mengaktifkan login cepat untuk testing.
 
-3. **Jalankan migrasi secara manual (opsional):**
-   ```powershell
-   npm --prefix server run migrate
-   ```
-   Migrasi skema juga dijalankan otomatis saat backend mulai.
-
-4. **Jalankan frontend dan backend bersamaan:**
+3. **Jalankan frontend & backend:**
    ```powershell
    npm run dev
    ```
-   Buka **http://localhost:5174**. Backend berjalan di **http://localhost:3001**. Tekan `Ctrl+C` untuk menghentikan proses.
+   - Frontend: **http://localhost:5174**
+   - Backend: **http://localhost:3001** (health check: `http://localhost:3001/api/health`)
 
-5. **Buat akun dan coba alur aplikasi:**
-   - Daftarkan akun Pencari Kerja dan/atau Perusahaan dari landing page.
-   - Sebagai Perusahaan, lengkapi profil lalu buat dan aktifkan lowongan.
-   - Sebagai Pencari Kerja, lengkapi profil/CV, pilih lowongan aktif, lalu kirim lamaran.
-   - Mulai sesi wawancara AI dan tinjau hasilnya melalui riwayat wawancara.
+4. **Isi data uji demo lengkap (opsional):**
+   Hentikan backend terlebih dahulu dengan `Ctrl+C`, lalu jalankan:
+   ```powershell
+   node server/src/db/seedDemoData.js
+   ```
+   Script ini menambahkan lowongan **Backend Developer** beserta 3 pelamar lengkap (**SITI RAHMA**, **FATHUL ALIM**, **BUDI SANTOSO**) ke akun HR Quick Login (`hr@perusahaan.local`) lengkap dengan CV, 6 indikator Radar CV, 5 Q&A wawancara, dan skor integritas. Password semua akun demo: `demo12345`.
 
-Tidak ada akun default yang di-*hardcode*. Akun dibuat melalui halaman registrasi. Untuk memeriksa status backend, buka `http://localhost:3001/api/health`.
+> **Penting untuk PGlite di Windows:** Selalu hentikan backend menggunakan **`Ctrl+C`** (bukan *force kill*) agar `SIGINT` menutup database PGlite dengan bersih dan mencegah error `Aborted()`. Untuk penggunaan produksi atau keandalan penuh, gunakan PostgreSQL eksternal melalui `DATABASE_URL`.
 
-## Konfigurasi Environment
+---
 
-Variabel disimpan di `server/.env`. Nilai default berikut berasal dari `server/.env.example`:
+## Konfigurasi Environment (`server/.env`)
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
 | `PORT` | `3001` | Port backend Express. |
 | `CLIENT_ORIGIN` | `http://localhost:5174` | Origin frontend yang diizinkan oleh CORS. |
-| `DATABASE_URL` | kosong | Connection string PostgreSQL eksternal. Kosong berarti menggunakan PGlite lokal. |
-| `PGLITE_DATA_DIR` | `data/pgdata` | Folder data PGlite lokal (path relatif dihitung dari root repository). Backend tidak berpindah otomatis ke folder database lain jika folder ini gagal dibuka. |
-| `GROQ_API_KEY` | — | API key Groq untuk fitur AI dan transkripsi. Jangan commit nilai rahasia ini. |
-| `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Model utama untuk permintaan chat AI. |
-| `GROQ_FALLBACK_MODELS` | beberapa model | Daftar model alternatif, dipisahkan dengan koma. |
-| `GROQ_TRANSCRIPTION_MODEL` | `whisper-large-v3-turbo` | Model transkripsi suara Groq. |
-| `AI_REQUEST_TIMEOUT_MS` | `25000` | Batas waktu permintaan AI dalam milidetik. |
+| `ENABLE_QUICK_LOGIN` | `false` | Set `true` untuk mengaktifkan endpoint `/api/auth/quick-login`. |
+| `DATABASE_URL` | kosong | Connection string PostgreSQL eksternal. Kosong berarti memakai PGlite lokal. |
+| `PGLITE_DATA_DIR` | `data/pgdata_live_3` | Folder data PGlite lokal (relatif dari root repository). |
+| `GROQ_API_KEY` / `GROQ_API_KEYS` | — | Satu atau beberapa API key Groq (dipisah koma untuk rotasi otomatis). |
+| `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Model utama LLM. |
+| `GROQ_FALLBACK_MODELS` | beberapa model | Daftar model fallback (dipisah koma). |
+| `GROQ_TRANSCRIPTION_MODEL` | `whisper-large-v3` | Model transkripsi suara Whisper. |
+| `EDGE_TTS_VOICE_ID` | `id-ID-ArdiNeural` | Suara Edge TTS Bahasa Indonesia. |
+| `EDGE_TTS_VOICE_EN` | `en-US-AndrewNeural` | Suara Edge TTS Bahasa Inggris. |
+| `AI_REQUEST_TIMEOUT_MS` | `25000` | Timeout default permintaan AI (milidetik). |
 
-## Perintah Pengembangan dan Verifikasi
+---
 
-Jalankan dari folder root proyek:
+## Perintah Pengembangan
 
 | Perintah | Fungsi |
 | --- | --- |
-| `npm run dev` | Menjalankan frontend Vite dan backend Express bersamaan. |
+| `npm run dev` | Menjalankan frontend Vite & backend Express bersamaan. |
 | `npm run dev:client` | Menjalankan frontend saja. |
-| `npm run dev:server` | Menjalankan backend saja dalam mode pemantauan perubahan file. |
-| `npm run lint` | Menjalankan Oxlint pada kode frontend dan backend. |
-| `npm run build` | Membuat build frontend produksi di folder `dist/`. |
-| `npm run preview` | Menyajikan build frontend untuk pratinjau lokal. |
-| `npm run test:api` | Menjalankan API smoke test. |
+| `npm run dev:server` | Menjalankan backend dalam mode watch. |
+| `npm run build` | Build frontend produksi ke `dist/`. |
+| `npm run preview` | Pratinjau build produksi secara lokal. |
+| `npm run lint` | Menjalankan linter pada frontend dan backend. |
+| `npm --prefix server start` | Menjalankan backend secara langsung. |
 | `npm --prefix server run migrate` | Menjalankan migrasi database secara manual. |
-| `npm --prefix server start` | Menjalankan backend tanpa mode pemantauan perubahan. |
+| `node server/src/db/seedDemoData.js` | Menambahkan seed data uji lengkap ke database aktif. |
 
-Untuk pratinjau build produksi, jalankan `npm run build`, kemudian `npm run preview`. Backend tetap perlu dijalankan terpisah, misalnya dari terminal lain dengan `npm --prefix server start`.
+---
 
-## Pemecahan Masalah
-
-- **Port sudah digunakan:** hentikan proses lain yang memakai port `5174` atau `3001`; port frontend development diatur di `vite.config.js`.
-- **Frontend tidak dapat mengakses API:** pastikan backend berjalan dan `CLIENT_ORIGIN` sesuai dengan alamat frontend. Periksa `http://localhost:3001/api/health`.
-- **Fitur AI tidak bekerja:** pastikan `GROQ_API_KEY` valid di `server/.env`, lalu mulai ulang backend.
-- **Lowongan lama tidak terlihat:** periksa log backend untuk direktori setelah `[DB] Menggunakan database PGlite`, lalu set `PGLITE_DATA_DIR` ke folder database lama yang benar. Jangan hapus atau pindahkan folder database sebelum mencadangkannya.
-- **Perlu mencadangkan data lokal:** hentikan backend terlebih dahulu, lalu cadangkan folder `data/pgdata` (atau folder yang ditentukan oleh `PGLITE_DATA_DIR`).
-
-## Daftar Endpoint REST API
-
-Semua endpoint berikut menggunakan prefix `/api`:
+## Daftar Endpoint REST API (Prefix `/api`)
 
 ### Autentikasi & Sistem
-- `GET /api/health` — Status server, engine SQL, dan koneksi Groq AI
-- `GET /api/auth/meta` — Metadata publik perusahaan aktif (mode 1 perusahaan)
-- `POST /api/auth/register` — Registrasi akun (`user`; akun `company` dibatasi 1 perusahaan)
-- `POST /api/auth/login` — Login dengan email dan password
-- `POST /api/auth/quick-login` — Login cepat 1 klik untuk `user` atau `company`
-- `POST /api/auth/logout` — Hapus sesi login
-- `GET /api/auth/me` — Data akun aktif & notifikasi
-- `PUT /api/auth/password` — Ubah password akun
+- `GET /api/health` — Status server, database, dan pool Groq API key
+- `GET /api/auth/meta` — Metadata publik perusahaan aktif
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/quick-login`, `POST /api/auth/logout`
+- `GET /api/auth/me`, `PUT /api/auth/password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
 
 ### Pencari Kerja (`user`)
-- `GET /api/candidate/dashboard` — Statistik, lowongan aktif, & aktivitas terbaru
-- `GET / PUT /api/candidate/profile` — Baca & perbarui biodata kandidat
-- `GET /api/candidate/companies` — Daftar perusahaan aktif beserta lowongan aktif
-- `GET / POST /api/candidate/applications` & `DELETE /api/candidate/applications/:id` — Lihat daftar & riwayat status lamaran, kirim lamaran, serta hapus lamaran tahap akhir (*Diterima* / *Ditolak*)
-- `GET /api/candidate/analytics` — Tren skor & rata-rata dimensi kompetensi
+- `GET /api/candidate/dashboard` — Ringkasan KPI, lowongan aktif, dan `latestCvAnalysis`
+- `GET / PUT /api/candidate/profile` — Biodata kandidat
+- `GET /api/candidate/companies` — Daftar perusahaan & lowongan aktif
+- `GET / POST /api/candidate/applications`, `DELETE /api/candidate/applications/:id`
+- `GET /api/candidate/analytics`, `GET /api/candidate/learning`, `PUT /api/candidate/learning/:materialId`
 - `POST /api/cv/upload`, `POST /api/cv/analyze`, `PUT /api/cv/:analysisId/confirm`, `GET /api/cv`, `DELETE /api/cv/:analysisId`, `DELETE /api/cv/document/:docId`
 - `POST /api/interview/start`, `POST /api/interview/answer`, `POST /api/interview/finish`, `GET /api/interview/history`, `GET /api/interview/:id`, `DELETE /api/interview/:id`
 - `POST /api/speech/transcribe` — Transkripsi suara ke teks (Groq Whisper)
+- `POST /api/speech/tts` — Sintesis suara AI (Edge TTS `id-ID-ArdiNeural` / `en-US-AndrewNeural`)
 
-### Perusahaan (`company` — data terisolasi per `company_id`)
-- `GET /api/company/dashboard` — KPI rekrutmen, funnel, pelamar & wawancara terbaru
-- `GET / PUT /api/company/profile` — Kelola profil perusahaan
+### Perusahaan (`company` — terisolasi per `company_id`)
+- `GET /api/company/dashboard`, `GET / PUT /api/company/profile`, `GET / PUT /api/company/settings`
 - `GET / POST /api/company/jobs`, `PUT /api/company/jobs/:id`, `PATCH /api/company/jobs/:id/status`, `DELETE /api/company/jobs/:id`
 - `GET /api/company/applicants`, `GET /api/company/applicants/:applicationId`, `PUT /api/company/applicants/:applicationId/review`
-- `GET /api/company/cv-screening`, `GET /api/company/comparison`, `GET /api/company/reports`
-- `GET / PUT /api/company/settings` — Konfigurasi bahasa wawancara, jumlah pertanyaan, rubrik, & retensi data
+- `POST / PATCH / DELETE /api/company/applicants/:applicationId/notes`
+- `GET /api/company/schedules`, `POST /api/company/applicants/:applicationId/schedules`, `PUT /api/company/schedules/:scheduleId`, `GET /api/schedules/:scheduleId/ics`
+- `GET /api/company/cv-screening`
+- `GET /api/company/comparison`, `GET /api/company/comparison/evidence`, `POST /api/company/comparison/insights`
+- `GET /api/company/reports`
