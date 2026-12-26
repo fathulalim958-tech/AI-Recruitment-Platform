@@ -15,7 +15,7 @@ const startSqlInterviewSchema = z.object({
   jobId: z.number().int().positive().optional().nullable(),
   targetPosition: z.string().trim().min(2).max(160).optional(),
   language: z.enum(['id', 'en']).optional(),
-  maxQuestions: z.number().int().min(4).max(12).default(7),
+  maxQuestions: z.number().int().min(3).max(12).default(5),
   consentGiven: z.boolean().default(true),
 });
 
@@ -51,34 +51,41 @@ const finishSqlSchema = z.object({
 
 function applyIntegrityToReport(report, integrity, jobRubric = null) {
   const weights = jobRubric || report.rubric || DEFAULT_RUBRIC;
-  const intWeight = Number(weights.integrity) || 0;
-  const intScore = integrity
-    ? Math.max(0, Math.min(100, Math.round(Number(integrity.score) || 0)))
-    : 100;
   const dims = report.dimensions || {};
 
-  // Calculate final score using the exact weights configured by PT
+  const noFaceCount = Math.max(0, Number(integrity?.noFaceCount) || 0);
+  const lookAwayCount = Math.max(0, Number(integrity?.lookAwayCount) || 0);
+  const multiFaceCount = Math.max(0, Number(integrity?.multiFaceCount) || 0);
+  const tabSwitchCount = Math.max(0, Number(integrity?.tabSwitchCount) || 0);
+  const noiseSpikeCount = Math.max(0, Number(integrity?.noiseSpikeCount) || 0);
+
+  // Explicit violation penalty points deducted directly from the interview score
+  const totalPenalty = noFaceCount * 4 + multiFaceCount * 10 + tabSwitchCount * 8;
+  const intScore = Math.max(0, Math.min(100, 100 - totalPenalty));
+
+  // Compute base interview score from the 5 evaluation dimensions
   const rawScore = Number(report.score) || 0;
-  let finalScore = rawScore;
+  let baseScore = rawScore;
   if (rawScore > 0) {
-    const totalW =
+    const baseW =
       (Number(weights.technical_accuracy) || 0) +
       (Number(weights.conceptual_understanding) || 0) +
       (Number(weights.answer_relevance) || 0) +
       (Number(weights.problem_solving) || 0) +
-      (Number(weights.communication) || 0) +
-      intWeight;
-    if (totalW > 0) {
+      (Number(weights.communication) || 0);
+    if (baseW > 0) {
       const weightedSum =
         (Number(dims.technical_accuracy) || 0) * (Number(weights.technical_accuracy) || 0) +
         (Number(dims.conceptual_understanding) || 0) * (Number(weights.conceptual_understanding) || 0) +
         (Number(dims.answer_relevance) || 0) * (Number(weights.answer_relevance) || 0) +
         (Number(dims.problem_solving) || 0) * (Number(weights.problem_solving) || 0) +
-        (Number(dims.communication) || 0) * (Number(weights.communication) || 0) +
-        intScore * intWeight;
-      finalScore = Math.round(weightedSum / totalW);
+        (Number(dims.communication) || 0) * (Number(weights.communication) || 0);
+      baseScore = Math.round(weightedSum / baseW);
     }
   }
+
+  // Apply real penalty deduction directly to final score (clamped 0-100)
+  const finalScore = baseScore > 0 ? Math.max(0, Math.min(100, baseScore - totalPenalty)) : 0;
 
   return {
     ...report,
@@ -86,12 +93,13 @@ function applyIntegrityToReport(report, integrity, jobRubric = null) {
     score: finalScore,
     integrityScore: intScore,
     integrityMetrics: {
-      rawInterviewScore: rawScore,
-      noFaceCount: integrity?.noFaceCount || 0,
-      lookAwayCount: integrity?.lookAwayCount || 0,
-      multiFaceCount: integrity?.multiFaceCount || 0,
-      tabSwitchCount: integrity?.tabSwitchCount || 0,
-      noiseSpikeCount: integrity?.noiseSpikeCount || 0,
+      rawInterviewScore: baseScore,
+      totalPenalty,
+      noFaceCount,
+      lookAwayCount,
+      multiFaceCount,
+      tabSwitchCount,
+      noiseSpikeCount,
       detectorMode: integrity?.detectorMode || 'browser-fallback',
       warnings: integrity?.warnings || [],
     },

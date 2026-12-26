@@ -694,12 +694,35 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       ? { label: 'Pertimbangkan', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }
                       : { label: 'Belum Sesuai', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
 
+              const im = assessment?.integrity_metrics || {};
+              const noFace = Number(im.noFaceCount || 0);
+              const multiFace = Number(im.multiFaceCount || 0);
+              const tabSwitch = Number(im.tabSwitchCount || 0);
+              const penaltyParts = [];
+              if (noFace > 0) penaltyParts.push(`Wajah Hilang ${noFace}× (-${noFace * 4})`);
+              if (multiFace > 0) penaltyParts.push(`Multi-Wajah ${multiFace}× (-${multiFace * 10})`);
+              if (tabSwitch > 0) penaltyParts.push(`Pindah Tab ${tabSwitch}× (-${tabSwitch * 8})`);
+              const totalPenalty =
+                im.totalPenalty != null
+                  ? Number(im.totalPenalty)
+                  : noFace * 4 + multiFace * 10 + tabSwitch * 8;
+              const penaltyNote =
+                totalPenalty > 0 && penaltyParts.length > 0
+                  ? `Pengurangan pelanggaran wawancara: -${totalPenalty} poin (${penaltyParts.join(', ')})${
+                      im.rawInterviewScore != null
+                        ? ` · Skor wawancara awal ${im.rawInterviewScore} → ${intScore}/100.`
+                        : '.'
+                    }`
+                  : '';
+
               const summaryText =
-                assessment?.summary ||
-                assessment?.recommendation ||
-                (cvScore != null
-                  ? `Kecocokan CV tercatat ${cvScore}/100. Menunggu penyelesaian wawancara AI untuk rekomendasi akhir.`
-                  : 'Belum ada hasil analisis CV maupun wawancara AI untuk pelamar ini.');
+                cvScore != null && intScore != null
+                  ? `Skor Gabungan dihitung dari 40% Skor CV (${cvScore}) + 60% Skor Wawancara AI (${intScore}) = ${combinedScore}/100.`
+                  : cvScore != null
+                    ? `Skor Gabungan dihitung dari 40% Skor CV + 60% Skor Wawancara AI. Saat ini Skor CV tercatat ${cvScore}/100.`
+                    : intScore != null
+                      ? `Skor Gabungan dihitung dari 40% Skor CV + 60% Skor Wawancara AI. Saat ini Skor Wawancara AI tercatat ${intScore}/100.`
+                      : 'Belum ada hasil analisis CV maupun wawancara AI untuk pelamar ini.';
 
               return (
                 <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-3">
@@ -716,6 +739,11 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
                     {summaryText}
                   </p>
+                  {penaltyNote && (
+                    <p className="text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl m-0 leading-relaxed">
+                      {penaltyNote}
+                    </p>
+                  )}
 
                   <div className="grid grid-cols-3 gap-3 pt-1">
                     <div className="p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-center">
@@ -823,6 +851,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                           ['Relevansi Jawaban', assessment.relevance_score ?? 0],
                           ['Pemecahan Masalah', assessment.problem_solving_score],
                           ['Komunikasi', assessment.communication_score],
+                          ['Integritas', assessment.integrity_score ?? 100],
                         ].map(([lbl, sc]) => (
                           <div
                             key={lbl}
@@ -843,6 +872,89 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         ))}
                       </div>
                     </div>
+
+                    {/* Hasil Deteksi Wajah & Pengurangan Poin Integritas */}
+                    {(() => {
+                      const im = assessment.integrity_metrics || {};
+                      const noFaceCount = Number(im.noFaceCount || 0);
+                      const multiFaceCount = Number(im.multiFaceCount || 0);
+                      const tabSwitchCount = Number(im.tabSwitchCount || 0);
+
+                      const items = [
+                        { label: 'Wajah Hilang', count: noFaceCount, perUnit: 4 },
+                        { label: 'Multi-Wajah', count: multiFaceCount, perUnit: 10 },
+                        { label: 'Pindah Tab', count: tabSwitchCount, perUnit: 8 },
+                      ];
+                      const totalDeduction = items.reduce(
+                        (sum, it) => sum + it.count * it.perUnit,
+                        0
+                      );
+                      const integrityScoreVal = Number(
+                        assessment.integrity_score ?? Math.max(0, 100 - totalDeduction)
+                      );
+
+                      return (
+                        <div className="p-5 sm:p-6 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h4 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                                Hasil Deteksi Wajah &amp; Integritas
+                              </h4>
+                              <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                                Rekap pelanggaran kamera/tab selama wawancara beserta rincian pengurangan poin integritas.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${
+                                  totalDeduction > 0
+                                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                }`}
+                              >
+                                Pengurangan: {totalDeduction > 0 ? `-${totalDeduction}` : '0'} poin
+                              </span>
+                              <span className="px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-primary)]">
+                                Skor Integritas: {integrityScoreVal}/100
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {items.map((it) => {
+                              const deduction = it.count * it.perUnit;
+                              return (
+                                <div
+                                  key={it.label}
+                                  className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col gap-1"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-medium text-[var(--text-secondary)]">
+                                      {it.label}
+                                    </span>
+                                    <span
+                                      className={`text-xs font-semibold tabular-nums ${
+                                        deduction > 0
+                                          ? 'text-rose-600 dark:text-rose-400'
+                                          : 'text-emerald-600 dark:text-emerald-400'
+                                      }`}
+                                    >
+                                      {deduction > 0 ? `-${deduction} poin` : '0 poin'}
+                                    </span>
+                                  </div>
+                                  <div className="tabular-nums text-xl font-bold text-[var(--text-primary)]">
+                                    {it.count}x
+                                  </div>
+                                  <div className="text-[11px] text-[var(--text-muted)]">
+                                    Pengurangan -{it.perUnit} poin / kejadian
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="p-5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] space-y-2.5">
@@ -2430,14 +2542,24 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       </th>
                       <th className="py-3 pr-4 text-center">Kandidat</th>
                       <th className="py-3 px-3 text-center">Posisi</th>
-                      <th className="py-3 px-3 text-center">Skor CV</th>
-                      <th className="py-3 px-3 text-center">Skor Wawancara AI</th>
+                      <th className="py-3 px-3 text-center">Skor Total</th>
                       <th className="py-3 px-3 text-center">Status</th>
                       <th className="py-3 pl-3 text-center">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--card-border)]">
-                    {filtered.map((a) => (
+                    {filtered.map((a) => {
+                      const cvScore = a.cv_match_score != null ? Number(a.cv_match_score) : null;
+                      const intScore = a.interview_score != null ? Number(a.interview_score) : null;
+                      const totalScore =
+                        cvScore != null && intScore != null
+                          ? Math.round(cvScore * 0.4 + intScore * 0.6)
+                          : intScore != null
+                            ? Math.round(intScore)
+                            : cvScore != null
+                              ? Math.round(cvScore)
+                              : null;
+                      return (
                       <tr key={a.id} className="hover:bg-[var(--state-hover)] transition-colors">
                         <td className="py-3.5 pr-3 w-8">
                           <input
@@ -2459,11 +2581,8 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                         <td className="py-3.5 px-3 text-center font-medium text-[var(--text-primary)]">
                           {a.job_title}
                         </td>
-                        <td className="py-3.5 px-3 text-center font-mono-num text-xs font-semibold text-[var(--text-primary)]">
-                          {a.cv_match_score != null ? `${a.cv_match_score}/100` : '-'}
-                        </td>
-                        <td className="py-3.5 px-3 text-center font-mono-num text-xs font-semibold text-[var(--md-primary)]">
-                          {a.interview_score != null ? `${a.interview_score}/100` : 'Belum selesai'}
+                        <td className="py-3.5 px-3 text-center tabular-nums text-sm font-bold text-[var(--md-primary)]">
+                          {totalScore != null ? `${totalScore}/100` : '-'}
                         </td>
                         <td className="py-3.5 px-3 text-center">
                           <StatusBadge status={a.status} />
@@ -2482,7 +2601,8 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

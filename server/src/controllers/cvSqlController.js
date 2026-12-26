@@ -76,11 +76,13 @@ export async function analyzeCandidateCv(req, res, next) {
     let jobContext = null;
     let effectiveTarget = payload.targetPosition || 'Profesional Umum';
 
+    let jobUpdatedAt = null;
     if (payload.jobId) {
       const jRes = await query(`SELECT * FROM jobs WHERE id = $1 LIMIT 1`, [payload.jobId]);
       if (jRes.rows[0]) {
         const j = jRes.rows[0];
         effectiveTarget = j.title;
+        jobUpdatedAt = j.updated_at || j.created_at || null;
         const [reqRes, skRes] = await Promise.all([
           query(`SELECT requirement_text FROM job_requirements WHERE job_id = $1`, [j.id]),
           query(`SELECT skill_name FROM job_skills WHERE job_id = $1`, [j.id]),
@@ -96,19 +98,89 @@ export async function analyzeCandidateCv(req, res, next) {
       }
     }
 
+    // Reuse existing analysis when the exact same CV text & job/position was already analyzed
+    // (and the job specification has not been modified since) so scores remain 100% consistent.
+    const normalizedCvText = String(doc.extracted_text || '').replace(/\s+/g, ' ').trim();
+    const cachedRes = await query(
+      `SELECT ca.*, cd.extracted_text AS cached_cv_text
+       FROM cv_analyses ca
+       JOIN candidate_documents cd ON cd.id = ca.document_id
+       WHERE ($1::int IS NOT NULL AND ca.job_id = $1)
+          OR ($1::int IS NULL AND ca.job_id IS NULL AND LOWER(TRIM(ca.target_position)) = LOWER(TRIM($2)))
+       ORDER BY ca.analyzed_at DESC
+       LIMIT 30`,
+      [payload.jobId || null, effectiveTarget]
+    );
+
+    const matchedCached = cachedRes.rows.find((row) => {
+      const rowText = String(row.cached_cv_text || '').replace(/\s+/g, ' ').trim();
+      if (rowText !== normalizedCvText) return false;
+      if (!row.skills_analysis?.cvCompetencyAnalysis?.competencies?.length) return false;
+      if (jobUpdatedAt && row.analyzed_at && new Date(row.analyzed_at) < new Date(jobUpdatedAt)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (matchedCached) {
+      if (matchedCached.candidate_id === candidateId && matchedCached.document_id === doc.id) {
+        const { cached_cv_text: _ignored, ...cleanCached } = matchedCached;
+        return res.json({
+          success: true,
+          data: {
+            analysis: cleanCached,
+            fileName: doc.file_name,
+            aiSource: 'cached',
+          },
+        });
+      }
+
+      const clonedRes = await query(
+        `INSERT INTO cv_analyses
+           (candidate_id, document_id, job_id, target_position, match_score, extracted_facts,
+            skills_analysis, strengths, missing_qualifications, recommendations, tailored_questions, ai_explanation)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12)
+         RETURNING *`,
+        [
+          candidateId,
+          doc.id,
+          payload.jobId || null,
+          effectiveTarget,
+          matchedCached.match_score,
+          JSON.stringify(matchedCached.extracted_facts || {}),
+          JSON.stringify(matchedCached.skills_analysis || {}),
+          JSON.stringify(matchedCached.strengths || []),
+          JSON.stringify(matchedCached.missing_qualifications || []),
+          JSON.stringify(matchedCached.recommendations || []),
+          JSON.stringify(matchedCached.tailored_questions || []),
+          matchedCached.ai_explanation || '',
+        ]
+      );
+
+      return res.json({
+        success: true,
+        data: {
+          analysis: clonedRes.rows[0],
+          fileName: doc.file_name,
+          aiSource: 'cached',
+        },
+      });
+    }
+
     const aiResult = await analyzeCvText({
       cvText: doc.extracted_text,
       targetPosition: effectiveTarget,
       jobContext,
     });
 
-    const { extractedFacts, aiInterpretation } = aiResult.analysis;
+    const { extractedFacts, aiInterpretation, cvCompetencyAnalysis } = aiResult.analysis;
 
     const skillsAnalysis = {
       matchedSkills: aiInterpretation.matchedSkills || [],
       skillsMatchExplanation: aiInterpretation.skillsMatchExplanation || '',
       experienceMatchExplanation: aiInterpretation.experienceMatchExplanation || '',
       educationMatchExplanation: aiInterpretation.educationMatchExplanation || '',
+      cvCompetencyAnalysis: cvCompetencyAnalysis || null,
     };
 
     const insertRes = await query(
@@ -136,7 +208,12 @@ export async function analyzeCandidateCv(req, res, next) {
     return res.json({
       success: true,
       data: {
-        analysis: insertRes.rows[0],
+        analysis: {
+          ...insertRes.rows[0],
+          previewText: doc.extracted_text || '',
+          file_type: doc.file_type,
+          file_size: doc.file_size,
+        },
         fileName: doc.file_name,
         aiSource: aiResult.source,
       },
@@ -217,7 +294,7 @@ export async function listCandidateCvAnalyses(req, res, next) {
 
     const formatted = rows.map((r) => ({
       ...r,
-      previewText: r.extracted_text ? r.extracted_text.slice(0, 800) : '',
+      previewText: r.extracted_text || '',
       extracted_text: undefined,
     }));
 

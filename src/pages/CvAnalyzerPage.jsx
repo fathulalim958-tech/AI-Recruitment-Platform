@@ -7,6 +7,8 @@ import {
   FileSearch,
   Trash2,
   Loader2,
+  FileText,
+  AlignLeft,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { api } from '../services/api/client';
@@ -16,6 +18,7 @@ import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
 import { PageHeader } from '../components/common/UIPrimitives';
 import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge from '../components/common/ScoreGauge';
+import CvCompetencyRadarCard from '../components/cv/CvCompetencyRadarCard';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import haptics from '../utils/haptics';
 
@@ -29,6 +32,7 @@ export default function CvAnalyzerPage() {
   const [processing, setProcessing] = useState(false);
 
   const [current, setCurrent] = useState(null);
+  const [previewMode, setPreviewMode] = useState('raw');
   const [deleteDocId, setDeleteDocId] = useState(null);
   const [deleteAnalysisId, setDeleteAnalysisId] = useState(null);
 
@@ -333,6 +337,8 @@ export default function CvAnalyzerPage() {
             </div>
           </section>
 
+          <CvCompetencyRadarCard cv={current} showHeaderButton={false} />
+
           <section className="surface-card p-5 sm:p-6 space-y-4">
               <div>
                 <div className="text-xs font-semibold text-[var(--md-tertiary)]">
@@ -423,6 +429,214 @@ export default function CvAnalyzerPage() {
           </div>
         </section>
       )}
+
+      {current && (() => {
+        const f = current.extracted_facts || {};
+        const expList = Array.isArray(f.experience) ? f.experience.filter(Boolean) : [];
+        const eduList = Array.isArray(f.education) ? f.education.filter(Boolean) : [];
+        const projList = Array.isArray(f.projects) ? f.projects.filter(Boolean) : [];
+        const certList = Array.isArray(f.certifications) ? f.certifications.filter(Boolean) : [];
+        const techList = Array.isArray(f.technicalSkills) ? f.technicalSkills.filter(Boolean) : [];
+        const softList = Array.isArray(f.softSkills) ? f.softSkills.filter(Boolean) : [];
+        const langList = Array.isArray(f.languages) ? f.languages.filter(Boolean) : [];
+        const hasStructured =
+          Boolean(f.name || f.summary) ||
+          expList.length > 0 ||
+          eduList.length > 0 ||
+          techList.length > 0 ||
+          projList.length > 0;
+        const sizeKb = current.file_size ? `${Math.max(1, Math.round(current.file_size / 1024))} KB` : null;
+        const fileExt = (current.file_type || current.file_name?.split('.').pop() || 'PDF').toUpperCase();
+        const showRaw = previewMode === 'raw' || !hasStructured;
+
+        return (
+          <section className="surface-card p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--card-border)] pb-3.5">
+              <div className="flex items-start gap-3 min-w-0">
+                <span
+                  className="w-10 h-10 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <FileText size={18} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-semibold text-[var(--text-primary)] m-0">
+                      Pratinjau CV yang Dipilih
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--md-surface-container-highest)] text-[var(--text-secondary)]">
+                      {fileExt}{sizeKb ? ` · ${sizeKb}` : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 m-0 truncate">
+                    {current.file_name || 'Dokumen CV'} · Target posisi: {current.target_position}
+                  </p>
+                </div>
+              </div>
+
+              {hasStructured && current.previewText && (
+                <div className="inline-flex items-center p-1 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setPreviewMode('raw');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      showRaw
+                        ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <AlignLeft size={13} aria-hidden="true" />
+                    <span>Teks Asli CV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setPreviewMode('formatted');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      !showRaw
+                        ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <FileText size={13} aria-hidden="true" />
+                    <span>Ringkasan Ekstraksi</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {showRaw ? (
+              <div className="bg-white text-slate-900 rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-8 max-h-[560px] overflow-y-auto">
+                {current.previewText ? (
+                  <pre className="m-0 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800">
+                    {current.previewText}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-slate-500 m-0">
+                    Isi teks pratinjau untuk dokumen CV ini tidak tersedia.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white text-slate-900 rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-8 max-h-[560px] overflow-y-auto">
+                <div className="max-w-3xl mx-auto space-y-4 text-xs leading-relaxed break-words">
+                  {/* Header */}
+                  <div className="text-center pb-2 space-y-0.5">
+                    <h3 className="text-lg font-bold uppercase tracking-wide text-slate-900 m-0">
+                      {f.name || current.file_name || 'DOKUMEN CV'}
+                    </h3>
+                    {f.headline && (
+                      <div className="text-xs font-semibold text-slate-700">
+                        {f.headline}
+                      </div>
+                    )}
+                    {(f.address || f.phone || f.email) && (
+                      <div className="text-[11px] text-slate-600">
+                        {[
+                          f.address,
+                          f.phone ? `Phone: ${f.phone}` : '',
+                          f.email ? `Email: ${f.email}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join('  |  ')}
+                      </div>
+                    )}
+                    {(f.linkedinUrl || f.githubUrl || f.portfolioUrl) && (
+                      <div className="text-[11px] text-slate-600">
+                        {[f.linkedinUrl, f.githubUrl, f.portfolioUrl].filter(Boolean).join('  |  ')}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Summary */}
+                  {f.summary && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                        Summary
+                      </div>
+                      <p className="text-slate-800 m-0 whitespace-pre-line">{f.summary}</p>
+                    </div>
+                  )}
+
+                  {/* Experience */}
+                  {expList.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                        Experience
+                      </div>
+                      <ul className="pl-5 m-0 space-y-1 list-disc text-slate-800">
+                        {expList.map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Education */}
+                  {eduList.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                        Education
+                      </div>
+                      <ul className="pl-5 m-0 space-y-1 list-disc text-slate-800">
+                        {eduList.map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Projects & Certifications */}
+                  {(projList.length > 0 || certList.length > 0) && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                        Projects &amp; Certifications
+                      </div>
+                      <ul className="pl-5 m-0 space-y-1 list-disc text-slate-800">
+                        {[...projList, ...certList].map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Skills & Languages */}
+                  {(techList.length > 0 || softList.length > 0 || langList.length > 0) && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                        Skills &amp; Languages
+                      </div>
+                      {techList.length > 0 && (
+                        <p className="text-slate-800 m-0">
+                          <strong className="text-slate-900">Technical Skills: </strong>
+                          {techList.join(', ')}
+                        </p>
+                      )}
+                      {softList.length > 0 && (
+                        <p className="text-slate-800 m-0">
+                          <strong className="text-slate-900">Soft Skills: </strong>
+                          {softList.join(', ')}
+                        </p>
+                      )}
+                      {langList.length > 0 && (
+                        <p className="text-slate-800 m-0">
+                          <strong className="text-slate-900">Languages: </strong>
+                          {langList.join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       <ConfirmDialog
         open={Boolean(deleteDocId)}

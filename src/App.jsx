@@ -136,7 +136,12 @@ function MainRouter() {
         {route === 'company-comparison' && (
           <CompanyComparisonPage onOpenApplicant={openApplicantDetail} />
         )}
-        {route === 'company-reports' && <CompanyReportsPage />}
+        {route === 'company-reports' && (
+          <CompanyReportsPage
+            onOpenApplicant={openApplicantDetail}
+            onNavigate={handleNavigate}
+          />
+        )}
         <ToastContainer />
       </AppLayout>
     );

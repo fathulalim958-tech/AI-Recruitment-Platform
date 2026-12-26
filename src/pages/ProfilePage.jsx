@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Lock, FileText, Trash2, User, SlidersHorizontal, AlertCircle } from 'lucide-react';
+import { Save, Lock, User, SlidersHorizontal, AlertCircle } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
 import { PageHeader } from '../components/common/UIPrimitives';
@@ -7,7 +7,7 @@ import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
 
 const TABS = [
-  { id: 'profile', label: 'Biodata & Dokumen CV', icon: User },
+  { id: 'profile', label: 'Biodata Kandidat', icon: User },
   { id: 'settings', label: 'Keamanan Akun', icon: SlidersHorizontal },
 ];
 
@@ -32,7 +32,6 @@ export default function ProfilePage() {
     photoUrl: '',
     targetPosition: '',
   });
-  const [documents, setDocuments] = useState([]);
   const [saving, setSaving] = useState(false);
 
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -60,7 +59,6 @@ export default function ProfilePage() {
           photoUrl: p.photo_url || '',
           targetPosition: p.target_position || '',
         });
-        setDocuments(data.documents || []);
       })
       .catch((err) => {
         setLoadError(err.message || 'Gagal memuat profil kandidat.');
@@ -105,17 +103,6 @@ export default function ProfilePage() {
       addToast(err.message, 'error');
     } finally {
       setSavingPwd(false);
-    }
-  };
-
-  const handleDeleteCv = async (docId) => {
-    haptics.confirm();
-    try {
-      await api.deleteCvDocument(docId);
-      load();
-      addToast('Dokumen CV telah dihapus.', 'info');
-    } catch (err) {
-      addToast(err.message, 'error');
     }
   };
 
@@ -336,49 +323,6 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
-
-          <section className="surface-card p-5 sm:p-6 space-y-3">
-            <h2 className="font-display text-lg sm:text-xl font-semibold m-0">
-              Dokumen CV Tersimpan
-            </h2>
-            {documents.length === 0 ? (
-              <p className="text-sm text-[var(--text-secondary)] m-0">
-                Belum ada dokumen CV yang diunggah. Unggah file PDF atau DOCX melalui menu Analisis CV untuk memulai ekstraksi otomatis.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {documents.map((d) => (
-                  <div
-                    key={d.id}
-                    className="p-3.5 pl-4 rounded-2xl bg-[var(--md-surface-container)] flex items-center justify-between gap-3 text-sm"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="w-9 h-9 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
-                        aria-hidden="true"
-                      >
-                        <FileText size={17} />
-                      </span>
-                      <span className="font-medium text-[var(--text-primary)] truncate">
-                        {d.file_name}
-                      </span>
-                      <span className="font-mono-num text-xs text-[var(--text-muted)] shrink-0">
-                        ({Math.round(d.file_size / 1024)} KB)
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCv(d.id)}
-                      className="icon-btn text-[var(--md-error)] hover:bg-[var(--md-error-container)] hover:text-[var(--md-on-error-container)]"
-                      aria-label={`Hapus dokumen ${d.file_name}`}
-                    >
-                      <Trash2 size={18} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       ) : (
         <div

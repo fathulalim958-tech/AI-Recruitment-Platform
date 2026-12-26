@@ -857,6 +857,8 @@ export async function getCompanyCandidateComparison(req, res, next) {
               COALESCE(ca.match_score, 0) AS cv_match_score,
               ca.strengths AS cv_strengths,
               ca.missing_qualifications AS cv_gaps,
+              ca.skills_analysis AS cv_skills_analysis,
+              ca.extracted_facts AS cv_extracted_facts,
               i.id AS interview_id,
               i.status AS interview_status,
               i.completed_at AS interview_completed_at,
@@ -878,7 +880,7 @@ export async function getCompanyCandidateComparison(req, res, next) {
        JOIN candidate_profiles cp ON cp.id = a.candidate_id
        JOIN jobs j ON j.id = a.job_id
        LEFT JOIN LATERAL (
-         SELECT match_score, strengths, missing_qualifications FROM cv_analyses
+         SELECT match_score, strengths, missing_qualifications, skills_analysis, extracted_facts FROM cv_analyses
          WHERE application_id = a.id OR candidate_id = a.candidate_id
          ORDER BY analyzed_at DESC LIMIT 1
        ) ca ON TRUE

@@ -5,6 +5,171 @@ import { requestStructuredJSON } from '../ai/groqClient.js';
 
 const require = createRequire(import.meta.url);
 
+export const cvCompetencyItemSchema = z.object({
+  name: z.string(),
+  score: z.number().min(0).max(100).nullable(),
+  evidenceStatus: z.enum(['sufficient', 'insufficient']),
+  summary: z.string(),
+});
+
+export const cvCompetencyAnalysisSchema = z.object({
+  overallScore: z.number().min(0).max(100).nullable(),
+  competencies: z.array(cvCompetencyItemSchema).length(6),
+  lastAnalyzedAt: z.string().optional(),
+});
+
+const REQUIRED_COMPETENCIES = [
+  'Technical Skills',
+  'Work Experience',
+  'Education',
+  'Problem Solving',
+  'Communication Evidence',
+  'Leadership Evidence',
+];
+
+function computeOverallFromCompetencies(competencies = []) {
+  const scored = competencies.filter(
+    (c) => c.evidenceStatus === 'sufficient' && typeof c.score === 'number' && !Number.isNaN(c.score)
+  );
+  if (scored.length === 0) return null;
+  const avg = scored.reduce((sum, c) => sum + Math.max(0, Math.min(100, c.score)), 0) / scored.length;
+  return Math.round(avg);
+}
+
+function buildFallbackCompetencyAnalysis({
+  cvText,
+  foundSkills,
+  experienceLines,
+  educationLines,
+  certLines,
+  matchScore,
+}) {
+  const textLower = String(cvText || '').toLowerCase();
+  const hasProblemSolving = /optim|mengatas|solus|troubleshoot|debug|refactor|meningkat|performa|efisien|scalable|arsitektur|bug|latency|problem|solve/i.test(
+    textLower
+  );
+  const hasCommunication = /komunikasi|presentasi|kolaborasi|tim|stakeholder|dokumentasi|workshop|diskusi|negosiasi|client|klien|mentoring|agile|scrum|communication|presentation|collaborat/i.test(
+    textLower
+  );
+  const hasLeadership = /memimpin|pimpin|leader|lead|ketua|manajer|manager|koordinator|coordinate|mentor|head of|supervisor|mengelola tim|project manager|tech lead|owner/i.test(
+    textLower
+  );
+
+  const competencies = [
+    foundSkills.length > 0
+      ? {
+          name: 'Technical Skills',
+          score: Math.min(95, Math.max(45, Math.round(40 + foundSkills.length * 9))),
+          evidenceStatus: 'sufficient',
+          summary: `Detected ${foundSkills.length} technical skill(s) in CV: ${foundSkills.slice(0, 5).join(', ')}.`,
+        }
+      : {
+          name: 'Technical Skills',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+    experienceLines.length > 0
+      ? {
+          name: 'Work Experience',
+          score: Math.min(92, Math.max(50, Math.round(45 + experienceLines.length * 14))),
+          evidenceStatus: 'sufficient',
+          summary: 'Relevant work or project experience found in CV.',
+        }
+      : {
+          name: 'Work Experience',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+    educationLines.length > 0
+      ? {
+          name: 'Education',
+          score: Math.min(95, Math.round(68 + (certLines.length > 0 ? 14 : 0))),
+          evidenceStatus: 'sufficient',
+          summary: `Education background documented: ${educationLines[0].slice(0, 80)}.`,
+        }
+      : {
+          name: 'Education',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+    hasProblemSolving
+      ? {
+          name: 'Problem Solving',
+          score: Math.min(90, Math.max(55, Math.round(matchScore * 0.85))),
+          evidenceStatus: 'sufficient',
+          summary: 'Evidence of troubleshooting, optimization, or solution delivery in CV.',
+        }
+      : {
+          name: 'Problem Solving',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+    hasCommunication
+      ? {
+          name: 'Communication Evidence',
+          score: Math.min(88, Math.max(55, Math.round(60 + (foundSkills.length > 2 ? 12 : 4)))),
+          evidenceStatus: 'sufficient',
+          summary: 'Evidence of teamwork, collaboration, or documentation in CV.',
+        }
+      : {
+          name: 'Communication Evidence',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+    hasLeadership
+      ? {
+          name: 'Leadership Evidence',
+          score: Math.min(90, Math.max(55, 62 + Math.min(20, experienceLines.length * 5))),
+          evidenceStatus: 'sufficient',
+          summary: 'Evidence of coordination, mentoring, or leadership responsibility in CV.',
+        }
+      : {
+          name: 'Leadership Evidence',
+          score: null,
+          evidenceStatus: 'insufficient',
+          summary: 'Insufficient evidence in CV.',
+        },
+  ];
+
+  return {
+    overallScore: computeOverallFromCompetencies(competencies),
+    competencies,
+    lastAnalyzedAt: new Date().toISOString(),
+  };
+}
+
+function normalizeCompetencyAnalysis(raw, fallback) {
+  const rawList = Array.isArray(raw?.competencies) ? raw.competencies : [];
+  const byName = new Map(
+    rawList.map((item) => [String(item?.name || '').trim().toLowerCase(), item])
+  );
+
+  const normalized = REQUIRED_COMPETENCIES.map((name, idx) => {
+    const match = byName.get(name.toLowerCase());
+    if (!match) return fallback.competencies[idx];
+    const insufficient =
+      match.evidenceStatus === 'insufficient' || match.score === null || match.score === undefined;
+    return {
+      name,
+      score: insufficient ? null : Math.max(0, Math.min(100, Math.round(Number(match.score)))),
+      evidenceStatus: insufficient ? 'insufficient' : 'sufficient',
+      summary: String(match.summary || (insufficient ? 'Insufficient evidence in CV.' : '')).trim(),
+    };
+  });
+
+  const overallScore = computeOverallFromCompetencies(normalized);
+  return {
+    overallScore,
+    competencies: normalized,
+    lastAnalyzedAt: new Date().toISOString(),
+  };
+}
+
 export const richCvAnalysisSchema = z.object({
   extractedFacts: z.object({
     name: z.string().default(''),
@@ -35,6 +200,7 @@ export const richCvAnalysisSchema = z.object({
     matchedSkills: z.array(z.string()).default([]),
     tailoredQuestions: z.array(z.string()).min(1).max(10),
   }),
+  cvCompetencyAnalysis: cvCompetencyAnalysisSchema.optional(),
 });
 
 function isPdfBuffer(buffer) {
@@ -266,6 +432,14 @@ function fallbackAnalyzeCv({ cvText, targetPosition, jobContext }) {
         `Keahlian apa yang saat ini sedang Anda perdalam untuk menunjang peran ${targetPosition}?`,
       ],
     },
+    cvCompetencyAnalysis: buildFallbackCompetencyAnalysis({
+      cvText,
+      foundSkills,
+      experienceLines,
+      educationLines,
+      certLines,
+      matchScore,
+    }),
   };
 }
 
@@ -288,7 +462,23 @@ ATURAN KETAT:
 2. DILARANG mengarang pengalaman kerja, pendidikan, keahlian, atau sertifikasi yang TIDAK tertulis eksplisit di CV.
 3. Pisahkan dengan tegas antara "extractedFacts" (fakta murni dari teks CV) dan "aiInterpretation" (analisis kecocokan, bukti kecocokan skill/pengalaman/pendidikan, kekurangan kualifikasi, dan rekomendasi perbaikan CV).
 4. Tulis seluruh penjelasan dalam Bahasa Indonesia yang profesional.
-5. Kembalikan HANYA objek JSON valid sesuai skema berikut:
+5. Hitung "matchScore" (0-100) secara objektif dan konsisten menggunakan bobot tetap:
+   - Kecocokan Keahlian Wajib / Teknis dengan posisi: maks 50 poin (hitung proporsi skill wajib yang benar-benar ada di CV).
+   - Relevansi Pengalaman Kerja & Proyek nyata terhadap posisi: maks 30 poin.
+   - Kesesuaian Pendidikan, Sertifikasi & Kelengkapan CV: maks 20 poin.
+   Jumlahkan ketiga komponen secara akurat agar CV dan lowongan yang sama selalu menghasilkan skor yang konsisten.
+6. Sertakan objek "cvCompetencyAnalysis" berisi tepat 6 indikator kompetensi berikut:
+   - "Technical Skills"
+   - "Work Experience"
+   - "Education"
+   - "Problem Solving"
+   - "Communication Evidence"
+   - "Leadership Evidence"
+   ATURAN PENTING UNTUK "cvCompetencyAnalysis":
+   - Jika bukti kompetensi TIDAK ditemukan secara eksplisit di dalam teks CV, WAJIB isi "score": null, "evidenceStatus": "insufficient", dan "summary": "Insufficient evidence in CV." (JANGAN mengasumsikan atau memberi skor rendah!).
+   - Jika bukti ditemukan, isi "score" (0-100), "evidenceStatus": "sufficient", dan "summary" singkat 1 kalimat berbasis bukti nyata CV.
+   - "overallScore" adalah rata-rata dari indikator yang berstatus "sufficient" (atau null jika tidak ada).
+7. Kembalikan HANYA objek JSON valid sesuai skema berikut:
 {
   "extractedFacts": {
     "name": "", "email": "", "phone": "", "address": "", "summary": "",
@@ -307,6 +497,17 @@ ATURAN KETAT:
     "recommendations": [],
     "matchedSkills": [],
     "tailoredQuestions": []
+  },
+  "cvCompetencyAnalysis": {
+    "overallScore": 0-100,
+    "competencies": [
+      { "name": "Technical Skills", "score": 0-100, "evidenceStatus": "sufficient", "summary": "" },
+      { "name": "Work Experience", "score": 0-100, "evidenceStatus": "sufficient", "summary": "" },
+      { "name": "Education", "score": 0-100, "evidenceStatus": "sufficient", "summary": "" },
+      { "name": "Problem Solving", "score": 0-100, "evidenceStatus": "sufficient", "summary": "" },
+      { "name": "Communication Evidence", "score": null, "evidenceStatus": "insufficient", "summary": "Insufficient evidence in CV." },
+      { "name": "Leadership Evidence", "score": null, "evidenceStatus": "insufficient", "summary": "Insufficient evidence in CV." }
+    ]
   }
 }`;
 
@@ -319,16 +520,28 @@ ATURAN KETAT:
     systemPrompt,
     userPrompt,
     schema: richCvAnalysisSchema,
-    temperature: 0.2,
-    maxTokens: 2200,
+    temperature: 0,
+    maxTokens: 2600,
   });
 
+  const fallbackResult = fallbackAnalyzeCv({ cvText, targetPosition, jobContext });
+
   if (aiRes.ok) {
-    return { analysis: aiRes.data, source: 'groq', model: aiRes.model };
+    return {
+      analysis: {
+        ...aiRes.data,
+        cvCompetencyAnalysis: normalizeCompetencyAnalysis(
+          aiRes.data.cvCompetencyAnalysis,
+          fallbackResult.cvCompetencyAnalysis
+        ),
+      },
+      source: 'groq',
+      model: aiRes.model,
+    };
   }
 
   return {
-    analysis: fallbackAnalyzeCv({ cvText, targetPosition, jobContext }),
+    analysis: fallbackResult,
     source: 'fallback',
     fallbackReason: aiRes.error,
   };

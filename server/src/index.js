@@ -7,7 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
 import { groqKeyPool } from './services/ai/groqKeyPool.js';
-import { getDb } from './db/pool.js';
+import { getDb, closeDb } from './db/pool.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
 
@@ -84,7 +84,7 @@ export async function createApp() {
 const isMain = process.argv[1] && process.argv[1].endsWith('index.js');
 if (isMain) {
   const app = await createApp();
-  app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, () => {
     console.log(`[DevInterview AI 2.0 Server] Running on http://localhost:${env.PORT}`);
     console.log(
       `[DevInterview AI 2.0 Server] Groq AI configured: ${
@@ -94,4 +94,23 @@ if (isMain) {
       }`
     );
   });
+
+  let shuttingDown = false;
+  const gracefulShutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.info(`[Server] Menerima ${signal}, menutup database PGlite dengan aman...`);
+    server.close(async () => {
+      try {
+        await closeDb();
+      } catch {
+        // Ignore close errors during shutdown
+      }
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 4000).unref();
+  };
+
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 }

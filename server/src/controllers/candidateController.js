@@ -56,7 +56,7 @@ export async function getCandidateDashboard(req, res, next) {
   try {
     const candidateId = req.auth.candidateId;
 
-    const [profRes, intStatsRes, recentIntRes, jobsRes, learnRes, appsRes, schedulesRes] =
+    const [profRes, intStatsRes, recentIntRes, jobsRes, learnRes, appsRes, schedulesRes, latestCvRes] =
       await Promise.all([
         query(`SELECT * FROM candidate_profiles WHERE id = $1`, [candidateId]),
         query(
@@ -123,6 +123,17 @@ export async function getCandidateDashboard(req, res, next) {
            LIMIT 10`,
           [candidateId]
         ),
+        query(
+          `SELECT ca.id, ca.target_position, ca.match_score, ca.extracted_facts,
+                  ca.skills_analysis, ca.strengths, ca.missing_qualifications,
+                  ca.ai_explanation, ca.analyzed_at, cd.file_name
+           FROM cv_analyses ca
+           LEFT JOIN candidate_documents cd ON cd.id = ca.document_id
+           WHERE ca.candidate_id = $1
+           ORDER BY ca.analyzed_at DESC
+           LIMIT 1`,
+          [candidateId]
+        ),
       ]);
 
     const profile = profRes.rows[0];
@@ -148,6 +159,7 @@ export async function getCandidateDashboard(req, res, next) {
         learningMaterials: learnRes.rows,
         myApplications: appsRes.rows,
         upcomingSchedules: schedulesRes.rows.map(enrichScheduleWithCalendar),
+        latestCvAnalysis: latestCvRes.rows[0] || null,
       },
     });
   } catch (err) {

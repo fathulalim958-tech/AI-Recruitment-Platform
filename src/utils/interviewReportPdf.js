@@ -308,7 +308,7 @@ export function generateInterviewReportPdf({
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Deteksi Wajah & Fokus: Wajah Hilang ${im.noFaceCount || 0}x  |  Kurang Fokus ${im.lookAwayCount || 0}x  |  Multi-Wajah ${im.multiFaceCount || 0}x  |  Pindah Tab ${im.tabSwitchCount || 0}x  |  Suara Latar ${im.noiseSpikeCount || 0}x`,
+      `Deteksi Wajah & Fokus: Wajah Hilang ${im.noFaceCount || 0}x  |  Multi-Wajah ${im.multiFaceCount || 0}x  |  Pindah Tab ${im.tabSwitchCount || 0}x`,
       margin,
       y
     );

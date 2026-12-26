@@ -1,6 +1,8 @@
+import { FaceDetector as MediaPipeFaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+
 // Client-side Privacy-First Interview Focus & Integrity Monitor
-// Uses native FaceDetector when available, with a calibrated YCbCr face-centroid
-// and presence tracker fallback so head turns and leaving-frame work in EVERY browser.
+// Uses MediaPipe FaceDetector (accurate real human face detection) with native FaceDetector fallback.
+// Flat beige walls/ceilings are rejected cleanly in all modes.
 
 function computeScore(metrics) {
   const penalty =
@@ -56,9 +58,39 @@ function analyzeSkinRegion(imageData, width, height) {
     }
   }
 
+  // Fast lighting-tolerant YCbCr skin-tone heuristic for fallback (with texture check to reject flat walls)
+  let sumLumSq = 0;
+  let skinCountCheck = 0;
+  for (let y = yStart; y < yEnd; y += 1) {
+    for (let x = xStart; x < xEnd; x += 1) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      if (lum > 45 && cb >= 77 && cb <= 125 && cr >= 135 && cr <= 173) {
+        skinCountCheck += 1;
+        sumLumSq += lum * lum;
+      }
+    }
+  }
+
   const avgLum = sumLum / totalPixels;
   const skinRatio = skinCount / totalPixels;
-  if (skinCount < 8) {
+  const skinMeanLum = skinCountCheck > 0 ? Math.sqrt(sumLumSq / skinCountCheck) : 0;
+  // Estimate texture/contrast inside region to reject flat cream/beige walls or ceilings
+  const rawW = maxX - minX;
+  const rawH = maxY - minY;
+  const boxArea = Math.max(1, rawW * rawH);
+  const fillDensity = skinCount / boxArea;
+  const isFlatWall =
+    (skinRatio > 0.42 && fillDensity > 0.65) ||
+    skinCount < 18 ||
+    skinMeanLum < 35;
+
+  if (isFlatWall) {
     return { avgLum, skinRatio, hasFace: false, cx: 0.5, cy: 0.5, box: null };
   }
 
@@ -122,12 +154,39 @@ export function createIntegrityMonitor({
   canvas.height = 48;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-  // Browser-native FaceDetector (Chrome / Edge when enabled)
+  // 1. Primary: MediaPipe Tasks Vision FaceDetector (accurate real human face detection)
+  let mpDetector = null;
+  let mpReadyPromise = null;
+  if (typeof window !== 'undefined') {
+    mpReadyPromise = (async () => {
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm'
+        );
+        mpDetector = await MediaPipeFaceDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+          },
+          runningMode: 'VIDEO',
+          minDetectionConfidence: 0.62,
+        });
+        metrics.detectorMode = 'mediapipe-face-detector';
+      } catch (err) {
+        console.warn('MediaPipe FaceDetector fallback activated:', err?.message || err);
+        mpDetector = null;
+      }
+    })();
+  }
+
+  // 2. Secondary: Browser-native FaceDetector (Chrome / Edge when enabled)
   let faceDetector = null;
   if (typeof window !== 'undefined' && 'FaceDetector' in window) {
     try {
       faceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 4 });
-      metrics.detectorMode = 'native-face-detector';
+      if (metrics.detectorMode === 'ycbcr-tracker') {
+        metrics.detectorMode = 'native-face-detector';
+      }
     } catch {
       faceDetector = null;
     }
@@ -190,6 +249,73 @@ export function createIntegrityMonitor({
     const video = getVideoEl?.();
     if (!video || video.readyState < 2 || video.videoWidth === 0) return;
 
+    // 0. MediaPipe real AI FaceDetector (accurate, never confuses beige walls with faces)
+    if (mpDetector) {
+      try {
+        const result = mpDetector.detectForVideo(video, performance.now());
+        const detections = result?.detections || [];
+        lastFaces = detections.map((d) => {
+          const bb = d.boundingBox;
+          return {
+            x: bb.originX / video.videoWidth,
+            y: bb.originY / video.videoHeight,
+            w: bb.width / video.videoWidth,
+            h: bb.height / video.videoHeight,
+          };
+        });
+
+        if (detections.length === 0) {
+          lastFaceStatus = 'no_face';
+          consecutiveNoFace += 1;
+          consecutiveLookAway = 0;
+          consecutiveMultiFace = 0;
+          if (consecutiveNoFace >= 2) {
+            metrics.noFaceCount += 1;
+            pushWarning('no_face', 'Wajah tidak terdeteksi di depan kamera.');
+            consecutiveNoFace = 0;
+          }
+        } else if (detections.length > 1) {
+          lastFaceStatus = 'multi_face';
+          consecutiveMultiFace += 1;
+          consecutiveNoFace = 0;
+          if (consecutiveMultiFace >= 2) {
+            metrics.multiFaceCount += 1;
+            pushWarning('multi_face', 'Terdeteksi lebih dari satu wajah di layar.');
+            consecutiveMultiFace = 0;
+          }
+        } else {
+          consecutiveNoFace = 0;
+          consecutiveMultiFace = 0;
+          const bb = detections[0].boundingBox;
+          const cx = (bb.originX + bb.width / 2) / video.videoWidth;
+          const cy = (bb.originY + bb.height / 2) / video.videoHeight;
+          const offCenter = cx < 0.24 || cx > 0.76 || cy < 0.14 || cy > 0.86;
+          if (offCenter) {
+            lastFaceStatus = 'look_away';
+            consecutiveLookAway += 1;
+            if (consecutiveLookAway >= 3) {
+              metrics.lookAwayCount += 1;
+              pushWarning('look_away', 'Mohon posisikan wajah Anda di tengah kamera.');
+              consecutiveLookAway = 0;
+            }
+          } else {
+            lastFaceStatus = 'ok';
+            consecutiveLookAway = 0;
+          }
+        }
+        emitUpdate();
+        return;
+      } catch {
+        mpDetector = null;
+      }
+    }
+
+    // Wait briefly if MediaPipe is still initializing on the first tick
+    if (mpReadyPromise) {
+      await Promise.race([mpReadyPromise, new Promise((r) => setTimeout(r, 150))]);
+      if (mpDetector) return;
+    }
+
     // 1. Native FaceDetector path (when available in browser)
     if (faceDetector) {
       try {
@@ -232,7 +358,7 @@ export function createIntegrityMonitor({
             consecutiveLookAway += 1;
             if (consecutiveLookAway >= 2) {
               metrics.lookAwayCount += 1;
-              pushWarning('look_away', 'Mohon tetap fokus dan menghadap ke arah kamera.');
+              pushWarning('look_away', 'Mohon posisikan wajah Anda di tengah kamera.');
               consecutiveLookAway = 0;
             }
           } else {
@@ -309,7 +435,7 @@ export function createIntegrityMonitor({
           consecutiveLookAway += 1;
           if (consecutiveLookAway >= 3) {
             metrics.lookAwayCount += 1;
-            pushWarning('look_away', 'Terdeteksi memalingkan wajah atau kurang fokus ke kamera.');
+            pushWarning('look_away', 'Mohon posisikan wajah Anda di tengah kamera.');
             consecutiveLookAway = 0;
           }
         } else {

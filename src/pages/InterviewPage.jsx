@@ -23,9 +23,11 @@ import {
   VideoOff,
   Subtitles,
   MessageSquareText,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { api } from '../services/api/client';
-import { speakText, stopSpeaking } from '../services/speech/tts';
+import { speakText, stopSpeaking, unlockAudio } from '../services/speech/tts';
 import { createIntegrityMonitor } from '../services/proctoring/faceMonitor';
 import { STAGE_LABELS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
@@ -38,7 +40,7 @@ import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
 
 export default function InterviewPage({ preselectedJob = null, onInterviewFinished }) {
-  const { candidateProfile, user, addToast, refreshMe } = useApp();
+  const { candidateProfile, user, addToast, refreshMe, resolvedTheme, toggleTheme } = useApp();
 
   // Job board state
   const [companies, setCompanies] = useState([]);
@@ -236,14 +238,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     [addToast]
   );
 
-  const toggleCamera = () => {
-    haptics.tap();
-    if (isCameraOn) {
-      stopCamera();
-    } else {
-      startCamera(false);
-    }
-  };
+  // Camera stays strictly enabled during an active interview session; only stops on finish/exit.
 
   useEffect(() => {
     if (isCameraOn && videoRef.current && cameraStreamRef.current) {
@@ -371,9 +366,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
       return;
     }
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.resume();
-    }
+    unlockAudio();
 
     try {
       setStartingInterview(true);
@@ -429,7 +422,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
         jobId: selectedJob.id,
         targetPosition: selectedJob.title,
         language: selectedJob.interview_language || 'id',
-        maxQuestions: 7,
+        maxQuestions: 5,
         consentGiven: true,
       });
 
@@ -522,6 +515,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   );
 
   const startRecording = async () => {
+    unlockAudio();
     stopSpeaking();
     setIsSpeaking(false);
     try {
@@ -571,6 +565,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
   };
 
   const stopRecording = () => {
+    unlockAudio();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
@@ -656,10 +651,8 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 <div className="p-3 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
                   <span className="font-semibold text-[var(--text-primary)]">Deteksi Wajah &amp; Fokus:</span>
                   <span>Wajah Hilang: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.noFaceCount || 0}x</strong></span>
-                  <span>Kurang Fokus: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.lookAwayCount || 0}x</strong></span>
                   <span>Multi-Wajah: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.multiFaceCount || 0}x</strong></span>
                   <span>Pindah Tab: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.tabSwitchCount || 0}x</strong></span>
-                  <span>Suara Latar: <strong className="text-[var(--text-primary)]">{rep.integrityMetrics.noiseSpikeCount || 0}x</strong></span>
                 </div>
               )}
               <div className="pt-2">
@@ -702,32 +695,41 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
     const stageName = STAGE_LABELS[session.stage]?.id || session.stage;
 
     return (
-      <div className="rounded-[var(--shape-xl)] bg-[var(--bg-rail)] text-[var(--text-on-dark)] p-4 sm:p-6 space-y-5 border border-[var(--card-border)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+      <div className="fixed inset-0 z-50 flex flex-col bg-[var(--card-bg)] text-[var(--text-primary)] p-4 sm:p-5 gap-4 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)] shrink-0">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[var(--primitive-sapphire-200)]">
+            <div className="text-xs font-medium text-[var(--md-primary)]">
               {session.companyName} / {STAGE_LABELS[session.stage]?.en || stageName}
             </div>
-            <h1 className="font-display text-xl font-semibold text-[var(--text-on-dark)] m-0 truncate">
+            <h1 className="font-display text-xl font-semibold text-[var(--text-primary)] m-0 truncate">
               {session.targetPosition}
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Tombol On/Off Kamera */}
-            <button
-              type="button"
-              onClick={toggleCamera}
-              title={isCameraOn ? 'Matikan kamera' : 'Nyalakan kamera'}
-              className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                isCameraOn
-                  ? 'bg-[var(--md-primary)] text-white border-transparent'
-                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
-              }`}
-            >
-              {isCameraOn ? <Video size={14} aria-hidden="true" /> : <VideoOff size={14} aria-hidden="true" />}
-              <span>Kamera {isCameraOn ? 'On' : 'Off'}</span>
-            </button>
+            {/* Status Kamera Wajib Aktif (tidak bisa dimatikan saat interview) */}
+            {isCameraOn ? (
+              <span
+                title="Kamera wajib selalu aktif selama sesi wawancara berlangsung"
+                className="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 bg-[var(--md-primary)] text-white border border-transparent select-none"
+              >
+                <Video size={14} aria-hidden="true" />
+                <span>Kamera Aktif</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.tap();
+                  startCamera(false);
+                }}
+                title="Kamera wajib diaktifkan selama sesi wawancara"
+                className="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 cursor-pointer"
+              >
+                <VideoOff size={14} aria-hidden="true" />
+                <span>Aktifkan Kamera</span>
+              </button>
+            )}
 
             {/* Tombol On/Off Subtitle */}
             <button
@@ -740,7 +742,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
                 showSubtitle
                   ? 'bg-[var(--md-primary)] text-white border-transparent'
-                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
+                  : 'bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-highest)] text-[var(--text-primary)] border-[var(--card-border)]'
               }`}
             >
               <Subtitles size={14} aria-hidden="true" />
@@ -758,29 +760,47 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
                 showTranscript
                   ? 'bg-[var(--md-primary)] text-white border-transparent'
-                  : 'bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border-white/15'
+                  : 'bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-highest)] text-[var(--text-primary)] border-[var(--card-border)]'
               }`}
             >
               <MessageSquareText size={14} aria-hidden="true" />
               <span>Transkrip {showTranscript ? 'On' : 'Off'}</span>
             </button>
 
+            {/* Tombol Ubah Tema Light / Dark */}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                toggleTheme();
+              }}
+              title={resolvedTheme === 'dark' ? 'Ubah ke Mode Terang' : 'Ubah ke Mode Gelap'}
+              aria-label={resolvedTheme === 'dark' ? 'Ubah ke Mode Terang' : 'Ubah ke Mode Gelap'}
+              className="min-h-[38px] w-[38px] rounded-full inline-flex items-center justify-center bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-highest)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors cursor-pointer"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun size={15} aria-hidden="true" />
+              ) : (
+                <Moon size={15} aria-hidden="true" />
+              )}
+            </button>
+
             <span
-              className={`font-mono-num px-3 py-1.5 rounded-full text-xs font-semibold ${
+              className={`tabular-nums px-3 py-1.5 rounded-full text-xs font-semibold border ${
                 integrityScore >= 85
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                   : integrityScore >= 65
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                    : 'bg-red-500/20 text-red-300 border border-red-400/30'
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                    : 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
               }`}
               title="Skor Fokus & Integritas (masuk 15% ke skor akhir)"
             >
               Fokus {integrityScore}%
             </span>
-            <span className="font-mono-num px-3 py-1.5 rounded-full bg-white/10 text-xs font-medium text-[var(--text-on-dark)]">
+            <span className="tabular-nums px-3 py-1.5 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] text-xs font-medium text-[var(--text-primary)]">
               Pertanyaan {session.questionNumber}/{session.maxQuestions}
             </span>
-            <span className="font-mono-num inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 text-xs text-[var(--primitive-sapphire-200)]">
+            <span className="tabular-nums inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] text-xs font-medium text-[var(--md-primary)]">
               <Clock size={13} aria-hidden="true" />
               <span>{mins}:{secs}</span>
             </span>
@@ -798,13 +818,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className={`${showTranscript ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
-            <div
-              className={`relative ${
-                showTranscript ? 'h-[340px] sm:h-[390px]' : 'h-[380px] sm:h-[460px]'
-              } rounded-2xl overflow-hidden border border-white/10`}
-            >
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className={`${showTranscript ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col gap-3 min-h-0`}>
+            <div className="relative flex-1 min-h-[260px] rounded-2xl overflow-hidden border border-[var(--card-border)]">
               <InterviewerAvatar3D status={avatarStatus} />
 
               {/* Peringatan Fokus / Deteksi Wajah */}
@@ -894,7 +910,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                             : faceStatus === 'multi_face'
                               ? 'Multi-Wajah'
                               : faceStatus === 'look_away'
-                                ? 'Kurang Fokus'
+                                ? 'Posisi Kurang Tengah'
                                 : faceStatus === 'ok'
                                   ? 'Wajah Terdeteksi'
                                   : 'Face Monitor Aktif'}
@@ -911,12 +927,15 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                 ) : (
                   <button
                     type="button"
-                    onClick={toggleCamera}
+                    onClick={() => {
+                      haptics.tap();
+                      startCamera(false);
+                    }}
                     className="w-full h-full flex flex-col items-center justify-center gap-1 text-[11px] text-white/75 hover:text-white hover:bg-white/5 transition-colors bg-transparent border-0 cursor-pointer p-2 text-center"
-                    title={cameraError || 'Klik untuk mengaktifkan kamera'}
+                    title={cameraError || 'Kamera wajib aktif — klik untuk mengaktifkan'}
                   >
-                    <VideoOff size={18} className="text-white/60" aria-hidden="true" />
-                    <span className="font-medium leading-tight">Kamera Mati</span>
+                    <VideoOff size={18} className="text-amber-300" aria-hidden="true" />
+                    <span className="font-medium leading-tight">Kamera Wajib Aktif</span>
                     <span className="text-[10px] text-[var(--primitive-sapphire-200)]">Klik untuk aktifkan</span>
                   </button>
                 )}
@@ -933,6 +952,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                       type="button"
                       onClick={() => {
                         haptics.tap();
+                        unlockAudio();
                         speakCurrent(session.question, session.language);
                       }}
                       className="text-xs font-semibold text-[var(--primitive-sapphire-200)] hover:bg-white/10 rounded-full bg-transparent border-0 inline-flex items-center gap-1 min-h-[28px] px-2.5 cursor-pointer"
@@ -969,6 +989,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     type="button"
                     onClick={() => {
                       haptics.confirm();
+                      unlockAudio();
                       setPrepCountdown(null);
                       startMonitor();
                       speakCurrent(session.question, session.language);
@@ -982,7 +1003,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
               )}
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4">
+            <div className="rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -1016,9 +1037,10 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                       type="button"
                       onClick={() => {
                         haptics.tap();
+                        unlockAudio();
                         speakCurrent(session.question, session.language);
                       }}
-                      className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--card-bg)] hover:bg-[var(--state-hover)] text-[var(--text-primary)] border border-[var(--card-border)] inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Volume2 size={14} aria-hidden="true" />
                       <span>Putar Ulang</span>
@@ -1029,17 +1051,18 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     type="button"
                     onClick={() => {
                       haptics.tap();
+                      unlockAudio();
                       handleSendAnswer('skip', 'voice');
                     }}
                     disabled={isSubmitting || isRecording || isTranscribing}
-                    className="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-[var(--text-on-dark)] border border-white/15 inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-[var(--card-bg)] hover:bg-[var(--state-hover)] text-[var(--text-primary)] border border-[var(--card-border)] inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <SkipForward size={14} aria-hidden="true" />
                     <span>Lewati</span>
                   </button>
                 </div>
 
-                <span className="text-xs text-[var(--text-on-dark-muted)]">
+                <span className="text-xs text-[var(--text-secondary)]">
                   {isTranscribing
                     ? 'Mengubah suara ke teks dan mengirim jawaban...'
                     : isRecording
@@ -1053,9 +1076,9 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
           {showTranscript && (
             <section
               aria-label="Transkrip percakapan langsung"
-              className="lg:col-span-5 rounded-2xl bg-[var(--bg-rail-hover)] border border-white/10 p-4 flex flex-col max-h-[540px]"
+              className="lg:col-span-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] p-4 flex flex-col h-full min-h-0 overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-on-dark-muted)] pb-3 mb-3 border-b border-white/10">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] pb-3 mb-3 border-b border-[var(--card-border)]">
                 <span>Transkrip Percakapan ({transcript.length})</span>
                 <button
                   type="button"
@@ -1063,7 +1086,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     haptics.tap();
                     setShowTranscript(false);
                   }}
-                  className="text-[11px] text-[var(--primitive-sapphire-200)] hover:underline bg-transparent border-0 cursor-pointer p-0"
+                  className="text-[11px] text-[var(--md-primary)] hover:underline bg-transparent border-0 cursor-pointer p-0"
                 >
                   Sembunyikan
                 </button>
@@ -1074,7 +1097,7 @@ export default function InterviewPage({ preselectedJob = null, onInterviewFinish
                     key={idx}
                     className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
                       t.sender === 'ai'
-                        ? 'bg-[var(--bg-rail)] text-[var(--text-on-dark)] border border-white/10 mr-4'
+                        ? 'bg-[var(--card-bg)] text-[var(--text-primary)] border border-[var(--card-border)] mr-4'
                         : 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ml-4'
                     }`}
                   >

@@ -231,10 +231,8 @@ export default function HistoryPage({ selectedDetailId = null, onSelectDetail })
                     <div className="p-3 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
                       <span className="font-semibold text-[var(--text-primary)]">Deteksi Wajah &amp; Fokus:</span>
                       <span>Wajah Hilang: <strong className="text-[var(--text-primary)]">{im.noFaceCount || 0}x</strong></span>
-                      <span>Kurang Fokus: <strong className="text-[var(--text-primary)]">{im.lookAwayCount || 0}x</strong></span>
                       <span>Multi-Wajah: <strong className="text-[var(--text-primary)]">{im.multiFaceCount || 0}x</strong></span>
                       <span>Pindah Tab: <strong className="text-[var(--text-primary)]">{im.tabSwitchCount || 0}x</strong></span>
-                      <span>Suara Latar: <strong className="text-[var(--text-primary)]">{im.noiseSpikeCount || 0}x</strong></span>
                     </div>
                   </div>
                 );

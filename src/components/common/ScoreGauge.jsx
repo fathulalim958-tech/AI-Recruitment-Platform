@@ -132,152 +132,94 @@ export function InterviewScoreGuide({ score = null, perspective = 'candidate', c
   );
 }
 
+const RING_SIZES = {
+  sm: { box: 112, stroke: 10, number: 'text-2xl' },
+  md: { box: 136, stroke: 12, number: 'text-3xl' },
+  lg: { box: 164, stroke: 13, number: 'text-4xl' },
+};
+
 export default function ScoreGauge({
   score = 0,
   size = 'md',
   label,
   caption,
-  showDescription = false,
-  perspective = 'candidate',
-  emptyText = '',
   className = '',
 }) {
   const target = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
   const [shown, setShown] = useState(0);
-  const preset = SIZES[size] || SIZES.md;
+  const preset = RING_SIZES[size] || RING_SIZES.md;
   const band = getScoreBand(target);
-  const categoryLabel = label || band.label;
 
-  // Defer to the next frame so the CSS transition runs from zero on mount.
   useEffect(() => {
     const frame = requestAnimationFrame(() => setShown(target));
     return () => cancelAnimationFrame(frame);
   }, [target]);
 
-  const needleAngle = angleFor(shown);
-  const gapUnits = (GAP / SWEEP) * 100;
-  const descriptionText =
-    target === 0 && emptyText
-      ? emptyText
-      : perspective === 'hr'
-        ? band.hrSummary
-        : band.summary;
+  const radius = (preset.box - preset.stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (shown / 100) * circumference;
+
+  const ringColor =
+    target <= 0
+      ? 'var(--text-muted)'
+      : target >= 85
+        ? '#16a34a'
+        : target >= 70
+          ? '#2563eb'
+          : target >= 50
+            ? '#d97706'
+            : '#dc2626';
+
+  const titleText = caption || label || 'Skor';
 
   return (
     <div
-      className={`inline-flex flex-col items-center shrink-0 ${className}`}
+      className={`flex flex-col items-center justify-center gap-3 text-center ${className}`}
       role="group"
-      aria-label={`Skor ${target} dari 100, kategori ${categoryLabel}`}
+      aria-label={`${titleText}: ${target} dari 100 (${band.label})`}
     >
-      <div className="relative" style={{ width: preset.width }}>
-        <svg viewBox="0 0 200 160" width="100%" aria-hidden="true" className="block">
-          {SCORE_BANDS.map((b, i) => {
-            const from = b.from + (i === 0 ? 0 : gapUnits / 2);
-            const to = b.to - (i === SCORE_BANDS.length - 1 ? 0 : gapUnits / 2);
-            const span = to - from;
-            const filled = Math.max(0, Math.min(span, shown - from));
-            return (
-              <g key={b.label}>
-                <path
-                  d={arcPath(from, to)}
-                  fill="none"
-                  stroke="var(--gauge-track)"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                />
-                <path
-                  d={arcPath(from, to)}
-                  fill="none"
-                  stroke={b.color}
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  pathLength="100"
-                  strokeDasharray="100 100"
-                  strokeDashoffset={span > 0 ? 100 - (filled / span) * 100 : 100}
-                  opacity={filled > 0 ? 1 : 0}
-                  style={{
-                    transition:
-                      'stroke-dashoffset 700ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms linear',
-                  }}
-                />
-              </g>
-            );
-          })}
-
-          {[0, 25, 50, 75, 100].map((t) => {
-            const [x0, y0] = point(angleFor(t), R - 14);
-            const [x1, y1] = point(angleFor(t), R - 19);
-            return (
-              <line
-                key={t}
-                x1={x0}
-                y1={y0}
-                x2={x1}
-                y2={y1}
-                stroke="var(--md-outline)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            );
-          })}
-
-          <g
-            style={{
-              transform: `rotate(${needleAngle}deg)`,
-              transformOrigin: `${CX}px ${CY}px`,
-              transition: 'transform 700ms cubic-bezier(0.2, 0, 0, 1)',
-            }}
-          >
-            <line
-              x1={CX + R - 24}
-              y1={CY}
-              x2={CX + R + 9}
-              y2={CY}
-              stroke="var(--gauge-needle)"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <circle
-              cx={CX + R}
-              cy={CY}
-              r="4.5"
-              fill="var(--card-bg)"
-              stroke="var(--gauge-needle)"
-              strokeWidth="2.5"
-            />
-          </g>
+      <div className="text-xs font-semibold text-[var(--text-muted)]">{titleText}</div>
+      <div className="relative shrink-0" style={{ width: preset.box, height: preset.box }}>
+        <svg
+          width={preset.box}
+          height={preset.box}
+          viewBox={`0 0 ${preset.box} ${preset.box}`}
+          className="-rotate-90"
+          aria-hidden="true"
+        >
+          <circle
+            cx={preset.box / 2}
+            cy={preset.box / 2}
+            r={radius}
+            fill="none"
+            stroke="var(--md-surface-container-highest)"
+            strokeWidth={preset.stroke}
+          />
+          <circle
+            cx={preset.box / 2}
+            cy={preset.box / 2}
+            r={radius}
+            fill="none"
+            stroke={ringColor}
+            strokeWidth={preset.stroke}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            style={{ transition: 'stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          />
         </svg>
 
-        <div className="absolute inset-x-0 top-[34%] flex flex-col items-center text-center pointer-events-none">
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span
-            className={`font-display font-semibold tabular-nums leading-none text-[var(--text-primary)] ${preset.number}`}
+            className={`font-display font-bold tabular-nums leading-none text-[var(--text-primary)] ${preset.number}`}
           >
             {target}
           </span>
-          <span className={`mt-1 font-medium text-[var(--text-muted)] ${preset.caption}`}>
-            {caption || 'dari 100'}
+          <span className="text-[11px] font-medium text-[var(--text-muted)] mt-1">
+            dari 100
           </span>
         </div>
       </div>
-
-      <span
-        className={`-mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-surface-container-high)] font-semibold text-[var(--text-primary)] ${preset.caption}`}
-      >
-        <span
-          className="w-2 h-2 rounded-full shrink-0"
-          style={{ backgroundColor: band.color }}
-          aria-hidden="true"
-        />
-        {categoryLabel}
-      </span>
-
-      {showDescription && (
-        <p
-          className={`mt-2.5 mb-0 text-[11px] leading-relaxed text-center text-[var(--text-secondary)] ${preset.maxDescWidth}`}
-        >
-          {descriptionText}
-        </p>
-      )}
     </div>
   );
 }

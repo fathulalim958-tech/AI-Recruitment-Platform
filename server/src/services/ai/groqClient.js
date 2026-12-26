@@ -46,6 +46,7 @@ export async function requestStructuredJSON({
   temperature = 0.4,
   maxTokens = 1800,
   maxRetries = 2,
+  timeoutMs = env.AI_REQUEST_TIMEOUT_MS,
   keyPool = groqKeyPool,
 }) {
   if (!keyPool.hasKeys()) {
@@ -93,7 +94,7 @@ export async function requestStructuredJSON({
                 },
                 body: serializedBody,
               },
-              env.AI_REQUEST_TIMEOUT_MS
+              timeoutMs
             ),
         });
 

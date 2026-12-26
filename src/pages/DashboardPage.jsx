@@ -5,17 +5,16 @@ import {
   ArrowRight,
   MapPin,
   FileSearch,
-  BookOpen,
   UserCheck,
   AlertCircle,
   Calendar,
   ExternalLink,
-  Download,
+  Info,
 } from 'lucide-react';
 import { api } from '../services/api/client';
 import { useApp } from '../contexts/AppContext';
-import { PageHeader, StatusBadge } from '../components/common/UIPrimitives';
-import ScoreGauge from '../components/common/ScoreGauge';
+import { PageHeader, StatusBadge, Modal } from '../components/common/UIPrimitives';
+import CvCompetencyRadarCard from '../components/cv/CvCompetencyRadarCard';
 import SkeletonCard from '../components/common/SkeletonCard';
 import haptics from '../utils/haptics';
 
@@ -24,6 +23,7 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [selectedSchedule, setSelectedSchedule] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -85,15 +85,6 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
   const latest = data?.latestInterview;
   const schedules = data?.upcomingSchedules || [];
   const myApplications = data?.myApplications || [];
-
-  const handleDownloadIcs = async (scheduleId) => {
-    haptics.tap();
-    try {
-      await api.downloadScheduleIcs(scheduleId);
-    } catch (err) {
-      addToast(err.message, 'error');
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -162,7 +153,7 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-[var(--md-primary)]">
-                          {sc.company_name} · {sc.job_title}
+                          {sc.company_name} Â· {sc.job_title}
                         </div>
                         <h3 className="font-display text-base font-semibold text-[var(--text-primary)] m-0 mt-0.5">
                           {sc.stage_title}
@@ -236,11 +227,14 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                     )}
                     <button
                       type="button"
-                      onClick={() => handleDownloadIcs(sc.id)}
+                      onClick={() => {
+                        haptics.tap();
+                        setSelectedSchedule(sc);
+                      }}
                       className="btn-tonal text-xs px-4 min-h-[40px]"
                     >
-                      <Download size={14} aria-hidden="true" />
-                      <span>Unduh Kalender (.ics)</span>
+                      <Info size={14} aria-hidden="true" />
+                      <span>Detail</span>
                     </button>
                   </div>
                 </article>
@@ -250,63 +244,67 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
         </section>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-        <div className="md:col-span-5 surface-card p-5 sm:p-6 flex flex-col items-center justify-center text-center">
-          <div className="text-xs font-semibold text-[var(--text-muted)] mb-1">Rata-rata Skor Wawancara AI</div>
-          <ScoreGauge
-            score={data?.averageScore || 0}
-            size="md"
-            caption="dari 100"
-            showDescription
-            emptyText="Belum ada sesi selesai. Ikuti wawancara pertama untuk melihat penilaian kesiapan Anda."
-          />
-        </div>
-
-        <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-[var(--text-muted)]">Wawancara Selesai</span>
-              <span
-                className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <Video size={20} />
-              </span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+        <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Wawancara Selesai</span>
+            <span
+              className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Video size={20} />
+            </span>
+          </div>
+          <div>
+            <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
+              {data?.totalInterviews || 0}
             </div>
-            <div>
-              <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
-                {data?.totalInterviews || 0}
-              </div>
-              <div className="text-xs text-[var(--text-secondary)] mt-2">
-                {data?.activeVacanciesCount || 0} lowongan aktif tersedia
-              </div>
+            <div className="text-xs text-[var(--text-secondary)] mt-2">
+              {data?.activeVacanciesCount || 0} lowongan aktif tersedia
             </div>
           </div>
+        </div>
 
-          <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-[var(--text-muted)]">Kelengkapan Profil</span>
-              <span
-                className="w-11 h-11 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <UserCheck size={20} />
-              </span>
+        <div className="surface-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Kelengkapan Profil</span>
+            <span
+              className="w-11 h-11 rounded-2xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <UserCheck size={20} />
+            </span>
+          </div>
+          <div>
+            <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
+              {data?.profileCompletion || 0}%
             </div>
-            <div>
-              <div className="font-display tabular-nums text-4xl font-semibold text-[var(--text-primary)] leading-none">
-                {data?.profileCompletion || 0}%
-              </div>
-              <div className="h-2 rounded-full bg-[var(--md-surface-container-highest)] mt-3 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--md-primary)] transition-all"
-                  style={{ width: `${Math.min(100, data?.profileCompletion || 0)}%` }}
-                />
-              </div>
+            <div className="h-2 rounded-full bg-[var(--md-surface-container-highest)] mt-3 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[var(--md-primary)] transition-all"
+                style={{ width: `${Math.min(100, data?.profileCompletion || 0)}%` }}
+              />
             </div>
           </div>
         </div>
       </div>
+
+      {/* CV Competency Analysis Radar Chart */}
+      <CvCompetencyRadarCard
+        cv={data?.latestCvAnalysis || null}
+        loading={loading}
+        error={errorMsg}
+        onRetry={() => {
+          setLoading(true);
+          setErrorMsg('');
+          api
+            .getCandidateDashboard()
+            .then((res) => setData(res))
+            .catch((err) => setErrorMsg(err.message))
+            .finally(() => setLoading(false));
+        }}
+        onOpenAnalyzer={() => onNavigate('cv-analyzer')}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">
@@ -326,7 +324,7 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
                         {appItem.job_title}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {appItem.company_name} · {appItem.location}
+                        {appItem.company_name} Â· {appItem.location}
                       </div>
                     </div>
                     <StatusBadge status={appItem.status} />
@@ -516,53 +514,125 @@ export default function DashboardPage({ onNavigate, onApplyJob, onOpenInterviewD
               </div>
             )}
           </section>
-
-          <section className="surface-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg sm:text-xl font-semibold m-0">Materi Belajar Prioritas</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.tap();
-                  onNavigate('learning');
-                }}
-                className="btn-ghost text-xs px-3"
-              >
-                Buka panduan
-              </button>
-            </div>
-            {!data?.learningMaterials || data.learningMaterials.length === 0 ? (
-              <p className="text-sm text-[var(--text-secondary)] m-0 leading-relaxed">
-                Materi belajar akan disusun otomatis setelah Anda menyelesaikan minimal satu sesi wawancara.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {data.learningMaterials.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-4 rounded-2xl bg-[var(--md-surface-container)] flex items-start gap-3"
-                  >
-                    <span
-                      className="w-9 h-9 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] flex items-center justify-center shrink-0"
-                      aria-hidden="true"
-                    >
-                      <BookOpen size={17} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                        {m.title}
-                      </div>
-                      <div className="text-xs text-[var(--text-muted)] mt-0.5">
-                        {m.competency_tag} / {m.timeframe}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(selectedSchedule)}
+        onClose={() => setSelectedSchedule(null)}
+        title="Detail Undangan Wawancara Lanjutan"
+        maxWidth="max-w-lg"
+      >
+        {selectedSchedule && (() => {
+          const sc = selectedSchedule;
+          const isActive = sc.status === 'scheduled' || sc.status === 'rescheduled';
+          const isHttpUrl = /^https?:\/\//i.test(sc.location_or_url || '');
+          const modeLabel = sc.interview_mode === 'onsite' ? 'Tatap Muka (Onsite)' : 'Video Conference Daring';
+          return (
+            <div className="space-y-4 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--md-primary)]">
+                    {sc.company_name} Â· {sc.job_title}
+                  </div>
+                  <h3 className="font-display text-lg font-semibold text-[var(--text-primary)] m-0 mt-0.5">
+                    {sc.stage_title}
+                  </h3>
+                </div>
+                <StatusBadge status={sc.status} />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                <div className="p-3 rounded-xl bg-[var(--md-surface-container)]">
+                  <div className="text-[var(--text-muted)] font-medium">Jadwal Pelaksanaan</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)] mt-1 leading-snug">
+                    {new Date(sc.scheduled_start).toLocaleString('id-ID', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    {' â€“ '}
+                    {new Date(sc.scheduled_end).toLocaleTimeString('id-ID', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}{' '}
+                    ({sc.timezone})
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[var(--md-surface-container)]">
+                  <div className="text-[var(--text-muted)] font-medium">Metode</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+                    {modeLabel}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 p-3 rounded-xl bg-[var(--md-surface-container)]">
+                  <div className="text-[var(--text-muted)] font-medium">
+                    {sc.interview_mode === 'onsite' ? 'Alamat / Lokasi' : 'Tautan Pertemuan'}
+                  </div>
+                  <div className="text-sm font-medium text-[var(--text-primary)] mt-1 break-all">
+                    {isHttpUrl ? (
+                      <a
+                        href={sc.location_or_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[var(--md-primary)] underline"
+                      >
+                        {sc.location_or_url}
+                      </a>
+                    ) : (
+                      sc.location_or_url || '-'
+                    )}
+                  </div>
+                </div>
+
+                {sc.interviewer_name && (
+                  <div className="sm:col-span-2 p-3 rounded-xl bg-[var(--md-surface-container)]">
+                    <div className="text-[var(--text-muted)] font-medium">Pewawancara (PIC)</div>
+                    <div className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+                      {sc.interviewer_name}
+                    </div>
+                  </div>
+                )}
+
+                {sc.candidate_instructions && (
+                  <div className="sm:col-span-2 p-3 rounded-xl bg-[var(--md-surface-container)]">
+                    <div className="text-[var(--text-muted)] font-medium">Instruksi Persiapan</div>
+                    <div className="text-sm text-[var(--text-secondary)] mt-1 leading-relaxed">
+                      {sc.candidate_instructions}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--card-border)]">
+                {sc.google_calendar_url && isActive && (
+                  <a
+                    href={sc.google_calendar_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary text-xs px-4"
+                  >
+                    <ExternalLink size={14} aria-hidden="true" />
+                    <span>Simpan ke Google Calendar</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedSchedule(null)}
+                  className="btn-secondary text-xs px-4"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 }

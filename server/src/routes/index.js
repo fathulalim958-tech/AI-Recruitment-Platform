@@ -73,7 +73,7 @@ import {
   updateCompanySchedule,
   downloadScheduleIcs,
 } from '../controllers/collaborationController.js';
-import { transcribeAudio } from '../controllers/speechController.js';
+import { transcribeAudio, synthesizeSpeech } from '../controllers/speechController.js';
 
 const router = Router();
 
@@ -157,6 +157,7 @@ router.get('/interview/history', requireAuth, requireRole('user'), listSqlInterv
 router.get('/interview/:id', requireAuth, requireRole('user'), getSqlInterviewDetail);
 router.delete('/interview/:id', requireAuth, requireRole('user'), deleteSqlInterview);
 router.post('/speech/transcribe', requireAuth, audioUpload.single('audio'), transcribeAudio);
+router.post('/speech/tts', requireAuth, synthesizeSpeech);
 
 // Company ('company' role — strictly isolated by company_id)
 router.get('/company/dashboard', requireAuth, requireRole('company'), getCompanyDashboard);

@@ -220,7 +220,9 @@ export async function evaluateCandidateAnswer({ interview, question, answer, act
     userPrompt,
     schema: answerEvaluationSchema,
     temperature: 0.25,
-    maxTokens: 900,
+    maxTokens: 550,
+    maxRetries: 0,
+    timeoutMs: 9000,
   });
 
   if (aiRes.ok) {
@@ -387,7 +389,9 @@ export async function decideNextStep({ interview, latestEvaluation }) {
     userPrompt,
     schema: decisionEngineSchema,
     temperature: 0.55,
-    maxTokens: 900,
+    maxTokens: 550,
+    maxRetries: 0,
+    timeoutMs: 9000,
   });
 
   if (aiRes.ok) {

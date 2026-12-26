@@ -1,24 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Info,
   ArrowRight,
-  CheckCircle2,
   AlertCircle,
   Award,
   AlertTriangle,
   Download,
-  Sparkles,
-  RefreshCw,
   Loader2,
-  Eye,
   Lock,
   Trophy,
   BarChart3,
   Radar,
+  FileText,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
-import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
+import { PageHeader, Modal } from '../../components/common/UIPrimitives';
 import CustomSelect from '../../components/common/CustomSelect';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
@@ -73,6 +71,128 @@ const BASE_DIMENSIONS = [
   },
 ];
 
+const CV_DIMENSIONS = [
+  { key: 'cv_technical', label: 'Technical Skills', shortLabel: 'Technical' },
+  { key: 'cv_experience', label: 'Work Experience', shortLabel: 'Experience' },
+  { key: 'cv_education', label: 'Education', shortLabel: 'Education' },
+  { key: 'cv_problem_solving', label: 'Problem Solving', shortLabel: 'Problem Solv.' },
+  { key: 'cv_communication', label: 'Communication Evidence', shortLabel: 'Comm.' },
+  { key: 'cv_leadership', label: 'Leadership Evidence', shortLabel: 'Leadership' },
+];
+
+const CV_NAME_TO_KEY = {
+  'technical skills': 'cv_technical',
+  'work experience': 'cv_experience',
+  'education': 'cv_education',
+  'problem solving': 'cv_problem_solving',
+  'communication evidence': 'cv_communication',
+  'leadership evidence': 'cv_leadership',
+};
+
+function computeCvScoresForCandidate(c) {
+  const storedList = c.cv_skills_analysis?.cvCompetencyAnalysis?.competencies;
+  const scores = {
+    cv_technical: 0,
+    cv_experience: 0,
+    cv_education: 0,
+    cv_problem_solving: 0,
+    cv_communication: 0,
+    cv_leadership: 0,
+  };
+
+  if (Array.isArray(storedList) && storedList.length > 0) {
+    for (const item of storedList) {
+      const k = CV_NAME_TO_KEY[String(item?.name || '').trim().toLowerCase()];
+      if (!k) continue;
+      scores[k] =
+        item.evidenceStatus === 'insufficient' || item.score === null || item.score === undefined
+          ? 0
+          : Math.max(0, Math.min(100, Math.round(Number(item.score))));
+    }
+    return scores;
+  }
+
+  // Fallback when backend has not returned cvCompetencyAnalysis yet
+  const facts = c.cv_extracted_facts || {};
+  const matchScore = Number(c.cv_match_score || 0);
+  const techList = Array.isArray(facts.technicalSkills)
+    ? facts.technicalSkills
+    : String(c.skills || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+  const expList = Array.isArray(facts.experience)
+    ? facts.experience
+    : String(c.work_experience || '')
+        .split(/\n|;/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+  const eduList = Array.isArray(facts.education) ? facts.education : [];
+  const certs = Array.isArray(facts.certifications) ? facts.certifications : [];
+  const projects = Array.isArray(facts.projects) ? facts.projects : [];
+  const soft = Array.isArray(facts.softSkills) ? facts.softSkills : [];
+
+  const text = [
+    facts.summary || '',
+    c.work_experience || '',
+    c.skills || '',
+    ...(Array.isArray(c.cv_strengths) ? c.cv_strengths : []),
+    ...soft,
+    ...expList,
+    ...projects,
+    ...certs,
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const commHits = new Set(
+    (
+      text.match(
+        /komunikasi|presentasi|kolaborasi|stakeholder|dokumentasi|workshop|diskusi|negosiasi|klien|client|mentoring|scrum|agile|demo|onboarding|standup|communication|presentation|collaborat/gi
+      ) || []
+    ).map((w) => w.toLowerCase())
+  ).size;
+
+  const leadHits = new Set(
+    (
+      text.match(
+        /memimpin|pimpin|leader|lead|ketua|manajer|manager|koordinator|mengoordinasikan|mengelola|mentor|head of|supervisor|code review|membimbing|prioritas|project manager|tech lead|owner/gi
+      ) || []
+    ).map((w) => w.toLowerCase())
+  ).size;
+
+  const hasProblem =
+    projects.length > 0 ||
+    matchScore > 0 ||
+    /optim|mengatas|solus|troubleshoot|debug|refactor|meningkat|performa|efisien|scalable|arsitektur|bug|latency|problem|solve/i.test(
+      text
+    );
+
+  scores.cv_technical =
+    techList.length > 0
+      ? Math.min(95, Math.max(matchScore > 0 ? Math.round(matchScore * 0.9) : 45, 40 + techList.length * 6))
+      : matchScore > 0
+        ? Math.round(matchScore * 0.7)
+        : 0;
+  scores.cv_experience =
+    expList.length > 0
+      ? Math.min(95, Math.max(50, 48 + expList.length * 16))
+      : matchScore > 0
+        ? Math.round(matchScore * 0.6)
+        : 0;
+  scores.cv_education =
+    eduList.length > 0
+      ? Math.min(95, 68 + (certs.length > 0 ? 15 : 0))
+      : matchScore > 0
+        ? Math.min(82, Math.max(60, Math.round(matchScore * 0.8)))
+        : 0;
+  scores.cv_problem_solving = hasProblem ? Math.min(92, Math.max(55, Math.round(matchScore * 0.85))) : 0;
+  scores.cv_communication = commHits > 0 ? Math.min(92, Math.max(60, 56 + commHits * 7)) : 0;
+  scores.cv_leadership = leadHits > 0 ? Math.min(92, Math.max(58, 55 + leadHits * 8)) : 0;
+
+  return scores;
+}
+
 export default function CompanyComparisonPage({ onOpenApplicant }) {
   const { addToast, companyProfile } = useApp();
   const [jobs, setJobs] = useState([]);
@@ -86,13 +206,8 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
   const [evidenceMap, setEvidenceMap] = useState({});
   const [loadingEvidence, setLoadingEvidence] = useState(false);
 
-  // Modal state when HR clicks a matrix score cell or AI evidence link
+  // Modal state when HR clicks a matrix score cell
   const [evidenceModal, setEvidenceModal] = useState(null);
-
-  // AI Comparative Insights state
-  const [insights, setInsights] = useState(null);
-  const [loadingInsights, setLoadingInsights] = useState(false);
-  const [insightsError, setInsightsError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -124,16 +239,22 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
     let active = true;
     setLoading(true);
     setErrorMsg('');
-    setInsights(null);
-    setInsightsError('');
     setEvidenceMap({});
 
     api
       .getCompanyComparison(selectedJobId)
       .then((rows) => {
         if (!active) return;
-        setCandidates(rows);
-        const eligible = rows.filter((r) => Boolean(r.is_interview_complete));
+        const getCombined = (r) =>
+          Math.round(Number(r.cv_match_score || 0) * 0.4 + Number(r.overall_score || 0) * 0.6);
+        const sortedRows = [...rows].sort((a, b) => {
+          const aEl = a.is_interview_complete ? 1 : 0;
+          const bEl = b.is_interview_complete ? 1 : 0;
+          if (aEl !== bEl) return bEl - aEl;
+          return getCombined(b) - getCombined(a);
+        });
+        setCandidates(sortedRows);
+        const eligible = sortedRows.filter((r) => Boolean(r.is_interview_complete));
         setSelectedIds(eligible.slice(0, Math.min(5, eligible.length)).map((r) => r.application_id));
       })
       .catch((err) => {
@@ -159,8 +280,6 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
     }
     let active = true;
     setLoadingEvidence(true);
-    setInsights(null);
-    setInsightsError('');
 
     api
       .getCompanyComparisonEvidence(selectedIds)
@@ -236,9 +355,16 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
     return list;
   }, [selectedJob, eligibleCandidates]);
 
-  // Normalized selected candidates with consistent unique colors & strongest aspect
+  // Normalized selected candidates sorted by combined score descending
   const comparedCandidates = useMemo(() => {
-    const picked = eligibleCandidates.filter((c) => selectedIds.includes(c.application_id));
+    const picked = eligibleCandidates
+      .filter((c) => selectedIds.includes(c.application_id))
+      .sort((a, b) => {
+        const combA = Math.round(Number(a.cv_match_score || 0) * 0.4 + Number(a.overall_score || 0) * 0.6);
+        const combB = Math.round(Number(b.cv_match_score || 0) * 0.4 + Number(b.overall_score || 0) * 0.6);
+        if (combB !== combA) return combB - combA;
+        return Number(b.overall_score || 0) - Number(a.overall_score || 0);
+      });
     return picked.map((c, idx) => {
       const palette = CANDIDATE_PALETTE[idx % CANDIDATE_PALETTE.length];
       const scores = {
@@ -261,6 +387,11 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
         }
       }
 
+      const cvMatchScore = Number(c.cv_match_score || 0);
+      const overallInterview = Number(c.overall_score || 0);
+      const combinedScore = Math.round(cvMatchScore * 0.4 + overallInterview * 0.6);
+      const cvScores = computeCvScoresForCandidate(c);
+
       return {
         id: c.application_id,
         applicationId: c.application_id,
@@ -268,7 +399,12 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
         email: c.candidate_email,
         status: c.application_status,
         verdict: c.verdict || '',
-        overallScore: Number(c.overall_score || 0),
+        overallScore: overallInterview,
+        cvMatchScore,
+        combinedScore,
+        cvStrengths: Array.isArray(c.cv_strengths) ? c.cv_strengths : [],
+        cvGaps: Array.isArray(c.cv_gaps) ? c.cv_gaps : [],
+        cvScores,
         overallSummary: c.overall_summary || '',
         answeredCount: Number(c.answered_count || 0),
         totalQuestions: Number(c.total_questions || 0),
@@ -283,26 +419,6 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
     });
   }, [eligibleCandidates, selectedIds]);
 
-  const handleGenerateInsights = async () => {
-    if (comparedCandidates.length < 2 || !selectedJobId) return;
-    haptics.confirm();
-    setLoadingInsights(true);
-    setInsightsError('');
-    try {
-      const data = await api.generateCompanyComparisonInsights({
-        jobId: Number(selectedJobId),
-        applicationIds: comparedCandidates.map((c) => c.applicationId),
-      });
-      setInsights(data);
-    } catch (err) {
-      setInsightsError(
-        err.message || 'Gagal memuat analisis AI. Angka dan grafik tetap dapat digunakan.'
-      );
-    } finally {
-      setLoadingInsights(false);
-    }
-  };
-
   const handleExportPdf = () => {
     if (comparedCandidates.length < 2) return;
     haptics.confirm();
@@ -312,7 +428,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
       companyName: companyProfile?.company_name || 'Perusahaan',
       dimensions,
       candidates: comparedCandidates,
-      insights,
+      insights: null,
     });
     addToast('Laporan perbandingan kandidat (PDF) berhasil diunduh.', 'success');
   };
@@ -334,7 +450,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
     <div className="space-y-6">
       <PageHeader
         title="Perbandingan Kandidat"
-        subtitle="Bandingkan 2 hingga 5 kandidat secara head-to-head pada posisi yang sama murni berdasarkan hasil wawancara AI."
+        subtitle="Bandingkan 2 hingga 5 kandidat secara head-to-head berdasarkan hasil analisis CV dan evaluasi wawancara AI."
         action={
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {jobs.length > 0 && (
@@ -412,13 +528,9 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                 const colorHex = isSelected
                   ? CANDIDATE_PALETTE[selectedIdx % CANDIDATE_PALETTE.length].hex
                   : null;
-                const statusNote = !isEligible
-                  ? c.interview_status === 'completed'
-                    ? 'Sesi belum lengkap (tidak ada jawaban)'
-                    : c.interview_status === 'in_progress'
-                      ? 'Wawancara sedang berlangsung'
-                      : 'Belum menyelesaikan wawancara'
-                  : `${c.answered_count} pertanyaan terjawab · Skor ${c.overall_score}/100`;
+                const combinedScore = Math.round(
+                  Number(c.cv_match_score || 0) * 0.4 + Number(c.overall_score || 0) * 0.6
+                );
 
                 return (
                   <button
@@ -427,7 +539,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                     disabled={!isEligible}
                     onClick={() => toggleCandidateSelection(c)}
                     aria-pressed={isSelected}
-                    className={`text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 ${
+                    className={`text-left px-4 py-3.5 rounded-2xl border transition-all flex items-center gap-3 ${
                       !isEligible
                         ? 'opacity-55 cursor-not-allowed bg-[var(--md-surface-container)] border-[var(--card-border)]'
                         : isSelected
@@ -441,7 +553,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                     }
                   >
                     <span
-                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 border text-[11px] font-bold"
+                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 border text-[11px] font-bold"
                       style={
                         isSelected && colorHex
                           ? { backgroundColor: colorHex, borderColor: colorHex, color: '#fff' }
@@ -457,21 +569,22 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                       )}
                     </span>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                          {c.candidate_name}
-                        </span>
-                        {!isEligible && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
-                            Tidak Tersedia
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
-                        {statusNote}
-                      </div>
-                    </div>
+                    <span className="text-sm font-semibold text-[var(--text-primary)] truncate flex-1 min-w-0">
+                      {c.candidate_name}
+                    </span>
+
+                    {isEligible ? (
+                      <span
+                        className="tabular-nums text-sm font-bold shrink-0"
+                        style={isSelected && colorHex ? { color: colorHex } : undefined}
+                      >
+                        {combinedScore}/100
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                        Tidak Tersedia
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -496,130 +609,82 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
             </div>
           ) : (
             <>
-              {/* 2. Score Comparison (Score Cards — pure interview scores, NO CV ATS) */}
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
-                    2. Ringkasan Skor Wawancara Kandidat
-                  </h2>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    Murni berdasarkan skor evaluasi wawancara AI (tanpa skor CV ATS)
-                  </span>
-                </div>
-
-                <div
-                  className={`grid grid-cols-1 gap-4 ${
-                    comparedCandidates.length === 2
-                      ? 'md:grid-cols-2'
-                      : comparedCandidates.length === 3
-                        ? 'md:grid-cols-3'
-                        : 'md:grid-cols-2 xl:grid-cols-5'
-                  }`}
-                >
-                  {comparedCandidates.map((c) => (
-                    <article
-                      key={c.id}
-                      className="surface-card p-5 flex flex-col gap-4 relative overflow-hidden"
-                    >
-                      <div
-                        className="absolute top-0 left-0 right-0 h-1.5"
-                        style={{ backgroundColor: c.color }}
-                      />
-
-                      <div className="flex items-start justify-between gap-2 pt-1">
-                        <div className="min-w-0">
-                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: c.color }}
-                            />
-                            <span>{c.colorLabel}</span>
+              {/* Data Visualization — Radar Kanan-Kiri & Bar Kanan-Kiri */}
+              {(() => {
+                const cvCandidates = comparedCandidates.map((c) => ({
+                  ...c,
+                  scores: c.cvScores,
+                }));
+                return (
+                  <section className="space-y-6">
+                    {/* Row 1: Radar Charts Side-by-Side (Interview | CV) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="surface-card p-5 sm:p-6 space-y-4">
+                        <div className="flex items-center gap-2">
+                          <Radar size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
+                          <div>
+                            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                              Radar Chart — Wawancara AI
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                              Pola kekuatan dan keseimbangan kompetensi hasil wawancara.
+                            </p>
                           </div>
-                          <h3 className="font-display text-base font-semibold text-[var(--text-primary)] truncate m-0 mt-0.5">
-                            {c.name}
-                          </h3>
                         </div>
-                        <StatusBadge status={c.status} />
+                        <CompetencyRadarChart dimensions={dimensions} candidates={comparedCandidates} />
                       </div>
 
-                      <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] flex items-baseline justify-between gap-2">
-                        <span className="text-xs font-medium text-[var(--text-muted)]">
-                          Skor Akhir
-                        </span>
-                        <div className="tabular-nums">
-                          <span
-                            className="text-2xl font-bold"
-                            style={{ color: c.color }}
-                          >
-                            {c.overallScore}
-                          </span>
-                          <span className="text-xs font-medium text-[var(--text-muted)]">/100</span>
+                      <div className="surface-card p-5 sm:p-6 space-y-4">
+                        <div className="flex items-center gap-2">
+                          <FileText size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
+                          <div>
+                            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                              Radar Chart — Analisis CV
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                              Bandingkan 6 indikator kompetensi hasil analisis CV.
+                            </p>
+                          </div>
                         </div>
+                        <CompetencyRadarChart dimensions={CV_DIMENSIONS} candidates={cvCandidates} />
                       </div>
-
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex items-center gap-1.5 text-[var(--text-muted)] font-medium">
-                          <Award size={14} style={{ color: c.color }} aria-hidden="true" />
-                          <span>Kompetensi Terkuat</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--md-surface-container)]">
-                          <span className="font-semibold text-[var(--text-primary)] truncate">
-                            {c.strongestLabel}
-                          </span>
-                          <span className="tabular-nums font-bold text-[var(--text-primary)] shrink-0">
-                            {c.strongestScore}/100
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          haptics.tap();
-                          onOpenApplicant(c.applicationId);
-                        }}
-                        className="btn-ghost w-full text-xs mt-auto border border-[var(--card-border)]"
-                      >
-                        <span>Detail Pelamar</span>
-                        <ArrowRight size={13} aria-hidden="true" />
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              </section>
-
-              {/* 3. Data Visualization (Radar Chart + Grouped Bar Chart) */}
-              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <div className="surface-card p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Radar size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
-                    <div>
-                      <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
-                        Profil Kompetensi (Radar Chart)
-                      </h2>
-                      <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                        Bandingkan pola kekuatan dan keseimbangan kompetensi antar kandidat.
-                      </p>
                     </div>
-                  </div>
-                  <CompetencyRadarChart dimensions={dimensions} candidates={comparedCandidates} />
-                </div>
 
-                <div className="surface-card p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <BarChart3 size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
-                    <div>
-                      <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
-                        Perbandingan Per Aspek (Grouped Bar Chart)
-                      </h2>
-                      <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                        Sandingkan nilai setiap aspek wawancara secara berdampingan (skala 0–100).
-                      </p>
+                    {/* Row 2: Grouped Bar Charts Side-by-Side (Interview | CV) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="surface-card p-5 sm:p-6 space-y-4">
+                        <div className="flex items-center gap-2">
+                          <BarChart3 size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
+                          <div>
+                            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                              Bar Chart — Wawancara AI
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                              Perbandingan nilai tiap aspek wawancara (skala 0–100).
+                            </p>
+                          </div>
+                        </div>
+                        <CompetencyBarChart dimensions={dimensions} candidates={comparedCandidates} />
+                      </div>
+
+                      <div className="surface-card p-5 sm:p-6 space-y-4">
+                        <div className="flex items-center gap-2">
+                          <BarChart3 size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
+                          <div>
+                            <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
+                              Bar Chart — Analisis CV
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
+                              Perbandingan skor 6 indikator kompetensi CV (skala 0–100).
+                            </p>
+                          </div>
+                        </div>
+                        <CompetencyBarChart dimensions={CV_DIMENSIONS} candidates={cvCandidates} />
+                      </div>
                     </div>
-                  </div>
-                  <CompetencyBarChart dimensions={dimensions} candidates={comparedCandidates} />
-                </div>
-              </section>
+                  </section>
+                );
+              })()}
 
               {/* 4. Matriks Perbandingan Skor */}
               <section className="surface-card p-5 sm:p-6 space-y-4">
@@ -697,19 +762,67 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                         );
                       })}
 
-                      {/* Weighted Final Score Row */}
+                      {/* Pengurangan Pelanggaran Row */}
+                      <tr className="hover:bg-[var(--state-hover)] transition-colors">
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-[var(--text-primary)]">
+                            Pengurangan Pelanggaran
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            Wajah hilang -4 · Multi-wajah -10 · Pindah tab -8
+                          </div>
+                        </td>
+                        {comparedCandidates.map((c) => {
+                          const im = c.integrityMetrics || {};
+                          const noFace = Number(im.noFaceCount || 0);
+                          const multiFace = Number(im.multiFaceCount || 0);
+                          const tabSwitch = Number(im.tabSwitchCount || 0);
+                          const penalty =
+                            im.totalPenalty != null
+                              ? Number(im.totalPenalty)
+                              : noFace * 4 + multiFace * 10 + tabSwitch * 8;
+                          return (
+                            <td key={`penalty-${c.id}`} className="py-2.5 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openEvidenceForCell(c, {
+                                    key: 'integrity_score',
+                                    answerKey: null,
+                                    label: 'Integritas & Pelanggaran',
+                                  })
+                                }
+                                title={
+                                  penalty > 0
+                                    ? `Wajah hilang ${noFace}×, Multi-wajah ${multiFace}×, Pindah tab ${tabSwitch}×`
+                                    : 'Tidak ada pelanggaran terdeteksi'
+                                }
+                                className={`inline-flex items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl text-sm tabular-nums font-semibold border cursor-pointer transition-all ${
+                                  penalty > 0
+                                    ? 'bg-rose-500/12 border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                                    : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[var(--md-surface-container)]'
+                                }`}
+                              >
+                                {penalty > 0 ? `-${penalty}` : '0'}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+
+                      {/* Weighted Final Interview Score Row */}
                       {(() => {
                         const finals = comparedCandidates.map((c) => c.overallScore);
                         const maxFinal = Math.max(...finals);
                         return (
-                          <tr className="bg-[var(--md-surface-container)]/70">
-                            <td className="py-3.5 pr-4 font-semibold text-[var(--text-primary)]">
-                              Skor Akhir Berbobot
+                          <tr className="bg-[var(--md-surface-container)]/50">
+                            <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">
+                              Skor Wawancara AI
                             </td>
                             {comparedCandidates.map((c) => {
                               const isTop = c.overallScore === maxFinal && c.overallScore > 0;
                               return (
-                                <td key={`final-${c.id}`} className="py-3 px-2 text-center">
+                                <td key={`final-${c.id}`} className="py-2.5 px-2 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -721,7 +834,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                                     }
                                     className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm tabular-nums font-bold cursor-pointer border transition-all ${
                                       isTop
-                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                                         : 'bg-[var(--bg-card)] border-[var(--card-border)] text-[var(--text-primary)]'
                                     }`}
                                   >
@@ -734,234 +847,271 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                           </tr>
                         );
                       })()}
+
+                      {/* CV Competency Section Header */}
+                      <tr className="bg-[var(--md-surface-container)]">
+                        <td
+                          colSpan={comparedCandidates.length + 1}
+                          className="py-2 px-2 text-[11px] font-bold uppercase tracking-wider text-[var(--md-primary)]"
+                        >
+                          Analisis CV &amp; Kompetensi Dokumen
+                        </td>
+                      </tr>
+
+                      {CV_DIMENSIONS.map((dim) => {
+                        const rowScores = comparedCandidates.map((c) => Number(c.cvScores[dim.key] ?? 0));
+                        const maxScore = Math.max(...rowScores);
+                        return (
+                          <tr key={dim.key} className="hover:bg-[var(--state-hover)] transition-colors">
+                            <td className="py-3 pr-4">
+                              <div className="font-medium text-[var(--text-primary)]">{dim.label}</div>
+                              <div className="text-[11px] text-[var(--text-muted)]">Sumber: CV</div>
+                            </td>
+                            {comparedCandidates.map((c) => {
+                              const val = Number(c.cvScores[dim.key] ?? 0);
+                              const isTop = val === maxScore && val > 0;
+                              return (
+                                <td key={`${dim.key}-${c.id}`} className="py-2.5 px-2 text-center">
+                                  <span
+                                    className={`inline-flex items-center justify-center gap-1.5 min-w-[78px] px-3 py-1.5 rounded-xl text-sm tabular-nums border ${
+                                      isTop
+                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-bold'
+                                        : 'bg-transparent border-transparent text-[var(--text-primary)] font-medium'
+                                    }`}
+                                  >
+                                    {isTop && <Trophy size={13} aria-hidden="true" />}
+                                    <span>{val > 0 ? val : '-'}</span>
+                                  </span>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+
+                      {/* CV Match Score Row */}
+                      {(() => {
+                        const cvScoresList = comparedCandidates.map((c) => c.cvMatchScore);
+                        const maxCv = Math.max(...cvScoresList);
+                        return (
+                          <tr className="bg-[var(--md-surface-container)]/50">
+                            <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">
+                              Skor Kesesuaian CV
+                            </td>
+                            {comparedCandidates.map((c) => {
+                              const isTop = c.cvMatchScore === maxCv && c.cvMatchScore > 0;
+                              return (
+                                <td key={`cv-match-${c.id}`} className="py-2.5 px-2 text-center">
+                                  <span
+                                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm tabular-nums font-bold border ${
+                                      isTop
+                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-[var(--bg-card)] border-[var(--card-border)] text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    {isTop && <Trophy size={13} aria-hidden="true" />}
+                                    <span>{c.cvMatchScore}/100</span>
+                                  </span>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })()}
+
+                      {/* Combined Total Score Row (40% CV + 60% Interview AI) */}
+                      {(() => {
+                        const combinedList = comparedCandidates.map((c) => c.combinedScore);
+                        const maxCombined = Math.max(...combinedList);
+                        return (
+                          <tr className="bg-[var(--md-primary-container)]/40">
+                            <td className="py-3.5 pr-4">
+                              <div className="font-bold text-[var(--text-primary)]">
+                                Skor Gabungan Total
+                              </div>
+                              <div className="text-[11px] text-[var(--text-muted)]">
+                                40% CV + 60% Wawancara AI
+                              </div>
+                            </td>
+                            {comparedCandidates.map((c) => {
+                              const isTop = c.combinedScore === maxCombined && c.combinedScore > 0;
+                              return (
+                                <td key={`combined-${c.id}`} className="py-3 px-2 text-center">
+                                  <span
+                                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm tabular-nums font-bold border ${
+                                      isTop
+                                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-[var(--bg-card)] border-[var(--card-border)] text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    {isTop && <Trophy size={13} aria-hidden="true" />}
+                                    <span>{c.combinedScore}/100</span>
+                                  </span>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })()}
                     </tbody>
                   </table>
                 </div>
               </section>
 
-              {/* 5. AI Comparative Insights */}
-              <section className="surface-card p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles size={18} className="text-[var(--md-primary)]" aria-hidden="true" />
-                    <div>
-                      <h2 className="font-display text-base font-semibold text-[var(--text-primary)] m-0">
-                        5. AI Comparative Insights
-                      </h2>
-                      <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                        Ringkasan komparatif berbasis bukti jawaban wawancara aktual antar kandidat terpilih.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGenerateInsights}
-                    disabled={loadingInsights}
-                    className="btn-primary text-xs px-4 min-h-[38px]"
-                  >
-                    {loadingInsights ? (
-                      <>
-                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                        <span>Menganalisis...</span>
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCw size={14} aria-hidden="true" />
-                        <span>{insights ? 'Generate Ulang' : 'Generate AI Insights'}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+              {/* Rekomendasi AI — Kandidat Terbaik untuk Direkrut */}
+              {(() => {
+                const top = comparedCandidates[0];
+                const runnerUp = comparedCandidates[1];
+                if (!top || !runnerUp) return null;
 
-                {/* Decision Support Disclaimer */}
-                <div className="p-3.5 rounded-xl bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs flex items-start gap-2.5 leading-relaxed">
-                  <Info size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    <strong>Alat Bantu Keputusan HRD:</strong> Analisis AI ini disusun dari data wawancara aktual dan hanya berfungsi sebagai bahan pertimbangan, bukan pengambil keputusan penerimaan otomatis.
-                  </span>
-                </div>
+                const gap = top.combinedScore - runnerUp.combinedScore;
+                const bestInterviewCand = [...comparedCandidates].sort(
+                  (a, b) => b.overallScore - a.overallScore
+                )[0];
+                const bestCvCand = [...comparedCandidates].sort(
+                  (a, b) => b.cvMatchScore - a.cvMatchScore
+                )[0];
 
-                {insightsError ? (
-                  <div className="p-4 rounded-2xl bg-[var(--md-error-container)] text-[var(--md-on-error-container)] flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <div className="flex items-start gap-2.5">
-                      <AlertTriangle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{insightsError}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleGenerateInsights}
-                      className="btn-secondary text-xs px-3.5"
-                    >
-                      Coba Lagi
-                    </button>
-                  </div>
-                ) : !insights ? (
-                  <div className="p-6 rounded-2xl bg-[var(--md-surface-container)] border border-dashed border-[var(--card-border)] text-center space-y-2">
-                    <p className="text-sm text-[var(--text-secondary)] m-0">
-                      Klik tombol <strong>Generate AI Insights</strong> untuk menyusun analisis komparatif kelebihan, perbedaan kompetensi utama, dan referensi bukti Q&amp;A dari {comparedCandidates.length} kandidat terpilih.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-5">
-                    {/* Executive Summary */}
-                    <div className="p-4 rounded-2xl bg-[var(--md-primary-container)]/40 border border-[var(--md-primary)]/20">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-[var(--md-primary)] mb-1">
-                        Ringkasan Komparatif
+                // Find top CV indicator for recommended candidate
+                let topCvDim = CV_DIMENSIONS[0];
+                let topCvVal = -1;
+                for (const d of CV_DIMENSIONS) {
+                  const v = Number(top.cvScores[d.key] ?? 0);
+                  if (v > topCvVal) {
+                    topCvVal = v;
+                    topCvDim = d;
+                  }
+                }
+
+                const reasons = [
+                  `Meraih Skor Gabungan tertinggi (${top.combinedScore}/100)${gap > 0 ? `, unggul ${gap} poin dari ${runnerUp.name} (${runnerUp.combinedScore}/100)` : ` (seri dengan ${runnerUp.name}, unggul pada evaluasi wawancara)`}.`,
+                  `Kompetensi wawancara paling menonjol: ${top.strongestLabel} (${top.strongestScore}/100) dengan skor wawancara AI ${top.overallScore}/100.`,
+                  `Kesesuaian CV tercatat ${top.cvMatchScore}/100${topCvVal > 0 ? ` dengan kekuatan utama pada ${topCvDim.label} (${topCvVal}/100)` : ''}.`,
+                ];
+
+                if (bestInterviewCand.id !== top.id) {
+                  reasons.push(
+                    `Catatan pertimbangan: ${bestInterviewCand.name} memiliki skor wawancara AI lebih tinggi (${bestInterviewCand.overallScore}/100 dibanding ${top.overallScore}/100), namun tertinggal di kesesuaian CV.`
+                  );
+                } else if (bestCvCand.id !== top.id) {
+                  reasons.push(
+                    `Catatan pertimbangan: ${bestCvCand.name} unggul pada skor kesesuaian CV (${bestCvCand.cvMatchScore}/100), sedangkan ${top.name} tampil lebih kuat saat wawancara.`
+                  );
+                }
+
+                return (
+                  <section className="surface-card p-5 sm:p-6 space-y-5 border border-[var(--md-primary)]/30">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0"
+                          aria-hidden="true"
+                        >
+                          <Sparkles size={20} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--md-primary)]">
+                            Rekomendasi AI Rekrutmen
+                          </div>
+                          <h2 className="font-display text-lg font-semibold text-[var(--text-primary)] m-0 mt-0.5">
+                            Kandidat Paling Direkomendasikan: {top.name}
+                          </h2>
+                          <p className="text-xs text-[var(--text-secondary)] m-0 mt-1">
+                            Berdasarkan perhitungan gabungan hasil wawancara AI (60%) dan kesesuaian CV (40%) dari {comparedCandidates.length} kandidat yang dibandingkan.
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-sm text-[var(--text-primary)] leading-relaxed m-0">
-                        {insights.executive_summary}
-                      </p>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right">
+                          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                            Skor Gabungan
+                          </div>
+                          <div className="font-mono-num text-2xl font-bold text-[var(--md-primary)]">
+                            {top.combinedScore}/100
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptics.tap();
+                            onOpenApplicant(top.applicationId);
+                          }}
+                          className="btn-primary text-xs px-4"
+                        >
+                          <span>Detail Pelamar</span>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Key Differences */}
-                    {Array.isArray(insights.key_differences) && insights.key_differences.length > 0 && (
-                      <div className="space-y-2.5">
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)] m-0">
-                          Perbedaan Kompetensi Utama
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {insights.key_differences.map((diff, idx) => (
-                            <div
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                      {/* Reasons */}
+                      <div className="lg:col-span-7 p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                          <Award size={14} className="text-[var(--md-primary)]" aria-hidden="true" />
+                          <span>Alasan Rekomendasi</span>
+                        </div>
+                        <ul className="m-0 p-0 list-none space-y-2">
+                          {reasons.map((reason, idx) => (
+                            <li
                               key={idx}
-                              className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-1"
+                              className="flex items-start gap-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
                             >
-                              <div className="text-xs font-semibold text-[var(--md-primary)]">
-                                {diff.aspect}
+                              <CheckCircle2
+                                size={15}
+                                className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>{reason}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Ranking */}
+                      <div className="lg:col-span-5 p-4 rounded-2xl bg-[var(--md-surface-container)] space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                          <Trophy size={14} className="text-amber-500" aria-hidden="true" />
+                          <span>Peringkat Kandidat</span>
+                        </div>
+                        <div className="space-y-2">
+                          {comparedCandidates.map((c, idx) => (
+                            <div
+                              key={c.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--card-border)] text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                                  style={{ backgroundColor: c.color }}
+                                >
+                                  {idx + 1}
+                                </span>
+                                <span className="font-semibold text-[var(--text-primary)] truncate">
+                                  {c.name}
+                                </span>
                               </div>
-                              <p className="text-sm text-[var(--text-secondary)] leading-relaxed m-0">
-                                {diff.summary}
-                              </p>
+                              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                                <span className="text-[11px] text-[var(--text-muted)]">
+                                  CV {c.cvMatchScore} · W {c.overallScore}
+                                </span>
+                                <span className="font-bold text-[var(--text-primary)]">
+                                  {c.combinedScore}
+                                </span>
+                              </div>
                             </div>
                           ))}
                         </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Per-Candidate Strengths & Improvements */}
-                    {Array.isArray(insights.candidate_highlights) &&
-                      insights.candidate_highlights.length > 0 && (
-                        <div className="space-y-2.5">
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)] m-0">
-                            Kelebihan &amp; Area Peningkatan Tiap Kandidat
-                          </h3>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {insights.candidate_highlights.map((hl) => {
-                              const matchedCand = comparedCandidates.find(
-                                (c) => c.applicationId === Number(hl.application_id)
-                              );
-                              const color = matchedCand?.color || '#2563EB';
-                              return (
-                                <div
-                                  key={hl.application_id}
-                                  className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--card-border)] space-y-3"
-                                >
-                                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <span
-                                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                                        style={{ backgroundColor: color }}
-                                      />
-                                      <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                                        {hl.candidate_name}
-                                      </span>
-                                    </div>
-                                    <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--md-surface-container)] text-[var(--text-secondary)] shrink-0">
-                                      Unggul: {hl.standout_aspect}
-                                    </span>
-                                  </div>
-
-                                  <div className="space-y-1">
-                                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                                      <CheckCircle2 size={13} aria-hidden="true" />
-                                      <span>Kelebihan</span>
-                                    </div>
-                                    <ul className="list-disc pl-5 m-0 space-y-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                                      {(hl.strengths || []).map((s, i) => (
-                                        <li key={i}>{s}</li>
-                                      ))}
-                                    </ul>
-                                  </div>
-
-                                  <div className="space-y-1">
-                                    <div className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                                      <AlertCircle size={13} aria-hidden="true" />
-                                      <span>Area Peningkatan</span>
-                                    </div>
-                                    <ul className="list-disc pl-5 m-0 space-y-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                                      {(hl.improvements || []).map((imp, i) => (
-                                        <li key={i}>{imp}</li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                    {/* Verifiable Evidence References */}
-                    {Array.isArray(insights.evidence_references) &&
-                      insights.evidence_references.length > 0 && (
-                        <div className="space-y-2.5">
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)] m-0">
-                            Referensi Bukti Jawaban Wawancara (Dapat Diverifikasi)
-                          </h3>
-                          <div className="space-y-2.5">
-                            {insights.evidence_references.map((ev, idx) => {
-                              const matchedCand = comparedCandidates.find(
-                                (c) => c.applicationId === Number(ev.application_id)
-                              );
-                              return (
-                                <div
-                                  key={idx}
-                                  className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] space-y-2"
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2 text-xs">
-                                      <span
-                                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                                        style={{ backgroundColor: matchedCand?.color || '#2563EB' }}
-                                      />
-                                      <span className="font-semibold text-[var(--text-primary)]">
-                                        {ev.candidate_name}
-                                      </span>
-                                      <span className="px-2 py-0.5 rounded-full bg-[var(--bg-card)] border border-[var(--card-border)] text-[var(--text-secondary)]">
-                                        {ev.aspect} · P{ev.turn_number}
-                                      </span>
-                                    </div>
-                                    {matchedCand && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          openEvidenceForCell(
-                                            matchedCand,
-                                            { key: 'overall_score', answerKey: null, label: ev.aspect },
-                                            Number(ev.turn_number)
-                                          )
-                                        }
-                                        className="btn-ghost text-xs px-2.5 py-1"
-                                      >
-                                        <Eye size={13} aria-hidden="true" />
-                                        <span>Verifikasi Transkrip</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                  <blockquote className="m-0 pl-3 border-l-2 border-[var(--md-primary)] text-xs sm:text-sm italic text-[var(--text-primary)] leading-relaxed">
-                                    &ldquo;{ev.quote}&rdquo;
-                                  </blockquote>
-                                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] m-0 leading-relaxed">
-                                    {ev.analysis}
-                                  </p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                  </div>
-                )}
-              </section>
+                    <p className="text-[11px] text-[var(--text-muted)] m-0">
+                      * Rekomendasi ini dihasilkan secara otomatis sebagai alat bantu keputusan HRD, bukan keputusan rekrutmen final.
+                    </p>
+                  </section>
+                );
+              })()}
             </>
           )}
         </div>
@@ -1006,10 +1156,8 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
               <div className="p-3.5 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)] flex flex-wrap gap-x-4 gap-y-1.5">
                 <span className="font-semibold text-[var(--text-primary)]">Metrik Integritas:</span>
                 <span>Wajah Hilang: <strong>{evidenceModal.candidate.integrityMetrics?.noFaceCount || 0}x</strong></span>
-                <span>Kurang Fokus: <strong>{evidenceModal.candidate.integrityMetrics?.lookAwayCount || 0}x</strong></span>
                 <span>Multi-Wajah: <strong>{evidenceModal.candidate.integrityMetrics?.multiFaceCount || 0}x</strong></span>
                 <span>Pindah Tab: <strong>{evidenceModal.candidate.integrityMetrics?.tabSwitchCount || 0}x</strong></span>
-                <span>Suara Latar: <strong>{evidenceModal.candidate.integrityMetrics?.noiseSpikeCount || 0}x</strong></span>
               </div>
             )}
 
