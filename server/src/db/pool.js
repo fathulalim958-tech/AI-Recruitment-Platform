@@ -39,7 +39,7 @@ async function createAdapter() {
 
   const repositoryRoot = path.resolve(__dirname, '../../../');
   const configuredDataDir =
-    process.env.PGLITE_DATA_DIR || path.join(repositoryRoot, 'data', 'pgdata_live');
+    process.env.PGLITE_DATA_DIR || path.join(repositoryRoot, 'data', 'pgdata_live_3');
   const pgDataDir =
     configuredDataDir === 'memory://' ? configuredDataDir : path.resolve(repositoryRoot, configuredDataDir);
   if (pgDataDir !== 'memory://') {

@@ -72,125 +72,86 @@ const BASE_DIMENSIONS = [
 ];
 
 const CV_DIMENSIONS = [
-  { key: 'cv_technical', label: 'Technical Skills', shortLabel: 'Technical' },
-  { key: 'cv_experience', label: 'Work Experience', shortLabel: 'Experience' },
-  { key: 'cv_education', label: 'Education', shortLabel: 'Education' },
-  { key: 'cv_problem_solving', label: 'Problem Solving', shortLabel: 'Problem Solv.' },
-  { key: 'cv_communication', label: 'Communication Evidence', shortLabel: 'Comm.' },
-  { key: 'cv_leadership', label: 'Leadership Evidence', shortLabel: 'Leadership' },
+  { key: 'cv_skills', label: 'Keahlian (Skills)', shortLabel: 'Keahlian', weight: 50 },
+  { key: 'cv_experience', label: 'Pengalaman Kerja', shortLabel: 'Pengalaman', weight: 30 },
+  { key: 'cv_education', label: 'Pendidikan & Sertifikasi', shortLabel: 'Pendidikan', weight: 20 },
 ];
 
-const CV_NAME_TO_KEY = {
-  'technical skills': 'cv_technical',
-  'work experience': 'cv_experience',
-  'education': 'cv_education',
-  'problem solving': 'cv_problem_solving',
-  'communication evidence': 'cv_communication',
-  'leadership evidence': 'cv_leadership',
-};
-
 function computeCvScoresForCandidate(c) {
+  const targetMatch = Math.max(0, Math.min(100, Math.round(Number(c.cv_match_score || 0))));
   const storedList = c.cv_skills_analysis?.cvCompetencyAnalysis?.competencies;
-  const scores = {
-    cv_technical: 0,
-    cv_experience: 0,
-    cv_education: 0,
-    cv_problem_solving: 0,
-    cv_communication: 0,
-    cv_leadership: 0,
+
+  const getStored = (name) => {
+    if (!Array.isArray(storedList)) return null;
+    const found = storedList.find(
+      (item) => String(item?.name || '').trim().toLowerCase() === name.toLowerCase()
+    );
+    if (!found || found.evidenceStatus === 'insufficient' || found.score == null) return null;
+    return Math.max(0, Math.min(100, Math.round(Number(found.score))));
   };
 
-  if (Array.isArray(storedList) && storedList.length > 0) {
-    for (const item of storedList) {
-      const k = CV_NAME_TO_KEY[String(item?.name || '').trim().toLowerCase()];
-      if (!k) continue;
-      scores[k] =
-        item.evidenceStatus === 'insufficient' || item.score === null || item.score === undefined
-          ? 0
-          : Math.max(0, Math.min(100, Math.round(Number(item.score))));
-    }
-    return scores;
+  let skills = getStored('Technical Skills');
+  let experience = getStored('Work Experience');
+  let education = getStored('Education');
+
+  if (skills == null) skills = targetMatch;
+  if (experience == null) experience = targetMatch;
+  if (education == null) education = targetMatch;
+
+  // Keep the 3 job-match parameters strictly proportional so 50% + 30% + 20% = cv_match_score
+  const rawWeighted = skills * 0.5 + experience * 0.3 + education * 0.2;
+  if (targetMatch > 0 && rawWeighted > 0) {
+    const ratio = targetMatch / rawWeighted;
+    skills = Math.max(0, Math.min(100, Math.round(skills * ratio)));
+    experience = Math.max(0, Math.min(100, Math.round(experience * ratio)));
+    education = Math.max(0, Math.min(100, Math.round((targetMatch - skills * 0.5 - experience * 0.3) / 0.2)));
   }
 
-  // Fallback when backend has not returned cvCompetencyAnalysis yet
-  const facts = c.cv_extracted_facts || {};
-  const matchScore = Number(c.cv_match_score || 0);
-  const techList = Array.isArray(facts.technicalSkills)
-    ? facts.technicalSkills
-    : String(c.skills || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-  const expList = Array.isArray(facts.experience)
-    ? facts.experience
-    : String(c.work_experience || '')
-        .split(/\n|;/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-  const eduList = Array.isArray(facts.education) ? facts.education : [];
-  const certs = Array.isArray(facts.certifications) ? facts.certifications : [];
-  const projects = Array.isArray(facts.projects) ? facts.projects : [];
-  const soft = Array.isArray(facts.softSkills) ? facts.softSkills : [];
+  return {
+    cv_skills: skills,
+    cv_experience: experience,
+    cv_education: education,
+  };
+}
 
-  const text = [
-    facts.summary || '',
-    c.work_experience || '',
-    c.skills || '',
-    ...(Array.isArray(c.cv_strengths) ? c.cv_strengths : []),
-    ...soft,
-    ...expList,
-    ...projects,
-    ...certs,
-  ]
-    .join(' ')
-    .toLowerCase();
+function computeConsistentInterviewScore(c, weights = {}) {
+  const im = c.integrity_metrics || c.integrityMetrics || {};
+  const noFace = Number(im.noFaceCount || 0);
+  const multiFace = Number(im.multiFaceCount || 0);
+  const tabSwitch = Number(im.tabSwitchCount || 0);
+  const penalty =
+    im.totalPenalty != null
+      ? Number(im.totalPenalty)
+      : noFace * 4 + multiFace * 10 + tabSwitch * 8;
 
-  const commHits = new Set(
-    (
-      text.match(
-        /komunikasi|presentasi|kolaborasi|stakeholder|dokumentasi|workshop|diskusi|negosiasi|klien|client|mentoring|scrum|agile|demo|onboarding|standup|communication|presentation|collaborat/gi
-      ) || []
-    ).map((w) => w.toLowerCase())
-  ).size;
+  // If the backend already applied the direct penalty deduction, use stored overall_score
+  if (im.totalPenalty != null) {
+    return {
+      score: Math.max(0, Math.min(100, Math.round(Number(c.overall_score || 0)))),
+      baseScore: im.rawInterviewScore != null ? Number(im.rawInterviewScore) : Math.round(Number(c.overall_score || 0) + penalty),
+      penalty,
+    };
+  }
 
-  const leadHits = new Set(
-    (
-      text.match(
-        /memimpin|pimpin|leader|lead|ketua|manajer|manager|koordinator|mengoordinasikan|mengelola|mentor|head of|supervisor|code review|membimbing|prioritas|project manager|tech lead|owner/gi
-      ) || []
-    ).map((w) => w.toLowerCase())
-  ).size;
+  // Otherwise recalculate legacy rows using the same 5-dimension base - direct penalty formula
+  const wTech = Number(weights.technical_accuracy ?? 30);
+  const wConcept = Number(weights.conceptual_understanding ?? 20);
+  const wRel = Number(weights.answer_relevance ?? 15);
+  const wProb = Number(weights.problem_solving ?? 15);
+  const wComm = Number(weights.communication ?? 10);
+  const totalW = wTech + wConcept + wRel + wProb + wComm;
 
-  const hasProblem =
-    projects.length > 0 ||
-    matchScore > 0 ||
-    /optim|mengatas|solus|troubleshoot|debug|refactor|meningkat|performa|efisien|scalable|arsitektur|bug|latency|problem|solve/i.test(
-      text
-    );
+  const rawSum =
+    Number(c.technical_score || 0) * wTech +
+    Number(c.conceptual_score || 0) * wConcept +
+    Number(c.relevance_score || 0) * wRel +
+    Number(c.problem_solving_score || 0) * wProb +
+    Number(c.communication_score || 0) * wComm;
 
-  scores.cv_technical =
-    techList.length > 0
-      ? Math.min(95, Math.max(matchScore > 0 ? Math.round(matchScore * 0.9) : 45, 40 + techList.length * 6))
-      : matchScore > 0
-        ? Math.round(matchScore * 0.7)
-        : 0;
-  scores.cv_experience =
-    expList.length > 0
-      ? Math.min(95, Math.max(50, 48 + expList.length * 16))
-      : matchScore > 0
-        ? Math.round(matchScore * 0.6)
-        : 0;
-  scores.cv_education =
-    eduList.length > 0
-      ? Math.min(95, 68 + (certs.length > 0 ? 15 : 0))
-      : matchScore > 0
-        ? Math.min(82, Math.max(60, Math.round(matchScore * 0.8)))
-        : 0;
-  scores.cv_problem_solving = hasProblem ? Math.min(92, Math.max(55, Math.round(matchScore * 0.85))) : 0;
-  scores.cv_communication = commHits > 0 ? Math.min(92, Math.max(60, 56 + commHits * 7)) : 0;
-  scores.cv_leadership = leadHits > 0 ? Math.min(92, Math.max(58, 55 + leadHits * 8)) : 0;
+  const baseScore = totalW > 0 ? Math.round(rawSum / totalW) : Math.round(Number(c.overall_score || 0));
+  const finalScore = baseScore > 0 ? Math.max(0, Math.min(100, baseScore - penalty)) : 0;
 
-  return scores;
+  return { score: finalScore, baseScore, penalty };
 }
 
 export default function CompanyComparisonPage({ onOpenApplicant }) {
@@ -245,8 +206,10 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
       .getCompanyComparison(selectedJobId)
       .then((rows) => {
         if (!active) return;
-        const getCombined = (r) =>
-          Math.round(Number(r.cv_match_score || 0) * 0.4 + Number(r.overall_score || 0) * 0.6);
+        const getCombined = (r) => {
+          const intRes = computeConsistentInterviewScore(r, r.job_rubric_weights || {});
+          return Math.round(Number(r.cv_match_score || 0) * 0.4 + intRes.score * 0.6);
+        };
         const sortedRows = [...rows].sort((a, b) => {
           const aEl = a.is_interview_complete ? 1 : 0;
           const bEl = b.is_interview_complete ? 1 : 0;
@@ -357,13 +320,17 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
 
   // Normalized selected candidates sorted by combined score descending
   const comparedCandidates = useMemo(() => {
+    const activeWeights =
+      selectedJob?.rubric_weights || eligibleCandidates[0]?.job_rubric_weights || {};
     const picked = eligibleCandidates
       .filter((c) => selectedIds.includes(c.application_id))
       .sort((a, b) => {
-        const combA = Math.round(Number(a.cv_match_score || 0) * 0.4 + Number(a.overall_score || 0) * 0.6);
-        const combB = Math.round(Number(b.cv_match_score || 0) * 0.4 + Number(b.overall_score || 0) * 0.6);
+        const intA = computeConsistentInterviewScore(a, a.job_rubric_weights || activeWeights).score;
+        const intB = computeConsistentInterviewScore(b, b.job_rubric_weights || activeWeights).score;
+        const combA = Math.round(Number(a.cv_match_score || 0) * 0.4 + intA * 0.6);
+        const combB = Math.round(Number(b.cv_match_score || 0) * 0.4 + intB * 0.6);
         if (combB !== combA) return combB - combA;
-        return Number(b.overall_score || 0) - Number(a.overall_score || 0);
+        return intB - intA;
       });
     return picked.map((c, idx) => {
       const palette = CANDIDATE_PALETTE[idx % CANDIDATE_PALETTE.length];
@@ -388,7 +355,10 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
       }
 
       const cvMatchScore = Number(c.cv_match_score || 0);
-      const overallInterview = Number(c.overall_score || 0);
+      const { score: overallInterview, baseScore, penalty } = computeConsistentInterviewScore(
+        c,
+        c.job_rubric_weights || activeWeights
+      );
       const combinedScore = Math.round(cvMatchScore * 0.4 + overallInterview * 0.6);
       const cvScores = computeCvScoresForCandidate(c);
 
@@ -400,6 +370,8 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
         status: c.application_status,
         verdict: c.verdict || '',
         overallScore: overallInterview,
+        baseInterviewScore: baseScore,
+        interviewPenalty: penalty,
         cvMatchScore,
         combinedScore,
         cvStrengths: Array.isArray(c.cv_strengths) ? c.cv_strengths : [],
@@ -528,8 +500,12 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                 const colorHex = isSelected
                   ? CANDIDATE_PALETTE[selectedIdx % CANDIDATE_PALETTE.length].hex
                   : null;
+                const { score: consistentInt } = computeConsistentInterviewScore(
+                  c,
+                  c.job_rubric_weights || selectedJob?.rubric_weights || {}
+                );
                 const combinedScore = Math.round(
-                  Number(c.cv_match_score || 0) * 0.4 + Number(c.overall_score || 0) * 0.6
+                  Number(c.cv_match_score || 0) * 0.4 + consistentInt * 0.6
                 );
 
                 return (
@@ -642,7 +618,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                               Radar Chart — Analisis CV
                             </h2>
                             <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                              Bandingkan 6 indikator kompetensi hasil analisis CV.
+                              Bandingkan 3 parameter kecocokan CV terhadap lowongan (Keahlian, Pengalaman, Pendidikan).
                             </p>
                           </div>
                         </div>
@@ -675,7 +651,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                               Bar Chart — Analisis CV
                             </h2>
                             <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
-                              Perbandingan skor 6 indikator kompetensi CV (skala 0–100).
+                              Perbandingan skor 3 parameter kecocokan CV terhadap lowongan (skala 0–100).
                             </p>
                           </div>
                         </div>
@@ -852,9 +828,14 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                       <tr className="bg-[var(--md-surface-container)]">
                         <td
                           colSpan={comparedCandidates.length + 1}
-                          className="py-2 px-2 text-[11px] font-bold uppercase tracking-wider text-[var(--md-primary)]"
+                          className="py-2.5 px-2"
                         >
-                          Analisis CV &amp; Kompetensi Dokumen
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-primary)]">
+                            Analisis CV &amp; Kecocokan Lowongan
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)] font-normal mt-0.5">
+                            Skor Kesesuaian CV diambil langsung dari kecocokan CV terhadap lowongan target (50% Keahlian, 30% Pengalaman, 20% Pendidikan).
+                          </div>
                         </td>
                       </tr>
 
@@ -865,7 +846,7 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                           <tr key={dim.key} className="hover:bg-[var(--state-hover)] transition-colors">
                             <td className="py-3 pr-4">
                               <div className="font-medium text-[var(--text-primary)]">{dim.label}</div>
-                              <div className="text-[11px] text-[var(--text-muted)]">Sumber: CV</div>
+                              <div className="text-[11px] text-[var(--text-muted)]">Bobot {dim.weight}%</div>
                             </td>
                             {comparedCandidates.map((c) => {
                               const val = Number(c.cvScores[dim.key] ?? 0);
@@ -895,8 +876,13 @@ export default function CompanyComparisonPage({ onOpenApplicant }) {
                         const maxCv = Math.max(...cvScoresList);
                         return (
                           <tr className="bg-[var(--md-surface-container)]/50">
-                            <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">
-                              Skor Kesesuaian CV
+                            <td className="py-3 pr-4">
+                              <div className="font-semibold text-[var(--text-primary)]">
+                                Skor Kesesuaian CV
+                              </div>
+                              <div className="text-[11px] text-[var(--text-muted)]">
+                                Kecocokan langsung terhadap lowongan target
+                              </div>
                             </td>
                             {comparedCandidates.map((c) => {
                               const isTop = c.cvMatchScore === maxCv && c.cvMatchScore > 0;

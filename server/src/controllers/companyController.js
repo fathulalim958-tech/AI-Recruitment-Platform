@@ -881,8 +881,8 @@ export async function getCompanyCandidateComparison(req, res, next) {
        JOIN jobs j ON j.id = a.job_id
        LEFT JOIN LATERAL (
          SELECT match_score, strengths, missing_qualifications, skills_analysis, extracted_facts FROM cv_analyses
-         WHERE application_id = a.id OR candidate_id = a.candidate_id
-         ORDER BY analyzed_at DESC LIMIT 1
+         WHERE application_id = a.id OR (candidate_id = a.candidate_id AND job_id = a.job_id)
+         ORDER BY (application_id = a.id) DESC, analyzed_at DESC LIMIT 1
        ) ca ON TRUE
        LEFT JOIN LATERAL (
          SELECT id, status, completed_at, duration_seconds

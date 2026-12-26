@@ -438,7 +438,7 @@ function fallbackAnalyzeCv({ cvText, targetPosition, jobContext }) {
       experienceLines,
       educationLines,
       certLines,
-      matchScore,
+      matchScore: Math.max(30, Math.min(96, baseScore)),
     }),
   };
 }
