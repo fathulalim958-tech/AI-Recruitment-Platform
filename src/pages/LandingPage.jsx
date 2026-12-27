@@ -7,6 +7,7 @@ import LandingHero from '../components/landing/LandingHero';
 import LandingScrollyWorkflow from '../components/landing/LandingScrollyWorkflow';
 import LandingCapabilitiesBento from '../components/landing/LandingCapabilitiesBento';
 import LandingRoleSwitcher from '../components/landing/LandingRoleSwitcher';
+import LandingUserGuide from '../components/landing/LandingUserGuide';
 import { api } from '../services/api/client';
 import haptics from '../utils/haptics';
 
@@ -46,6 +47,8 @@ export default function LandingPage({ onOpenAuth }) {
         <LandingCapabilitiesBento />
 
         <LandingRoleSwitcher onOpenAuth={onOpenAuth} />
+
+        <LandingUserGuide />
 
         {/* Closing CTA Banner */}
         <section className="py-16 sm:py-24">

@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: '#alur', label: 'Alur Kerja' },
   { href: '#kemampuan', label: 'Kemampuan' },
   { href: '#peran', label: 'Untuk Kandidat & HR' },
+  { href: '#panduan', label: 'Panduan' },
 ];
 
 export default function LandingNavbar({ onOpenAuth }) {
