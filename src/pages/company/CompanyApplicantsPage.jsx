@@ -1320,21 +1320,27 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                               <div className="bg-white text-slate-900 rounded-xl shadow-md border border-slate-200 max-w-[680px] mx-auto px-7 sm:px-10 py-8 sm:py-10 space-y-5 text-[12.5px] leading-relaxed break-words">
                                 {/* Header */}
                                 {headerLines.length > 0 && (
-                                  <div className="text-center space-y-1 pb-2 border-b border-slate-200">
-                                    <h3 className="text-xl font-bold uppercase tracking-wide text-slate-900 m-0">
-                                      {headerLines[0]}
-                                    </h3>
-                                    {headerLines[1] && (
-                                      <div className="text-xs font-semibold text-slate-700">
-                                        {headerLines[1]}
-                                      </div>
-                                    )}
-                                    {headerLines.slice(2).map((hl, idx) => (
-                                      <div key={idx} className="text-[11px] text-slate-600">
-                                        {hl}
-                                      </div>
-                                    ))}
-                                  </div>
+                                  headerLines[0].length > 80 && sections.length === 0 ? (
+                                    <div className="text-left text-xs leading-relaxed text-slate-800 whitespace-pre-wrap break-words">
+                                      {headerLines.join('\n\n')}
+                                    </div>
+                                  ) : (
+                                    <div className="text-center space-y-1 pb-2 border-b border-slate-200">
+                                      <h3 className="text-xl font-bold uppercase tracking-wide text-slate-900 m-0">
+                                        {headerLines[0]}
+                                      </h3>
+                                      {headerLines[1] && (
+                                        <div className="text-xs font-semibold text-slate-700">
+                                          {headerLines[1]}
+                                        </div>
+                                      )}
+                                      {headerLines.slice(2).map((hl, idx) => (
+                                        <div key={idx} className="text-[11px] text-slate-600">
+                                          {hl}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )
                                 )}
 
                                 {/* Sections */}
