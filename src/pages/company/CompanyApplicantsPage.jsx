@@ -1294,7 +1294,16 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                       <div className="p-4 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[65vh] overflow-y-auto">
                         {cvDoc?.extracted_text ? (
                           (() => {
-                            const lines = String(cvDoc.extracted_text)
+                            const rawText = String(cvDoc.extracted_text);
+                            const normalizedText = rawText.includes('\n')
+                              ? rawText
+                              : rawText
+                                  .replace(
+                                    /\s+(PROJECTS\s*&\s*CERTIFICATIONS|SKILLS\s*&\s*LANGUAGES|WORK\s+EXPERIENCE|SUMMARY|RINGKASAN|EXPERIENCE|PENGALAMAN|EDUCATION|PENDIDIKAN|PROJECTS|PROYEK|CERTIFICATIONS|SERTIFIKASI|SKILLS|KEAHLIAN|LANGUAGES|BAHASA)\s+/g,
+                                    '\n$1\n'
+                                  )
+                                  .replace(/\s*•\s+/g, '\n• ');
+                            const lines = normalizedText
                               .split('\n')
                               .map((l) => l.trim());
                             const SECTION_RE =
