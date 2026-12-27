@@ -24,7 +24,7 @@ import {
   EyeOff,
   Sparkles,
 } from 'lucide-react';
-import { api } from '../../services/api/client';
+import { api, getAuthToken } from '../../services/api/client';
 import { useApp } from '../../contexts/AppContext';
 import { useBreadcrumbTitle } from '../../contexts/BreadcrumbContext';
 import { PageHeader, StatusBadge, Modal } from '../../components/common/UIPrimitives';
@@ -195,12 +195,7 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
 
     let cancelled = false;
     let objectUrl = null;
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('devinterview_token') ||
-          localStorage.getItem('ai_recruitment_token') ||
-          ''
-        : '';
+    const token = getAuthToken();
 
     fetch(`/api/company/applicants/${selectedAppId}/cv-file`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
