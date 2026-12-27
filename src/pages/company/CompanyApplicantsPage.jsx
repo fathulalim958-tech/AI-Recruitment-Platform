@@ -182,6 +182,47 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   });
   const [savingNote, setSavingNote] = useState(false);
   const [cvViewerOpen, setCvViewerOpen] = useState(false);
+  const [cvPdfUrl, setCvPdfUrl] = useState(null);
+
+  useEffect(() => {
+    if (!cvViewerOpen || !selectedAppId) {
+      setCvPdfUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return undefined;
+    }
+
+    let cancelled = false;
+    let objectUrl = null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('devinterview_token') ||
+          localStorage.getItem('ai_recruitment_token') ||
+          ''
+        : '';
+
+    fetch(`/api/company/applicants/${selectedAppId}/cv-file`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('pdf')) return null;
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setCvPdfUrl(objectUrl);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [cvViewerOpen, selectedAppId]);
 
   useBreadcrumbTitle(
     selectedAppId && detail?.application?.full_name ? detail.application.full_name : ''
@@ -1292,7 +1333,13 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   >
                     <div className="space-y-4">
                       <div className="p-4 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[65vh] overflow-y-auto">
-                        {cvDoc?.extracted_text ? (
+                        {cvPdfUrl ? (
+                          <iframe
+                            src={cvPdfUrl}
+                            title={cvDoc ? `PDF — ${cvDoc.file_name}` : 'Pratinjau PDF CV'}
+                            className="w-full h-[60vh] rounded-xl border border-slate-200 bg-white"
+                          />
+                        ) : cvDoc?.extracted_text ? (
                           (() => {
                             const rawText = String(cvDoc.extracted_text);
                             const normalizedText = rawText.includes('\n')

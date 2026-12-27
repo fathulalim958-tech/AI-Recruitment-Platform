@@ -30,6 +30,7 @@ import {
 } from '../controllers/candidateController.js';
 import {
   uploadCandidateCv,
+  getCompanyApplicantCvFile,
   analyzeCandidateCv,
   confirmCvExtractedFacts,
   listCandidateCvAnalyses,
@@ -170,6 +171,7 @@ router.patch('/company/jobs/:id/status', requireAuth, requireRole('company'), to
 router.delete('/company/jobs/:id', requireAuth, requireRole('company'), deleteCompanyJob);
 router.get('/company/applicants', requireAuth, requireRole('company'), listCompanyApplicants);
 router.get('/company/applicants/:applicationId', requireAuth, requireRole('company'), getCompanyApplicantDetail);
+router.get('/company/applicants/:applicationId/cv-file', requireAuth, requireRole('company'), getCompanyApplicantCvFile);
 router.put('/company/applicants/:applicationId/review', requireAuth, requireRole('company'), reviewCompanyApplicant);
 router.post('/company/applicants/:applicationId/notes', requireAuth, requireRole('company'), addApplicantInternalNote);
 router.patch('/company/applicants/:applicationId/notes/:noteId', requireAuth, requireRole('company'), togglePinInternalNote);

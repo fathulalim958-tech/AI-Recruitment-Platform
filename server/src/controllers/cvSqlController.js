@@ -1,7 +1,14 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import { query } from '../db/pool.js';
 import { extractTextFromCv, analyzeCvText } from '../services/cv/cvParser.js';
 import { recordAuditLog } from '../middleware/auth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CV_UPLOADS_DIR = path.resolve(__dirname, '../../../data/uploads/cvs');
 
 const analyzeRequestSchema = z.object({
   documentId: z.number().int().positive(),
@@ -35,6 +42,14 @@ export async function uploadCandidateCv(req, res, next) {
        RETURNING id, file_name, file_type, file_size, created_at`,
       [req.auth.candidateId, req.file.originalname.slice(0, 240), fileType, req.file.size, text]
     );
+
+    try {
+      const safeExt = fileType === 'pdf' ? 'pdf' : 'docx';
+      fs.mkdirSync(CV_UPLOADS_DIR, { recursive: true });
+      fs.writeFileSync(path.join(CV_UPLOADS_DIR, `${rows[0].id}.${safeExt}`), req.file.buffer);
+    } catch (saveErr) {
+      console.warn('[CV] Gagal menyimpan salinan file asli:', saveErr?.message);
+    }
 
     await recordAuditLog({
       actorUserId: req.auth.userId,
@@ -351,5 +366,57 @@ export async function deleteCandidateDocument(req, res, next) {
     return res.json({ success: true, data: { deleted: true } });
   } catch (err) {
     next(err);
+  }
+}
+
+export async function getCompanyApplicantCvFile(req, res, next) {
+  try {
+    const appId = Number(req.params.applicationId);
+    if (!Number.isInteger(appId) || appId <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_ID', message: 'ID lamaran tidak valid.' },
+      });
+    }
+
+    const { rows } = await query(
+      `SELECT d.id, d.file_name, d.file_type
+       FROM applications a
+       JOIN candidate_documents d
+         ON d.id = a.cv_document_id
+         OR (a.cv_document_id IS NULL AND d.candidate_id = a.candidate_id)
+       WHERE a.id = $1 AND a.company_id = $2
+       ORDER BY (d.id = a.cv_document_id) DESC, d.created_at DESC
+       LIMIT 1`,
+      [appId, req.auth.companyId]
+    );
+
+    const doc = rows[0];
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'CV_FILE_NOT_FOUND', message: 'File CV tidak ditemukan.' },
+      });
+    }
+
+    const safeExt = doc.file_type === 'pdf' ? 'pdf' : 'docx';
+    const filePath = path.join(CV_UPLOADS_DIR, `${doc.id}.${safeExt}`);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'CV_BINARY_MISSING', message: 'Salinan file asli tidak tersedia.' },
+      });
+    }
+
+    const contentType =
+      safeExt === 'pdf'
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const safeName = String(doc.file_name || `cv.${safeExt}`).replace(/["\r\n]/g, '_');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    return res.sendFile(filePath);
+  } catch (err) {
+    return next(err);
   }
 }
