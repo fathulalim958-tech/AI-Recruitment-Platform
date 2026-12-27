@@ -54,9 +54,10 @@ const FILTER_STATUS_OPTIONS = [
   ...STATUS_SELECT_OPTIONS,
 ];
 const SORT_OPTIONS = [
-  { value: 'newest', label: 'Urutkan: Terbaru' },
-  { value: 'score', label: 'Urutkan: Skor Wawancara AI Tertinggi' },
-  { value: 'cv_score', label: 'Urutkan: Skor CV Tertinggi' },
+  { value: 'newest', label: 'Terbaru' },
+  { value: 'total_desc', label: 'Skor Total Tertinggi' },
+  { value: 'total_asc', label: 'Skor Total Terendah' },
+  { value: 'name_asc', label: 'Nama (A–Z)' },
 ];
 const MODE_OPTIONS = [
   { value: 'online', label: 'Video Conference Daring (Meet / Zoom / Teams)' },
@@ -126,7 +127,18 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [dragOverStatus, setDragOverStatus] = useState(null);
   const [movingAppId, setMovingAppId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [bulkStatus, setBulkStatus] = useState('HR Review');
+  const [bulkForm, setBulkForm] = useState({
+    status: 'Shortlisted',
+    actorName: '',
+    hrNotes: '',
+    publicCandidateMessage: '',
+    sendEmail: false,
+  });
+  const [bulkScheduleForm, setBulkScheduleForm] = useState(() =>
+    createDefaultScheduleForm('')
+  );
   const [bulkSaving, setBulkSaving] = useState(false);
   const [blindMode, setBlindMode] = useState(false);
 
@@ -297,38 +309,89 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     addToast(`${filtered.length} pelamar berhasil diekspor ke CSV.`, 'success');
   };
 
-  const handleBulkUpdateStatus = async () => {
+  const openBulkStatusModal = () => {
+    haptics.tap();
+    const actor = defaultReviewerName || '';
+    setBulkForm({
+      status: bulkStatus || 'Shortlisted',
+      actorName: actor,
+      hrNotes: '',
+      publicCandidateMessage: '',
+      sendEmail: false,
+    });
+    setBulkScheduleForm(createDefaultScheduleForm(actor));
+    setBulkModalOpen(true);
+  };
+
+  const handleBulkUpdateStatus = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
     if (selectedIds.length === 0) return;
+
+    const targetStatus = bulkForm.status;
+    if (targetStatus === 'Shortlisted') {
+      const startDate = new Date(bulkScheduleForm.scheduledStart);
+      const endDate = new Date(bulkScheduleForm.scheduledEnd);
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+        addToast('Waktu selesai wawancara harus lebih lambat dari waktu mulai.', 'error');
+        return;
+      }
+      if (!bulkScheduleForm.locationOrUrl.trim()) {
+        addToast('Alamat kantor atau tautan video conference wajib diisi.', 'error');
+        return;
+      }
+    }
+
     const label =
-      KANBAN_COLUMNS.find((opt) => opt.value === bulkStatus)?.label || bulkStatus;
+      KANBAN_COLUMNS.find((opt) => opt.value === targetStatus)?.label || targetStatus;
     haptics.confirm();
     setBulkSaving(true);
     try {
       const results = await Promise.allSettled(
-        selectedIds.map((id) =>
-          api.reviewCompanyApplicant(id, {
-            status: bulkStatus,
-            actorName: defaultReviewerName,
-            sendEmail: false,
-          })
-        )
+        selectedIds.map(async (id) => {
+          await api.reviewCompanyApplicant(id, {
+            status: targetStatus,
+            actorName: bulkForm.actorName.trim() || defaultReviewerName,
+            hrNotes: bulkForm.hrNotes.trim() || undefined,
+            publicCandidateMessage: bulkForm.publicCandidateMessage.trim() || undefined,
+            sendEmail: targetStatus === 'Shortlisted' ? false : bulkForm.sendEmail,
+          });
+          if (targetStatus === 'Shortlisted') {
+            await api.createApplicantSchedule(id, {
+              stageTitle: bulkScheduleForm.stageTitle.trim(),
+              interviewMode: bulkScheduleForm.interviewMode,
+              scheduledStart: new Date(bulkScheduleForm.scheduledStart).toISOString(),
+              scheduledEnd: new Date(bulkScheduleForm.scheduledEnd).toISOString(),
+              timezone: bulkScheduleForm.timezone,
+              locationOrUrl: bulkScheduleForm.locationOrUrl.trim(),
+              interviewerName:
+                bulkScheduleForm.interviewerName.trim() ||
+                bulkForm.actorName.trim() ||
+                defaultReviewerName,
+              candidateInstructions: bulkScheduleForm.candidateInstructions.trim(),
+              sendEmail: bulkScheduleForm.sendEmail,
+            });
+          }
+          return id;
+        })
       );
       const succeededIds = selectedIds.filter((_, idx) => results[idx].status === 'fulfilled');
       const failedCount = results.length - succeededIds.length;
       if (succeededIds.length > 0) {
         setApplicants((prev) =>
           prev.map((item) =>
-            succeededIds.includes(item.id) ? { ...item, status: bulkStatus } : item
+            succeededIds.includes(item.id) ? { ...item, status: targetStatus } : item
           )
         );
         addToast(
-          `${succeededIds.length} pelamar berhasil dipindahkan ke ${label}.`,
+          `${succeededIds.length} pelamar berhasil diperbarui ke ${label}.`,
           'success'
         );
       }
       if (failedCount > 0) {
         addToast(`${failedCount} pelamar gagal diperbarui.`, 'error');
       }
+      setBulkStatus(targetStatus);
+      setBulkModalOpen(false);
       setSelectedIds([]);
     } finally {
       setBulkSaving(false);
@@ -2255,8 +2318,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
       return true;
     })
     .sort((a, b) => {
-      if (sortBy === 'score') return (b.interview_score ?? -1) - (a.interview_score ?? -1);
-      if (sortBy === 'cv_score') return (b.cv_match_score ?? -1) - (a.cv_match_score ?? -1);
+      const getTotal = (x) => {
+        const hasCv = x.cv_match_score != null;
+        const hasInt = x.interview_score != null;
+        if (hasCv && hasInt) return Math.round(Number(x.cv_match_score) * 0.4 + Number(x.interview_score) * 0.6);
+        if (hasInt) return Math.round(Number(x.interview_score));
+        if (hasCv) return Math.round(Number(x.cv_match_score));
+        return -1;
+      };
+      if (sortBy === 'total_desc') return getTotal(b) - getTotal(a);
+      if (sortBy === 'total_asc') return getTotal(a) - getTotal(b);
+      if (sortBy === 'name_asc') return String(a.candidate_name || '').localeCompare(String(b.candidate_name || ''));
       return new Date(b.created_at) - new Date(a.created_at);
     });
 
@@ -2528,25 +2600,13 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     {selectedIds.length} pelamar dipilih
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="Pilih status massal"
-                      value={bulkStatus}
-                      onChange={(e) => setBulkStatus(e.target.value)}
-                      className="text-xs font-semibold rounded-xl px-2.5 py-1.5 bg-[var(--card-bg)] text-[var(--text-primary)] border border-[var(--card-border)]"
-                    >
-                      {STATUS_SELECT_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
                     <button
                       type="button"
                       disabled={bulkSaving}
-                      onClick={handleBulkUpdateStatus}
-                      className="btn-primary text-xs px-3 py-1.5"
+                      onClick={openBulkStatusModal}
+                      className="btn-primary text-xs px-4 py-1.5"
                     >
-                      {bulkSaving ? 'Menyimpan...' : 'Terapkan'}
+                      Perbarui Status
                     </button>
                     <button
                       type="button"
@@ -2558,6 +2618,281 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   </div>
                 </div>
               )}
+
+              {/* Modal Pop-up Perbarui Status Massal (serupa Detail Daftar Pelamar) */}
+              <Modal
+                open={bulkModalOpen}
+                onClose={() => {
+                  if (!bulkSaving) setBulkModalOpen(false);
+                }}
+                title={`Perbarui Status (${selectedIds.length} Pelamar)`}
+                maxWidth={bulkForm.status === 'Shortlisted' ? 'max-w-2xl' : undefined}
+              >
+                <form onSubmit={handleBulkUpdateStatus} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <CustomSelect
+                      id="bulk-hr-status"
+                      label="Status Lamaran"
+                      value={bulkForm.status}
+                      onChange={(val) => {
+                        if (val === 'Shortlisted') {
+                          setBulkScheduleForm((prev) =>
+                            prev.scheduledStart && prev.scheduledEnd
+                              ? { ...prev, interviewerName: prev.interviewerName || bulkForm.actorName || defaultReviewerName }
+                              : createDefaultScheduleForm(bulkForm.actorName || defaultReviewerName)
+                          );
+                        }
+                        setBulkForm((prev) => ({ ...prev, status: val }));
+                      }}
+                      options={STATUS_SELECT_OPTIONS}
+                    />
+
+                    <div>
+                      <label htmlFor="bulk-hr-actor" className="field-label">
+                        Nama Peninjau HR
+                      </label>
+                      <input
+                        id="bulk-hr-actor"
+                        type="text"
+                        className="input-field"
+                        value={bulkForm.actorName}
+                        onChange={(e) =>
+                          setBulkForm((prev) => ({ ...prev, actorName: e.target.value }))
+                        }
+                        placeholder="Nama perekrut"
+                      />
+                    </div>
+                  </div>
+
+                  {bulkForm.status === 'Shortlisted' ? (
+                    <>
+                      <div className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label htmlFor="bulk-sched-title" className="field-label">
+                              Nama Tahap Wawancara
+                            </label>
+                            <input
+                              id="bulk-sched-title"
+                              type="text"
+                              className="input-field"
+                              value={bulkScheduleForm.stageTitle}
+                              onChange={(e) =>
+                                setBulkScheduleForm((prev) => ({ ...prev, stageTitle: e.target.value }))
+                              }
+                              placeholder="Misalnya: Wawancara User & Tech Lead"
+                              required
+                            />
+                          </div>
+
+                          <CustomSelect
+                            id="bulk-sched-mode"
+                            label="Metode Pelaksanaan"
+                            value={bulkScheduleForm.interviewMode}
+                            onChange={(val) =>
+                              setBulkScheduleForm((prev) => ({ ...prev, interviewMode: val }))
+                            }
+                            options={MODE_OPTIONS}
+                          />
+
+                          <div>
+                            <label htmlFor="bulk-sched-start" className="field-label">
+                              Waktu Mulai
+                            </label>
+                            <input
+                              id="bulk-sched-start"
+                              type="datetime-local"
+                              className="input-field font-mono-num"
+                              value={bulkScheduleForm.scheduledStart}
+                              onChange={(e) =>
+                                setBulkScheduleForm((prev) => ({ ...prev, scheduledStart: e.target.value }))
+                              }
+                              required
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="bulk-sched-end" className="field-label">
+                              Waktu Selesai
+                            </label>
+                            <input
+                              id="bulk-sched-end"
+                              type="datetime-local"
+                              className="input-field font-mono-num"
+                              value={bulkScheduleForm.scheduledEnd}
+                              onChange={(e) =>
+                                setBulkScheduleForm((prev) => ({ ...prev, scheduledEnd: e.target.value }))
+                              }
+                              required
+                            />
+                          </div>
+
+                          <CustomSelect
+                            id="bulk-sched-tz"
+                            label="Zona Waktu"
+                            value={bulkScheduleForm.timezone}
+                            onChange={(val) =>
+                              setBulkScheduleForm((prev) => ({ ...prev, timezone: val }))
+                            }
+                            options={TIMEZONE_OPTIONS}
+                          />
+
+                          <div>
+                            <label htmlFor="bulk-sched-interviewer" className="field-label">
+                              Pewawancara (PIC)
+                            </label>
+                            <input
+                              id="bulk-sched-interviewer"
+                              type="text"
+                              className="input-field"
+                              value={bulkScheduleForm.interviewerName}
+                              onChange={(e) =>
+                                setBulkScheduleForm((prev) => ({ ...prev, interviewerName: e.target.value }))
+                              }
+                              placeholder="Nama pewawancara atau panel"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="bulk-sched-loc" className="field-label">
+                            {bulkScheduleForm.interviewMode === 'onsite'
+                              ? 'Alamat Lengkap Kantor / Ruang Rapat'
+                              : 'Tautan Video Conference (Google Meet / Zoom / Teams)'}
+                          </label>
+                          <input
+                            id="bulk-sched-loc"
+                            type="text"
+                            className="input-field"
+                            value={bulkScheduleForm.locationOrUrl}
+                            onChange={(e) =>
+                              setBulkScheduleForm((prev) => ({ ...prev, locationOrUrl: e.target.value }))
+                            }
+                            placeholder={
+                              bulkScheduleForm.interviewMode === 'onsite'
+                                ? 'Gedung Menara Utama Lt. 12, Jakarta Selatan'
+                                : 'https://meet.google.com/...'
+                            }
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="bulk-sched-inst" className="field-label">
+                            Instruksi Persiapan untuk Kandidat (Opsional)
+                          </label>
+                          <textarea
+                            id="bulk-sched-inst"
+                            rows={2}
+                            className="input-field"
+                            value={bulkScheduleForm.candidateInstructions}
+                            onChange={(e) =>
+                              setBulkScheduleForm((prev) => ({
+                                ...prev,
+                                candidateInstructions: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <label
+                          htmlFor="bulk-sched-email"
+                          className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                        >
+                          <input
+                            id="bulk-sched-email"
+                            type="checkbox"
+                            checked={bulkScheduleForm.sendEmail}
+                            onChange={(e) =>
+                              setBulkScheduleForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                            }
+                            className="w-4 h-4"
+                          />
+                          <span>Kirim email undangan beserta lampiran kalender (.ics) kepada kandidat</span>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setBulkModalOpen(false)}
+                          disabled={bulkSaving}
+                          className="btn-ghost"
+                        >
+                          Batal
+                        </button>
+                        <button type="submit" className="btn-primary" disabled={bulkSaving}>
+                          {bulkSaving ? 'Menyimpan...' : `Simpan & Undang (${selectedIds.length})`}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <label htmlFor="bulk-hr-notes" className="field-label">
+                          Catatan Keputusan Internal HR (Hanya Internal)
+                        </label>
+                        <textarea
+                          id="bulk-hr-notes"
+                          rows={2}
+                          className="input-field"
+                          value={bulkForm.hrNotes}
+                          onChange={(e) =>
+                            setBulkForm((prev) => ({ ...prev, hrNotes: e.target.value }))
+                          }
+                          placeholder="Alasan perubahan status untuk audit internal tim HR..."
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="bulk-hr-public-msg" className="field-label">
+                          Pesan Tambahan untuk Kandidat di Email (Opsional)
+                        </label>
+                        <textarea
+                          id="bulk-hr-public-msg"
+                          rows={2}
+                          className="input-field"
+                          value={bulkForm.publicCandidateMessage}
+                          onChange={(e) =>
+                            setBulkForm((prev) => ({ ...prev, publicCandidateMessage: e.target.value }))
+                          }
+                          placeholder="Pesan sopan yang boleh dibaca kandidat apabila status berubah..."
+                        />
+                      </div>
+
+                      <label
+                        htmlFor="bulk-hr-send-email"
+                        className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                      >
+                        <input
+                          id="bulk-hr-send-email"
+                          type="checkbox"
+                          checked={bulkForm.sendEmail}
+                          onChange={(e) =>
+                            setBulkForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                          }
+                          className="w-4 h-4"
+                        />
+                        <span>Kirim email notifikasi perubahan status kepada kandidat</span>
+                      </label>
+
+                      <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setBulkModalOpen(false)}
+                          disabled={bulkSaving}
+                          className="btn-ghost"
+                        >
+                          Batal
+                        </button>
+                        <button type="submit" className="btn-primary" disabled={bulkSaving}>
+                          {bulkSaving ? 'Menyimpan...' : `Simpan & Perbarui (${selectedIds.length})`}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+              </Modal>
 
               <div className="space-y-3 md:hidden">
                 {filtered.map((a) => (
