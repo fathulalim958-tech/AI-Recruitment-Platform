@@ -131,14 +131,12 @@ export default function LandingHero({ companyName, onOpenAuth }) {
         >
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-400/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
             <Sparkles size={14} aria-hidden="true" />
-            <span>Platform Rekrutmen Resmi · AI Interview &amp; ATS Screening</span>
+            <span>Platform Rekrutmen · AI Interview &amp; CV Analysis</span>
           </div>
 
           <h1 className="font-display text-[clamp(2.1rem,4.3vw,3.5rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[var(--text-primary)] m-0">
-            Portal Rekrutmen &amp; Wawancara AI{' '}
-            <span className="text-blue-600 dark:text-blue-400">
-              {companyName || 'PT Teknologi Nusantara'}.
-            </span>
+            <span className="text-blue-600 dark:text-blue-400">AI Interview</span> &amp;{' '}
+            <span className="text-blue-600 dark:text-blue-400">CV Analysis</span> Cerdas untuk Rekrutmen Modern.
           </h1>
 
           <p className="text-[15.5px] sm:text-[17px] text-[var(--text-secondary)] leading-[1.75] max-w-[58ch] m-0">

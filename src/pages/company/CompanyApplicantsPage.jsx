@@ -1224,14 +1224,102 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                   <Modal
                     open={cvViewerOpen}
                     onClose={() => setCvViewerOpen(false)}
-                    title={cvDoc ? `CV: ${cvDoc.file_name}` : 'CV Kandidat'}
+                    title={cvDoc ? `Pratinjau CV — ${cvDoc.file_name}` : 'Pratinjau CV Kandidat'}
                     maxWidth="max-w-3xl"
                   >
                     <div className="space-y-4">
-                      <div className="p-4 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--card-border)] max-h-[60vh] overflow-y-auto">
-                        <pre className="whitespace-pre-wrap break-words font-sans text-xs sm:text-sm leading-relaxed text-[var(--text-primary)] m-0">
-                          {cvDoc?.extracted_text || 'Teks dokumen CV tidak tersedia.'}
-                        </pre>
+                      <div className="p-4 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[65vh] overflow-y-auto">
+                        {cvDoc?.extracted_text ? (
+                          (() => {
+                            const lines = String(cvDoc.extracted_text)
+                              .split('\n')
+                              .map((l) => l.trim());
+                            const SECTION_RE =
+                              /^(SUMMARY|RINGKASAN|EXPERIENCE|PENGALAMAN|WORK EXPERIENCE|EDUCATION|PENDIDIKAN|PROJECTS|PROYEK|CERTIFICATIONS|SERTIFIKASI|PROJECTS & CERTIFICATIONS|SKILLS|KEAHLIAN|SKILLS & LANGUAGES|LANGUAGES|BAHASA)$/i;
+
+                            const headerLines = [];
+                            const sections = [];
+                            let currentSection = null;
+
+                            for (const line of lines) {
+                              if (!line) continue;
+                              if (SECTION_RE.test(line)) {
+                                currentSection = { title: line.toUpperCase(), items: [] };
+                                sections.push(currentSection);
+                              } else if (currentSection) {
+                                currentSection.items.push(line);
+                              } else {
+                                headerLines.push(line);
+                              }
+                            }
+
+                            return (
+                              <div className="bg-white text-slate-900 rounded-xl shadow-md border border-slate-200 max-w-[680px] mx-auto px-7 sm:px-10 py-8 sm:py-10 space-y-5 text-[12.5px] leading-relaxed break-words">
+                                {/* Header */}
+                                {headerLines.length > 0 && (
+                                  <div className="text-center space-y-1 pb-2 border-b border-slate-200">
+                                    <h3 className="text-xl font-bold uppercase tracking-wide text-slate-900 m-0">
+                                      {headerLines[0]}
+                                    </h3>
+                                    {headerLines[1] && (
+                                      <div className="text-xs font-semibold text-slate-700">
+                                        {headerLines[1]}
+                                      </div>
+                                    )}
+                                    {headerLines.slice(2).map((hl, idx) => (
+                                      <div key={idx} className="text-[11px] text-slate-600">
+                                        {hl}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {/* Sections */}
+                                {sections.length > 0 ? (
+                                  sections.map((sec, sIdx) => (
+                                    <div key={sIdx} className="space-y-1.5">
+                                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
+                                        {sec.title}
+                                      </div>
+                                      <div className="space-y-1 text-slate-800">
+                                        {sec.items.map((item, iIdx) => {
+                                          const isBullet = /^[-•*]\s+/.test(item);
+                                          if (isBullet) {
+                                            return (
+                                              <div key={iIdx} className="flex items-start gap-2 pl-2">
+                                                <span className="text-slate-700 select-none">•</span>
+                                                <span>{item.replace(/^[-•*]\s+/, '')}</span>
+                                              </div>
+                                            );
+                                          }
+                                          const isHeadingLike =
+                                            (sec.title.includes('EXPERIENCE') || sec.title.includes('EDUCATION') || sec.title.includes('PROJECT')) &&
+                                            (item.includes('—') || /\(\d{4}/.test(item));
+                                          return (
+                                            <p
+                                              key={iIdx}
+                                              className={`m-0 ${isHeadingLike ? 'font-semibold text-slate-900 pt-1' : ''}`}
+                                            >
+                                              {item}
+                                            </p>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 m-0">
+                                    {cvDoc.extracted_text}
+                                  </pre>
+                                )}
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          <div className="bg-white text-slate-500 rounded-xl border border-slate-200 max-w-[680px] mx-auto p-10 text-center text-sm">
+                            Teks dokumen CV tidak tersedia.
+                          </div>
+                        )}
                       </div>
                       <div className="flex justify-end">
                         <button

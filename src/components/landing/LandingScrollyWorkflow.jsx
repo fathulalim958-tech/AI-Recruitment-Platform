@@ -49,7 +49,7 @@ function StageMockup({ code }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-            Lowongan Aktif · PT Teknologi Nusantara
+            Lowongan Aktif · AI Recruitment
           </span>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
             Dibuka

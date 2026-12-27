@@ -28,7 +28,7 @@ export default function LandingPage({ onOpenAuth }) {
     };
   }, []);
 
-  const displayCompanyName = companyMeta.companyName || 'PT Teknologi Nusantara';
+  const displayCompanyName = 'AI Recruitment';
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
@@ -68,7 +68,7 @@ export default function LandingPage({ onOpenAuth }) {
 
               <div className="relative max-w-2xl mx-auto space-y-3.5">
                 <h2 className="font-display text-2xl sm:text-4xl font-bold leading-[1.16] tracking-[-0.02em] m-0 text-white">
-                  Siap memulai proses rekrutmen bersama {displayCompanyName}?
+                  Siap memulai proses rekrutmen cerdas bersama AI Recruitment?
                 </h2>
                 <p className="text-[15px] sm:text-base text-blue-100 leading-[1.7] max-w-[56ch] mx-auto m-0">
                   Daftar sebagai kandidat untuk melamar posisi terbuka dengan wawancara karakter AI 3D, atau masuk ke portal HR untuk meninjau hasil evaluasi pelamar.
