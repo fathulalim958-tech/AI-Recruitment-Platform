@@ -1333,6 +1333,15 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                                     <div className="text-left text-xs leading-relaxed text-slate-800 whitespace-pre-wrap break-words">
                                       {headerLines.join('\n\n')}
                                     </div>
+                                  ) : headerLines[0].length > 55 && headerLines[0].includes('|') ? (
+                                    <div className="text-center space-y-1 pb-2 border-b border-slate-200">
+                                      <h3 className="text-xl font-bold uppercase tracking-wide text-slate-900 m-0">
+                                        {app.full_name || headerLines[0].split('|')[0].trim()}
+                                      </h3>
+                                      <div className="text-[11px] text-slate-600 leading-relaxed">
+                                        {headerLines.join(' ')}
+                                      </div>
+                                    </div>
                                   ) : (
                                     <div className="text-center space-y-1 pb-2 border-b border-slate-200">
                                       <h3 className="text-xl font-bold uppercase tracking-wide text-slate-900 m-0">
