@@ -33,6 +33,7 @@ import ScoreGauge from '../../components/common/ScoreGauge';
 import { generateInterviewReportPdf } from '../../utils/interviewReportPdf';
 import EmptyState from '../../components/common/EmptyState';
 import SkeletonCard from '../../components/common/SkeletonCard';
+import PdfCanvasViewer from '../../components/common/PdfCanvasViewer';
 import haptics from '../../utils/haptics';
 
 const STATUS_SELECT_OPTIONS = [
@@ -183,9 +184,19 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
   const [savingNote, setSavingNote] = useState(false);
   const [cvViewerOpen, setCvViewerOpen] = useState(false);
   const [cvPdfUrl, setCvPdfUrl] = useState(null);
+  const [cvPdfBytes, setCvPdfBytes] = useState(null);
+  const [cvPdfLoading, setCvPdfLoading] = useState(false);
+  const [cvPdfFailed, setCvPdfFailed] = useState(false);
+
+  const handleCvPdfError = useCallback(() => {
+    setCvPdfFailed(true);
+  }, []);
 
   useEffect(() => {
     if (!cvViewerOpen || !selectedAppId) {
+      setCvPdfBytes(null);
+      setCvPdfLoading(false);
+      setCvPdfFailed(false);
       setCvPdfUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return null;
@@ -197,6 +208,10 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
     let objectUrl = null;
     const token = getAuthToken();
 
+    setCvPdfLoading(true);
+    setCvPdfFailed(false);
+    setCvPdfBytes(null);
+
     fetch(`/api/company/applicants/${selectedAppId}/cv-file`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
@@ -204,14 +219,24 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
         if (!res.ok) return null;
         const ct = res.headers.get('content-type') || '';
         if (!ct.includes('pdf')) return null;
-        return res.blob();
+        return res.arrayBuffer();
       })
-      .then((blob) => {
-        if (cancelled || !blob) return;
+      .then((buf) => {
+        if (cancelled) return;
+        if (!buf) {
+          setCvPdfLoading(false);
+          return;
+        }
+        const bytes = new Uint8Array(buf);
+        const blob = new Blob([bytes], { type: 'application/pdf' });
         objectUrl = URL.createObjectURL(blob);
         setCvPdfUrl(objectUrl);
+        setCvPdfBytes(bytes);
+        setCvPdfLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setCvPdfLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -1327,13 +1352,13 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                     maxWidth="max-w-3xl"
                   >
                     <div className="space-y-4">
-                      <div className="p-4 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[65vh] overflow-y-auto">
-                        {cvPdfUrl ? (
-                          <iframe
-                            src={cvPdfUrl}
-                            title={cvDoc ? `PDF — ${cvDoc.file_name}` : 'Pratinjau PDF CV'}
-                            className="w-full h-[60vh] rounded-xl border border-slate-200 bg-white"
-                          />
+                      <div className="p-3 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[68vh] overflow-y-auto">
+                        {cvPdfLoading ? (
+                          <div className="py-12 text-center text-xs text-slate-600 dark:text-slate-300">
+                            Memuat dokumen CV...
+                          </div>
+                        ) : cvPdfBytes && !cvPdfFailed ? (
+                          <PdfCanvasViewer data={cvPdfBytes} onError={handleCvPdfError} />
                         ) : cvDoc?.extracted_text ? (
                           (() => {
                             const rawText = String(cvDoc.extracted_text);
@@ -1450,7 +1475,17 @@ export default function CompanyApplicantsPage({ selectedAppId = null, onSelectAp
                           </div>
                         )}
                       </div>
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {cvPdfUrl && (
+                          <a
+                            href={cvPdfUrl}
+                            download={cvDoc?.file_name || 'CV-Kandidat.pdf'}
+                            className="btn-tonal text-xs no-underline"
+                          >
+                            <Download size={14} aria-hidden="true" />
+                            <span>Unduh PDF Asli</span>
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => setCvViewerOpen(false)}

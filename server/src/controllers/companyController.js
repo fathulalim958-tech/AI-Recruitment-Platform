@@ -528,22 +528,14 @@ export async function getCompanyApplicantDetail(req, res, next) {
            ORDER BY analyzed_at DESC LIMIT 1`,
           [applicationId, app.candidate_id]
         ),
-        app.document_id
-          ? query(
-              `SELECT id, file_name, file_type, file_size, extracted_text, created_at
-               FROM candidate_documents
-               WHERE id = $1
-               LIMIT 1`,
-              [app.document_id]
-            )
-          : query(
-              `SELECT id, file_name, file_type, file_size, extracted_text, created_at
-               FROM candidate_documents
-               WHERE candidate_id = $1
-               ORDER BY created_at DESC
-               LIMIT 1`,
-              [app.candidate_id]
-            ),
+        query(
+          `SELECT id, file_name, file_type, file_size, extracted_text, created_at
+           FROM candidate_documents
+           WHERE candidate_id = $1 OR ($2::int IS NOT NULL AND id = $2)
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1`,
+          [app.candidate_id, app.document_id || null]
+        ),
         query(
           `SELECT * FROM interviews
            WHERE application_id = $1
