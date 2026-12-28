@@ -382,11 +382,9 @@ export async function getCompanyApplicantCvFile(req, res, next) {
     const { rows } = await query(
       `SELECT d.id, d.file_name, d.file_type
        FROM applications a
-       JOIN candidate_documents d
-         ON d.id = a.cv_document_id
-         OR (a.cv_document_id IS NULL AND d.candidate_id = a.candidate_id)
+       JOIN candidate_documents d ON d.candidate_id = a.candidate_id
        WHERE a.id = $1 AND a.company_id = $2
-       ORDER BY (d.id = a.cv_document_id) DESC, d.created_at DESC
+       ORDER BY d.created_at DESC, d.id DESC
        LIMIT 1`,
       [appId, req.auth.companyId]
     );
