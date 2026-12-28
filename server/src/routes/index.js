@@ -36,6 +36,7 @@ import {
   listCandidateCvAnalyses,
   deleteCandidateCvAnalysis,
   deleteCandidateDocument,
+  getCandidateDocumentFile,
 } from '../controllers/cvSqlController.js';
 import {
   startSqlInterview,
@@ -149,6 +150,7 @@ router.put('/cv/:analysisId/confirm', requireAuth, requireRole('user'), confirmC
 router.get('/cv', requireAuth, requireRole('user'), listCandidateCvAnalyses);
 router.delete('/cv/:analysisId', requireAuth, requireRole('user'), deleteCandidateCvAnalysis);
 router.delete('/cv/document/:docId', requireAuth, requireRole('user'), deleteCandidateDocument);
+router.get('/cv/document/:docId/file', requireAuth, requireRole('user'), getCandidateDocumentFile);
 
 // Adaptive AI Interview & Speech
 router.post('/interview/start', requireAuth, requireRole('user'), startSqlInterview);

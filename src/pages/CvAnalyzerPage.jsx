@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   UploadCloud,
   CheckCircle2,
@@ -11,7 +11,7 @@ import {
   AlignLeft,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import { api } from '../services/api/client';
+import { api, getAuthToken } from '../services/api/client';
 import { JOB_POSITION_GROUPS } from '../constants/positions';
 import { useApp } from '../contexts/AppContext';
 import { useBreadcrumbTitle } from '../contexts/BreadcrumbContext';
@@ -20,6 +20,7 @@ import CustomSelect from '../components/common/CustomSelect';
 import ScoreGauge from '../components/common/ScoreGauge';
 import CvCompetencyRadarCard from '../components/cv/CvCompetencyRadarCard';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import PdfCanvasViewer from '../components/common/PdfCanvasViewer';
 import haptics from '../utils/haptics';
 
 export default function CvAnalyzerPage() {
@@ -32,9 +33,70 @@ export default function CvAnalyzerPage() {
   const [processing, setProcessing] = useState(false);
 
   const [current, setCurrent] = useState(null);
-  const [previewMode, setPreviewMode] = useState('raw');
+  const [previewMode, setPreviewMode] = useState('pdf');
+  const [cvPdfBytes, setCvPdfBytes] = useState(null);
+  const [cvPdfUrl, setCvPdfUrl] = useState(null);
+  const [cvPdfLoading, setCvPdfLoading] = useState(false);
+  const [cvPdfFailed, setCvPdfFailed] = useState(false);
   const [deleteDocId, setDeleteDocId] = useState(null);
   const [deleteAnalysisId, setDeleteAnalysisId] = useState(null);
+
+  const handleCvPdfError = useCallback(() => {
+    setCvPdfFailed(true);
+  }, []);
+
+  useEffect(() => {
+    const docId = current?.document_id;
+    if (!docId) {
+      setCvPdfBytes(null);
+      setCvPdfLoading(false);
+      setCvPdfFailed(false);
+      setCvPdfUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return undefined;
+    }
+
+    let cancelled = false;
+    let objectUrl = null;
+    const token = getAuthToken();
+
+    setCvPdfLoading(true);
+    setCvPdfFailed(false);
+    setCvPdfBytes(null);
+
+    fetch(`/api/cv/document/${docId}/file`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('pdf')) return null;
+        return res.arrayBuffer();
+      })
+      .then((buf) => {
+        if (cancelled) return;
+        if (!buf) {
+          setCvPdfLoading(false);
+          return;
+        }
+        const bytes = new Uint8Array(buf);
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        objectUrl = URL.createObjectURL(blob);
+        setCvPdfUrl(objectUrl);
+        setCvPdfBytes(bytes);
+        setCvPdfLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) setCvPdfLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [current?.document_id]);
 
   useBreadcrumbTitle(current?.target_position ? `Hasil: ${current.target_position}` : '');
 
@@ -99,8 +161,13 @@ export default function CvAnalyzerPage() {
         targetPosition,
       });
       setUploadProgress(100);
-      const enriched = { ...res.analysis, file_name: res.fileName };
+      const enriched = {
+        ...res.analysis,
+        document_id: res.analysis?.document_id ?? up.document.id,
+        file_name: res.fileName,
+      };
       setCurrent(enriched);
+      setPreviewMode('pdf');
       setSelectedFile(null);
       await loadHistory();
       addToast('Analisis CV selesai.', 'success');
@@ -447,7 +514,17 @@ export default function CvAnalyzerPage() {
           projList.length > 0;
         const sizeKb = current.file_size ? `${Math.max(1, Math.round(current.file_size / 1024))} KB` : null;
         const fileExt = (current.file_type || current.file_name?.split('.').pop() || 'PDF').toUpperCase();
-        const showRaw = previewMode === 'raw' || !hasStructured;
+        const hasPdfBinary = Boolean(cvPdfBytes && !cvPdfFailed);
+        const activePreview =
+          previewMode === 'pdf'
+            ? hasPdfBinary
+              ? 'pdf'
+              : current.previewText
+                ? 'raw'
+                : 'formatted'
+            : previewMode === 'formatted' && hasStructured
+              ? 'formatted'
+              : 'raw';
 
         return (
           <section className="surface-card p-5 sm:p-6 space-y-4">
@@ -474,8 +551,25 @@ export default function CvAnalyzerPage() {
                 </div>
               </div>
 
-              {hasStructured && current.previewText && (
-                <div className="inline-flex items-center p-1 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] shrink-0">
+              {(hasPdfBinary || (hasStructured && current.previewText)) && (
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[var(--md-surface-container)] border border-[var(--card-border)] shrink-0">
+                  {hasPdfBinary && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setPreviewMode('pdf');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        activePreview === 'pdf'
+                          ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <FileText size={13} aria-hidden="true" />
+                      <span>PDF Asli</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -483,7 +577,7 @@ export default function CvAnalyzerPage() {
                       setPreviewMode('raw');
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                      showRaw
+                      activePreview === 'raw'
                         ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
@@ -491,26 +585,50 @@ export default function CvAnalyzerPage() {
                     <AlignLeft size={13} aria-hidden="true" />
                     <span>Teks Asli CV</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.tap();
-                      setPreviewMode('formatted');
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                      !showRaw
-                        ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <FileText size={13} aria-hidden="true" />
-                    <span>Ringkasan Ekstraksi</span>
-                  </button>
+                  {hasStructured && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setPreviewMode('formatted');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        activePreview === 'formatted'
+                          ? 'bg-[var(--card-bg)] text-[var(--md-primary)] shadow-sm'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <FileText size={13} aria-hidden="true" />
+                      <span>Ringkasan Ekstraksi</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
 
-            {showRaw ? (
+            {cvPdfLoading && previewMode === 'pdf' ? (
+              <div className="bg-[var(--md-surface-container)] rounded-2xl border border-[var(--card-border)] p-10 text-center text-xs text-[var(--text-secondary)]">
+                Memuat tampilan PDF asli...
+              </div>
+            ) : activePreview === 'pdf' ? (
+              <div className="space-y-3">
+                <div className="p-3 sm:p-6 rounded-2xl bg-slate-200/70 dark:bg-slate-900/70 border border-[var(--card-border)] max-h-[620px] overflow-y-auto">
+                  <PdfCanvasViewer data={cvPdfBytes} onError={handleCvPdfError} />
+                </div>
+                {cvPdfUrl && (
+                  <div className="flex justify-end">
+                    <a
+                      href={cvPdfUrl}
+                      download={current.file_name || 'CV.pdf'}
+                      className="btn-tonal text-xs no-underline"
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      <span>Unduh PDF Asli</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : activePreview === 'raw' ? (
               <div className="bg-white text-slate-900 rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-8 max-h-[560px] overflow-y-auto">
                 {current.previewText ? (
                   <pre className="m-0 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800">

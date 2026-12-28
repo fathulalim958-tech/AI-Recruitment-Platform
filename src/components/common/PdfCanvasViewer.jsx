@@ -15,6 +15,7 @@ export default function PdfCanvasViewer({ data, onError }) {
     let cancelled = false;
     let loadingTask = null;
     let pdfDoc = null;
+    let activeRenderTask = null;
 
     setStatus('loading');
     setPageCount(0);
@@ -58,17 +59,19 @@ export default function PdfCanvasViewer({ data, onError }) {
           const ctx = canvas.getContext('2d');
           container.appendChild(canvas);
 
-          await page.render({
+          activeRenderTask = page.render({
             canvasContext: ctx,
             viewport: renderViewport,
-          }).promise;
+          });
+          await activeRenderTask.promise;
+          activeRenderTask = null;
         }
 
         if (!cancelled) {
           setStatus('ready');
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && err?.name !== 'RenderingCancelledException') {
           console.warn('[PdfCanvasViewer] Render failed:', err?.message);
           setStatus('error');
           onError?.(err);
@@ -80,11 +83,21 @@ export default function PdfCanvasViewer({ data, onError }) {
 
     return () => {
       cancelled = true;
-      if (loadingTask) {
-        loadingTask.destroy().catch(() => {});
+      try {
+        if (typeof activeRenderTask?.cancel === 'function') {
+          activeRenderTask.cancel();
+        }
+      } catch {
+        // Ignore cancel errors
       }
-      if (pdfDoc) {
-        pdfDoc.destroy().catch(() => {});
+      try {
+        if (typeof pdfDoc?.destroy === 'function') {
+          Promise.resolve(pdfDoc.destroy()).catch(() => {});
+        } else if (typeof loadingTask?.destroy === 'function') {
+          Promise.resolve(loadingTask.destroy()).catch(() => {});
+        }
+      } catch {
+        // Ignore cleanup errors
       }
     };
   }, [data, onError]);
